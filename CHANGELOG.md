@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed material swap animations in some branches of nested Blend Trees keeping the original materials after conversion. (by @UzkiS)
 - Fixed nested Blend Trees in Animator Controllers converted with "Manual Conversion" losing their child motions after the project is reopened.
 - Fixed Blend Trees stored as sub-assets of an `.asset` file being removed from the converted states, or overwriting each other when they have the same name, with "Manual Conversion".
+- Fixed Toon Standard conversion producing different metallic, gloss, occlusion and matcap mask values when the texture cache was reused.
 
 ## [3.0.4] - 2026-11-23
 
