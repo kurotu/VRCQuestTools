@@ -264,6 +264,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture Emission2ndMap => Material.GetTexture("_Emission2ndMap");
 
         /// <summary>
+        /// Gets the 2nd emission map texture scale.
+        /// </summary>
+        internal Vector2 Emission2ndMapTextureScale => Material.GetTextureScale("_Emission2ndMap");
+
+        /// <summary>
+        /// Gets the 2nd emission map texture offset.
+        /// </summary>
+        internal Vector2 Emission2ndMapTextureOffset => Material.GetTextureOffset("_Emission2ndMap");
+
+        /// <summary>
         /// Gets or sets the 2nd emission color.
         /// </summary>
         internal Color Emission2ndColor

@@ -889,6 +889,100 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the normal map is not used without a texture, even when the normal map is enabled.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_NormalMapEnabledWithoutTexture_DoesNotUseNormalMap(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseBumpMap", 1);
+            sourceMaterial.Object.SetTexture("_BumpMap", null);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useNormalMap = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsFalse(resultWrapper.UseNormalMap, "UseNormalMap should be disabled without a normal map texture.");
+        }
+
+        /// <summary>
+        /// Test that the 2nd emission is converted without texture generation when only the 2nd emission is enabled.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OnlyEmission2nd_UsesEmission2nd()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var emissionMap = DisposableObject.New(new Texture2D(4, 4));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseEmission", 0);
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", 1);
+            sourceMaterial.Object.SetTexture("_Emission2ndMap", emissionMap.Object);
+            sourceMaterial.Object.SetTextureScale("_Emission2ndMap", new Vector2(2.0f, 1.0f));
+            sourceMaterial.Object.SetTextureOffset("_Emission2ndMap", new Vector2(0.5f, 0.0f));
+            var emission2ndColor = new Color(0.2f, 0.4f, 1.0f, 1.0f);
+            sourceMaterial.Object.SetColor("_Emission2ndColor", emission2ndColor);
+
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.AreEqual(emissionMap.Object, resultWrapper.EmissionMap, "The 2nd emission map should be used.");
+            AssertVector2(new Vector2(2.0f, 1.0f), resultWrapper.EmissionMapTextureScale, "The 2nd emission map scale should be used.");
+            AssertVector2(new Vector2(0.5f, 0.0f), resultWrapper.EmissionMapTextureOffset, "The 2nd emission map offset should be used.");
+            Assert.AreEqual(emission2ndColor.r, resultWrapper.EmissionColor.r, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.g, resultWrapper.EmissionColor.g, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.b, resultWrapper.EmissionColor.b, 0.001f, "The 2nd emission color should be used.");
+        }
+
+        /// <summary>
+        /// Test that rim intensity and matcap strength are the same with and without texture generation.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_RimIntensityAndMatcapStrength_MatchBothPaths(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseRim", 1);
+            sourceMaterial.Object.SetColor("_RimColor", new Color(1.0f, 1.0f, 1.0f, 0.5f));
+            sourceMaterial.Object.SetFloat("_RimEnableLighting", 0.6f);
+            sourceMaterial.Object.SetFloat("_UseMatCap", 1);
+            sourceMaterial.Object.SetTexture("_MatCapTex", Texture2D.whiteTexture);
+            sourceMaterial.Object.SetColor("_MatCapColor", new Color(1.0f, 1.0f, 1.0f, 0.5f));
+            sourceMaterial.Object.SetFloat("_MatCapBlend", 0.8f);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useRimLighting = true;
+            settings.useMatcap = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsTrue(resultWrapper.UseRimLighting, "Rim lighting should be enabled.");
+            Assert.IsTrue(resultWrapper.RimEnvironmental, "Rim environmental should be enabled.");
+            Assert.AreEqual(0.5f * 0.6f * 0.5f, resultWrapper.RimIntensity, 0.001f, "Rim intensity should be 0.5 * _RimEnableLighting * _RimColor.a.");
+            Assert.IsTrue(resultWrapper.UseMatcap, "Matcap should be enabled.");
+            Assert.AreEqual(0.8f * 0.5f, resultWrapper.MatcapStrength, 0.001f, "Matcap strength should be _MatCapBlend * _MatCapColor.a.");
+        }
+
+        /// <summary>
         /// Test that OcclusionStrength becomes zero when shadow strength is zero.
         /// </summary>
         [Test]
@@ -1078,6 +1172,30 @@ namespace KRT.VRCQuestTools.Models
                 resultMat = mat;
             }).WaitForCompletion();
 
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            return resultMat;
+        }
+
+        private static ToonStandardConvertSettings CreateFeatureSettings(bool generateQuestTextures)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            return settings;
+        }
+
+        private static Material GenerateMaterialWithSettings(Material sourceMaterial, ToonStandardConvertSettings settings)
+        {
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new LilToonMaterial(sourceMaterial), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
+            {
+                resultMat = mat;
+            }).WaitForCompletion();
             Assert.IsNotNull(resultMat, "Generated material should not be null.");
             return resultMat;
         }

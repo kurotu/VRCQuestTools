@@ -51,7 +51,7 @@ namespace KRT.VRCQuestTools.Models
             newMaterial.MainTextureOffset = lilMaterial.MainTextureOffset;
             newMaterial.MainColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Material.color);
 
-            if (lilMaterial.UseNormalMap && Settings.useNormalMap)
+            if (((INormalMapSource)lilMaterial).UseNormalMap && Settings.useNormalMap)
             {
                 newMaterial.UseNormalMap = true;
                 newMaterial.NormalMap = lilMaterial.NormalMap;
@@ -72,12 +72,23 @@ namespace KRT.VRCQuestTools.Models
 
             newMaterial.MinBrightness = lilMaterial.LightMinLimit;
 
-            if (lilMaterial.UseEmission && Settings.useEmission)
+            if (((IEmissionSource)lilMaterial).UseEmission && Settings.useEmission)
             {
-                newMaterial.EmissionMap = lilMaterial.EmissionMap;
-                newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
-                newMaterial.EmissionMapTextureOffset = lilMaterial.EmissionMapTextureOffset;
-                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.EmissionColor);
+                // Toon Standard has one emission slot without texture generation; the 1st emission takes priority.
+                if (lilMaterial.UseEmission)
+                {
+                    newMaterial.EmissionMap = lilMaterial.EmissionMap;
+                    newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
+                    newMaterial.EmissionMapTextureOffset = lilMaterial.EmissionMapTextureOffset;
+                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.EmissionColor);
+                }
+                else
+                {
+                    newMaterial.EmissionMap = lilMaterial.Emission2ndMap;
+                    newMaterial.EmissionMapTextureScale = lilMaterial.Emission2ndMapTextureScale;
+                    newMaterial.EmissionMapTextureOffset = lilMaterial.Emission2ndMapTextureOffset;
+                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Emission2ndColor);
+                }
             }
             else
             {
@@ -114,7 +125,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.Matcap = lilMaterial.MatCapTex;
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
                 (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
-                newMaterial.MatcapStrength = lilMaterial.MatCapBlend;
+                newMaterial.MatcapStrength = GetMatcapMaskStrength();
                 switch (lilMaterial.MatCapBlendingMode)
                 {
                     case LilToonMaterial.MatCapBlendMode.Normal:
@@ -135,11 +146,8 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.RimAlbedoTint = lilMaterial.RimMainStrength;
                 newMaterial.RimRange = Mathf.Pow(1.0f - lilMaterial.RimLightBorder, lilMaterial.RimFresnelPower);
                 newMaterial.RimSoftness = lilMaterial.RimLightBlur;
-                newMaterial.RimEnvironmental = lilMaterial.RimEnableLighting > 0.0f;
-                if (newMaterial.RimEnvironmental)
-                {
-                    newMaterial.RimIntensity *= lilMaterial.RimEnableLighting;
-                }
+                newMaterial.RimEnvironmental = GetRimEnvironmental();
+                newMaterial.RimIntensity = GetRimIntensity();
             }
 
             return newMaterial;

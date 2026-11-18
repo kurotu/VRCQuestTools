@@ -247,7 +247,7 @@
             "name": "_RimIntensity",
             "type": "Range",
             "values": [
-                0.5
+                0.3499999940395355
             ],
             "textureIndex": -1
         },
