@@ -556,5 +556,192 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(0.8f, wrapper.Sharpness, 0.01f, "Sharpness should come from feather.");
             Assert.AreEqual(0.8f, wrapper.Reflectance, 0.01f, "Reflectance should come from stylized strength.");
         }
+
+        /// <summary>
+        /// Ensure Mochie channel 4 ("White") is treated as no map.
+        /// </summary>
+        /// <param name="bake">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConvertToToonStandard_MochieWhiteChannel_NoMap(bool bake)
+        {
+            if (!IsPoiyomiTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            using var maps = DisposableObject.New(CreateSolidTexture(new Color(0.25f, 0.5f, 0.0f, 0.0f)));
+            sourceMaterial.Object.SetFloat("_MochieBRDF", 1.0f);
+            sourceMaterial.Object.SetTexture("_MochieMetallicMaps", maps.Object);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapsMetallicChannel", 4.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapsRoughnessChannel", 4.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMultiplier", 0.6f);
+            sourceMaterial.Object.SetFloat("_MochieRoughnessMultiplier", 0.4f);
+
+            using var resultMaterial = DisposableObject.New(GenerateSpecularMaterial(sourceMaterial.Object, bake));
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsTrue(wrapper.UseSpecular, "Specular should be enabled.");
+            Assert.IsNull(wrapper.MetallicMap, "Channel 4 (White) should not use the metallic map.");
+            Assert.IsNull(wrapper.GlossMap, "Channel 4 (White) should not use the smoothness map.");
+            Assert.AreEqual(0.6f, wrapper.MetallicStrength, 0.001f, "Metallic should be the multiplier.");
+            Assert.AreEqual(0.4f, wrapper.GlossStrength, 0.001f, "Gloss should be the multiplier.");
+        }
+
+        /// <summary>
+        /// Ensure inverted Mochie maps are baked as 1 - multiplier * map with strength 1.
+        /// </summary>
+        [Test]
+        public void GenerateMaps_MochieInvertedMaps_BakesInvertedProduct()
+        {
+            if (!IsPoiyomiTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            using var maps = DisposableObject.New(CreateSolidTexture(new Color(0.25f, 0.5f, 0.0f, 0.0f)));
+            sourceMaterial.Object.SetFloat("_MochieBRDF", 1.0f);
+            sourceMaterial.Object.SetTexture("_MochieMetallicMaps", maps.Object);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapsMetallicChannel", 0.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapsRoughnessChannel", 1.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMultiplier", 0.6f);
+            sourceMaterial.Object.SetFloat("_MochieRoughnessMultiplier", 0.4f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapInvert", 1.0f);
+            sourceMaterial.Object.SetFloat("_MochieRoughnessMapInvert", 1.0f);
+
+            var settings = new ToonStandardConvertSettings();
+            var mapping = new PoiyomiToonStandardMapping(new PoiyomiMaterial(sourceMaterial.Object), settings, null);
+            Assert.AreEqual(1.0f, mapping.GetMetallicStrength(), 0.001f, "Inverted metallic map should be baked with strength 1.");
+            Assert.AreEqual(1.0f, mapping.GetGlossStrength(), 0.001f, "Inverted smoothness map should be baked with strength 1.");
+
+            Texture2D metallic = null;
+            mapping.GenerateMetallicMap((t) => metallic = t).WaitForCompletion();
+            using var metallicMap = DisposableObject.New(metallic);
+            Assert.AreEqual(1.0f - (0.6f * 0.25f), SampleCenterPixel(metallic).r, 0.02f, "Metallic map should be 1 - multiplier * map.");
+
+            Texture2D gloss = null;
+            mapping.GenerateGlossMap((t) => gloss = t).WaitForCompletion();
+            using var glossMap = DisposableObject.New(gloss);
+            Assert.AreEqual(1.0f - (0.4f * 0.5f), SampleCenterPixel(gloss).a, 0.02f, "Smoothness map should be 1 - multiplier * map.");
+        }
+
+        /// <summary>
+        /// Ensure inverted Mochie values without a map are converted to 1 - multiplier.
+        /// </summary>
+        /// <param name="bake">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConvertToToonStandard_MochieInvertedWithoutMap_UsesInvertedMultiplier(bool bake)
+        {
+            if (!IsPoiyomiTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            sourceMaterial.Object.SetFloat("_MochieBRDF", 1.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMultiplier", 0.6f);
+            sourceMaterial.Object.SetFloat("_MochieRoughnessMultiplier", 0.4f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapInvert", 1.0f);
+            sourceMaterial.Object.SetFloat("_MochieRoughnessMapInvert", 1.0f);
+
+            using var resultMaterial = DisposableObject.New(GenerateSpecularMaterial(sourceMaterial.Object, bake));
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsTrue(wrapper.UseSpecular, "Specular should be enabled.");
+            Assert.AreEqual(0.4f, wrapper.MetallicStrength, 0.001f, "Inverted metallic should be 1 - multiplier.");
+            Assert.AreEqual(0.6f, wrapper.GlossStrength, 0.001f, "Inverted smoothness should be 1 - multiplier.");
+        }
+
+        /// <summary>
+        /// Ensure occlusion is not used when every AO channel strength is zero, because Poiyomi applies no AO then.
+        /// </summary>
+        [Test]
+        public void OcclusionSource_AllAOStrengthsZero_DoesNotUseOcclusion()
+        {
+            if (!IsPoiyomiTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            sourceMaterial.Object.SetTexture("_LightingAOMaps", Texture2D.whiteTexture);
+            sourceMaterial.Object.SetFloat("_LightDataAOStrengthR", 0.0f);
+            sourceMaterial.Object.SetFloat("_LightDataAOStrengthG", 0.0f);
+            sourceMaterial.Object.SetFloat("_LightDataAOStrengthB", 0.0f);
+            sourceMaterial.Object.SetFloat("_LightDataAOStrengthA", 0.0f);
+
+            var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+            Assert.IsFalse(((IOcclusionSource)poiMat).UseOcclusionMap, "No AO channel has strength, so the AO map should not be used.");
+
+            sourceMaterial.Object.SetFloat("_LightDataAOStrengthG", 0.5f);
+            Assert.IsTrue(((IOcclusionSource)poiMat).UseOcclusionMap, "An AO channel with strength should use the AO map.");
+            Assert.AreEqual(0.5f, ((IOcclusionSource)poiMat).OcclusionStrength, 0.001f, "Occlusion strength should come from the enabled channel.");
+        }
+
+        private static bool IsPoiyomiTestEnvironmentAvailable()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return false;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+            Assert.NotNull(Shader.Find(PoiyomiShaderName), $"{PoiyomiShaderName} shader not found.");
+            return true;
+        }
+
+        private static Material GenerateSpecularMaterial(Material sourceMaterial, bool generateQuestTextures)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useSpecular = true;
+
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new PoiyomiMaterial(sourceMaterial), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            return resultMat;
+        }
+
+        private static Texture2D CreateSolidTexture(Color color)
+        {
+            var texture = new Texture2D(4, 4, TextureFormat.RGBA32, false, true);
+            var pixels = new Color[16];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = color;
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private static Color SampleCenterPixel(Texture2D texture)
+        {
+            var rt = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            var readable = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false, true);
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                readable.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                readable.Apply(false, false);
+                return readable.GetPixel(texture.width / 2, texture.height / 2);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.DestroyImmediate(readable);
+            }
+        }
     }
 }

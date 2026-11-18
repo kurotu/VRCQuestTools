@@ -81,7 +81,8 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <summary>
         /// Gets the first AO channel which has a positive strength, and its strength.
         /// </summary>
-        /// <returns>Channel index (0-3) and strength. Defaults to R channel at full strength.</returns>
+        /// <returns>Channel index (0-3) and strength. R channel with zero strength when no channel has a positive strength,
+        /// in which case Poiyomi applies no occlusion.</returns>
         internal (int Channel, float Strength) GetPrimaryAOChannelAndStrength()
         {
             var strengths = new float[]
@@ -99,7 +100,8 @@ namespace KRT.VRCQuestTools.Models.Unity
                 }
             }
 
-            return (0, 1.0f); // Default to R channel at full strength
+            // lerp(1, ao, 0) is 1 for every channel, so the AO map has no effect.
+            return (0, 0.0f);
         }
     }
 }

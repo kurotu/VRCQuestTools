@@ -147,17 +147,24 @@ namespace KRT.VRCQuestTools.Models
                 var (metallicScale, metallicOffset) = GetSpecularMetallicMapST();
                 var (glossScale, glossOffset) = GetSpecularGlossMapST();
                 newMaterial.UseSpecular = true;
-                newMaterial.MetallicMap = GetSpecularMetallicTexture();
+
+                // An inverted Mochie map (1 - multiplier * map) cannot be expressed without texture generation,
+                // so the map is dropped and treated as white.
+                var source = GetSpecularSource();
+                var dropMetallicMap = source == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert;
+                var dropGlossMap = source == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert;
+
+                newMaterial.MetallicMap = dropMetallicMap ? null : GetSpecularMetallicTexture();
                 newMaterial.MetallicMapTextureScale = metallicScale;
                 newMaterial.MetallicMapTextureOffset = metallicOffset;
                 newMaterial.MetallicMapChannel = ChannelIndexToMaskChannel(GetSpecularMetallicChannel());
-                newMaterial.MetallicStrength = GetMetallicStrength();
+                newMaterial.MetallicStrength = dropMetallicMap ? 1.0f - poiyomiMaterial.MetallicMultiplier : GetMetallicStrength();
 
-                newMaterial.GlossMap = GetSpecularGlossTexture();
+                newMaterial.GlossMap = dropGlossMap ? null : GetSpecularGlossTexture();
                 newMaterial.GlossMapTextureScale = glossScale;
                 newMaterial.GlossMapTextureOffset = glossOffset;
                 newMaterial.GlossMapChannel = ChannelIndexToMaskChannel(GetSpecularGlossChannel());
-                newMaterial.GlossStrength = GetGlossStrength();
+                newMaterial.GlossStrength = dropGlossMap ? 1.0f - poiyomiMaterial.RoughnessMultiplier : GetGlossStrength();
                 newMaterial.Sharpness = GetSharpness();
                 newMaterial.Reflectance = GetReflectance();
             }
@@ -266,6 +273,12 @@ namespace KRT.VRCQuestTools.Models
             swizzleMat.SetTexture("_Texture0", packed);
             swizzleMat.SetFloat("_Texture0Input", GetSpecularGlossChannel());
             swizzleMat.SetFloat("_Texture0Output", 3); // A
+            if (GetSpecularSource() == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert)
+            {
+                // Poiyomi inverts the product of the multiplier and the map; bake 1 - multiplier * map (strength 1).
+                swizzleMat.SetFloat("_Texture0Scale", -poiyomiMaterial.RoughnessMultiplier);
+                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+            }
 
             var rt = RenderTexture.GetTemporary(packed.width, packed.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.Blit(null, rt, swizzleMat);
@@ -365,6 +378,12 @@ namespace KRT.VRCQuestTools.Models
             swizzleMat.SetTexture("_Texture0", packed);
             swizzleMat.SetFloat("_Texture0Input", GetSpecularMetallicChannel());
             swizzleMat.SetFloat("_Texture0Output", 0); // R
+            if (GetSpecularSource() == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert)
+            {
+                // Poiyomi inverts the product of the multiplier and the map; bake 1 - multiplier * map (strength 1).
+                swizzleMat.SetFloat("_Texture0Scale", -poiyomiMaterial.MetallicMultiplier);
+                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+            }
 
             var rt = RenderTexture.GetTemporary(packed.width, packed.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.Blit(null, rt, swizzleMat);
@@ -541,7 +560,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.RoughnessMultiplier;
+                    // Takes "Invert Smoothness" into account; the inverted map is baked with the multiplier.
+                    return ((IPhysicalSpecularSource)poiyomiMaterial).Smoothness;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedSmoothness;
                 case SpecularSource.StylizedUnityChan:
@@ -607,7 +627,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMultiplier;
+                    // Takes "Invert Metallic" into account; the inverted map is baked with the multiplier.
+                    return ((IPhysicalSpecularSource)poiyomiMaterial).MetallicLinear;
                 case SpecularSource.StylizedLilToon:
                     // Poiyomi's lilToon-style reflection uses pow(_Metallic, 2.2), while Toon Standard uses _MetallicStrength linearly.
                     return Mathf.GammaToLinearSpace(poiyomiMaterial.StylizedMetallic);
@@ -837,7 +858,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMaps;
+                    // Channel 4 means "White", which does not read the map.
+                    return poiyomiMaterial.MetallicMapsMetallicChannel < 4 ? poiyomiMaterial.MetallicMaps : null;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedMetallicMap;
                 default:
@@ -876,7 +898,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMaps;
+                    // Channel 4 means "White", which does not read the map.
+                    return poiyomiMaterial.MetallicMapsRoughnessChannel < 4 ? poiyomiMaterial.MetallicMaps : null;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedSmoothnessTex;
                 case SpecularSource.StylizedUnityChan:
