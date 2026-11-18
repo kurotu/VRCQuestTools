@@ -609,7 +609,8 @@ namespace KRT.VRCQuestTools.Models
                 case SpecularSource.Mochie:
                     return poiyomiMaterial.MetallicMultiplier;
                 case SpecularSource.StylizedLilToon:
-                    return poiyomiMaterial.StylizedMetallic;
+                    // Poiyomi's lilToon-style reflection uses pow(_Metallic, 2.2), while Toon Standard uses _MetallicStrength linearly.
+                    return Mathf.GammaToLinearSpace(poiyomiMaterial.StylizedMetallic);
                 default:
                     // UnityChan toon specular has no metallic.
                     return 0.0f;

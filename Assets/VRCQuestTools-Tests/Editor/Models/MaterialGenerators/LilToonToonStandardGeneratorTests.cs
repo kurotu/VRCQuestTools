@@ -864,6 +864,31 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that lilToon metallic, which is a gamma property, is converted to the linear Toon Standard metallic strength.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_MetallicStrengthIsLinear(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseReflection", 1);
+            sourceMaterial.Object.SetFloat("_Metallic", 0.6f);
+
+            var resultMat = GenerateMaterial(sourceMaterial.Object, generateQuestTextures, true);
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+            Assert.IsTrue(resultWrapper.UseSpecular, "UseSpecular should be enabled.");
+            Assert.AreEqual(Mathf.GammaToLinearSpace(0.6f), resultWrapper.MetallicStrength, 0.001f, "MetallicStrength should be the linearized lilToon metallic.");
+        }
+
+        /// <summary>
         /// Test that OcclusionStrength becomes zero when shadow strength is zero.
         /// </summary>
         [Test]

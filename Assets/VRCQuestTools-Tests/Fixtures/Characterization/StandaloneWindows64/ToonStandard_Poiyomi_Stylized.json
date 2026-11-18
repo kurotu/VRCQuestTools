@@ -131,7 +131,7 @@
             "name": "_MetallicStrength",
             "type": "Range",
             "values": [
-                0.5
+                0.21404114365577699
             ],
             "textureIndex": -1
         },

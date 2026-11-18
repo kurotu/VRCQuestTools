@@ -100,7 +100,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.UseSpecular = true;
                 newMaterial.MetallicMap = lilMaterial.MetallicMap;
                 (newMaterial.MetallicMapTextureScale, newMaterial.MetallicMapTextureOffset) = GetMetallicMapST();
-                newMaterial.MetallicStrength = lilMaterial.Metallic;
+                newMaterial.MetallicStrength = GetMetallicStrength();
 
                 newMaterial.GlossMap = lilMaterial.SmoothnessTex;
                 (newMaterial.GlossMapTextureScale, newMaterial.GlossMapTextureOffset) = GetGlossMapST();
@@ -605,7 +605,8 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetMetallicStrength()
         {
-            return lilMaterial.Metallic;
+            // lilToon _Metallic is a [Gamma] property, while Toon Standard uses _MetallicStrength linearly.
+            return ((IPhysicalSpecularSource)lilMaterial).MetallicLinear;
         }
 
         /// <inheritdoc/>
