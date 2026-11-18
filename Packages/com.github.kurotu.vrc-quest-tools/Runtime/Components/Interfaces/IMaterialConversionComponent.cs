@@ -1,3 +1,8 @@
+// <copyright file="IMaterialConversionComponent.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
 using System.Linq;
 using KRT.VRCQuestTools.Models;
 
@@ -45,12 +50,15 @@ namespace KRT.VRCQuestTools.Components
 
         /// <summary>
         /// Gets the cache key for the material conversion component.
+        /// Missing settings (e.g. ones which failed to deserialize) are represented as "null".
         /// </summary>
         /// <returns>Cache key.</returns>
         public string GetCacheKey()
         {
-            return $"{DefaultMaterialConvertSettings.GetCacheKey()}_" +
-                   $"{string.Join("_", AdditionalMaterialConvertSettings.Select(s => s.GetCacheKey()))}";
+            var defaultKey = DefaultMaterialConvertSettings?.GetCacheKey() ?? "null";
+            var additionalKeys = (AdditionalMaterialConvertSettings ?? new AdditionalMaterialConvertSettings[0])
+                .Select(s => s?.GetCacheKey() ?? "null");
+            return $"{defaultKey}_{string.Join("_", additionalKeys)}";
         }
     }
 }

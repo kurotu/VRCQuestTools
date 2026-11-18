@@ -43,7 +43,8 @@ namespace KRT.VRCQuestTools.Models
         public string GetCacheKey()
         {
             var materialKey = targetMaterial != null ? GetContentCacheKey(targetMaterial) : "null";
-            return $"{materialKey}_{materialConvertSettings.GetCacheKey()}";
+            var settingsKey = materialConvertSettings?.GetCacheKey() ?? "null";
+            return $"{materialKey}_{settingsKey}";
         }
 
         /// <summary>

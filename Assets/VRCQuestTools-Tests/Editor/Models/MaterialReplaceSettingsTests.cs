@@ -168,6 +168,39 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Missing settings (e.g. ones which failed to deserialize) must not break the preview's cache key.
+        /// </summary>
+        /// <param name="missing">Which settings are missing.</param>
+        [TestCase("default")]
+        [TestCase("additionalArray")]
+        [TestCase("additionalElement")]
+        [TestCase("additionalSettings")]
+        public void GetCacheKey_MissingSettings_DoesNotThrow(string missing)
+        {
+            IMaterialConversionComponent component = new TestMaterialConversionComponent
+            {
+                DefaultMaterialConvertSettings = missing == "default" ? null : new TestConvertSettings(),
+                AdditionalMaterialConvertSettings = missing switch
+                {
+                    "additionalArray" => null,
+                    "additionalElement" => new AdditionalMaterialConvertSettings[] { null },
+                    "additionalSettings" => new[]
+                    {
+                        new AdditionalMaterialConvertSettings
+                        {
+                            targetMaterial = replacement,
+                            materialConvertSettings = null,
+                        },
+                    },
+                    _ => new AdditionalMaterialConvertSettings[0],
+                },
+            };
+
+            Assert.DoesNotThrow(() => component.GetCacheKey());
+            Assert.AreEqual(component.GetCacheKey(), component.GetCacheKey());
+        }
+
+        /// <summary>
         /// Supplies a non-replacement default for additional replacement tests.
         /// </summary>
         private class TestConvertSettings : IMaterialConvertSettings
