@@ -814,14 +814,22 @@ namespace KRT.VRCQuestTools.Models.Unity
             var emission2ndBlendMask = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndBlendMask");
             var emission2ndGradTex = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndGradTex");
 
-            // Check platform override settings from source textures used in baking
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(
-                emissionMap.textureValue,
-                emissionBlendMask.textureValue,
-                emissionGradTex.textureValue,
-                emission2ndMap.textureValue,
-                emission2ndBlendMask.textureValue,
-                emission2ndGradTex.textureValue);
+            // Check platform override settings from source textures used in baking.
+            // Textures of disabled emission layers (e.g. emission excluded from the albedo) are not baked.
+            var bakedTextures = new List<Texture>(6);
+            if (UseEmission)
+            {
+                bakedTextures.Add(emissionMap.textureValue);
+                bakedTextures.Add(emissionBlendMask.textureValue);
+                bakedTextures.Add(emissionGradTex.textureValue);
+            }
+            if (UseEmission2nd)
+            {
+                bakedTextures.Add(emission2ndMap.textureValue);
+                bakedTextures.Add(emission2ndBlendMask.textureValue);
+                bakedTextures.Add(emission2ndGradTex.textureValue);
+            }
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(bakedTextures.ToArray());
 
             var maxTextureSize = platformOverride?.MaxTextureSize ?? (int)request.MaxTextureSize;
             var width = main.width;
