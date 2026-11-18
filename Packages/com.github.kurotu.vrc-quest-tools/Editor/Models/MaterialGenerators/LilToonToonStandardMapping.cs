@@ -33,6 +33,12 @@ namespace KRT.VRCQuestTools.Models
             this.lilMaterial = material;
         }
 
+        /// <summary>
+        /// Gets the main texture's tiling and offset. lilToon samples most secondary textures on the main texture UV,
+        /// while Toon Standard samples every texture on mesh UV0, so their tiling is composed with this.
+        /// </summary>
+        private (Vector2 Scale, Vector2 Offset) MainTextureST => ((IAlbedoSource)lilMaterial).MainTextureST;
+
         /// <inheritdoc/>
         internal override Material ConvertToToonStandard()
         {
@@ -49,8 +55,7 @@ namespace KRT.VRCQuestTools.Models
             {
                 newMaterial.UseNormalMap = true;
                 newMaterial.NormalMap = lilMaterial.NormalMap;
-                newMaterial.NormalMapTextureScale = lilMaterial.NormalMapTextureScale;
-                newMaterial.NormalMapTextureOffset = lilMaterial.NormalMapTextureOffset;
+                (newMaterial.NormalMapTextureScale, newMaterial.NormalMapTextureOffset) = GetNormalMapST();
                 newMaterial.NormalMapScale = lilMaterial.NormalMapScale;
             }
 
@@ -86,8 +91,7 @@ namespace KRT.VRCQuestTools.Models
 
                 // The original texture is assigned directly, so _ShadowAOShift remapping is not applied here.
                 newMaterial.OcclusionMap = lilMaterial.AOMap;
-                newMaterial.OcclusionMapTextureScale = lilMaterial.AOMapTextureScale;
-                newMaterial.OcclusionMapTextureOffset = lilMaterial.AOMapTextureOffset;
+                (newMaterial.OcclusionMapTextureScale, newMaterial.OcclusionMapTextureOffset) = GetOcculusionMapST();
                 newMaterial.OcclusionStrength = ((IOcclusionSource)lilMaterial).OcclusionStrength;
             }
 
@@ -95,13 +99,11 @@ namespace KRT.VRCQuestTools.Models
             {
                 newMaterial.UseSpecular = true;
                 newMaterial.MetallicMap = lilMaterial.MetallicMap;
-                newMaterial.MetallicMapTextureScale = lilMaterial.MetallicMapTextureScale;
-                newMaterial.MetallicMapTextureOffset = lilMaterial.MetallicMapTextureOffset;
+                (newMaterial.MetallicMapTextureScale, newMaterial.MetallicMapTextureOffset) = GetMetallicMapST();
                 newMaterial.MetallicStrength = lilMaterial.Metallic;
 
                 newMaterial.GlossMap = lilMaterial.SmoothnessTex;
-                newMaterial.GlossMapTextureScale = lilMaterial.SmoothnessTexScale;
-                newMaterial.GlossMapTextureOffset = lilMaterial.SmoothnessTexOffset;
+                (newMaterial.GlossMapTextureScale, newMaterial.GlossMapTextureOffset) = GetGlossMapST();
                 newMaterial.GlossStrength = lilMaterial.Smoothness;
                 newMaterial.Sharpness = 1.0f - lilMaterial.SpecularBlur;
             }
@@ -111,8 +113,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.UseMatcap = true;
                 newMaterial.Matcap = lilMaterial.MatCapTex;
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
-                newMaterial.MatcapMaskTextureScale = lilMaterial.MatCapMaskTextureScale;
-                newMaterial.MatcapMaskTextureOffset = lilMaterial.MatCapMaskTextureOffset;
+                (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
                 newMaterial.MatcapStrength = lilMaterial.MatCapBlend;
                 switch (lilMaterial.MatCapBlendingMode)
                 {
@@ -543,7 +544,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetGlossMapST()
         {
-            return (lilMaterial.SmoothnessTexScale, lilMaterial.SmoothnessTexOffset);
+            return ((IPhysicalSpecularSource)lilMaterial).PhysicalSmoothnessMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -584,7 +585,9 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetMatcapMaskST()
         {
-            return (lilMaterial.MatCapMaskTextureScale, lilMaterial.MatCapMaskTextureOffset);
+            // lilToon samples _MatCapBlendMask with its own tiling on the main texture UV.
+            var uv = new TextureUV(TextureUVBasis.MainUV, lilMaterial.MatCapMaskTextureScale, lilMaterial.MatCapMaskTextureOffset);
+            return uv.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -596,7 +599,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetMetallicMapST()
         {
-            return (lilMaterial.MetallicMapTextureScale, lilMaterial.MetallicMapTextureOffset);
+            return ((IPhysicalSpecularSource)lilMaterial).PhysicalMetallicMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -611,7 +614,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetNormalMapST()
         {
-            return (lilMaterial.NormalMapTextureScale, lilMaterial.NormalMapTextureOffset);
+            return ((INormalMapSource)lilMaterial).NormalMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -703,7 +706,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetOcculusionMapST()
         {
-            return (lilMaterial.AOMapTextureScale, lilMaterial.AOMapTextureOffset);
+            return ((IOcclusionSource)lilMaterial).OcclusionMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>

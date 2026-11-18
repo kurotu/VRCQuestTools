@@ -611,73 +611,105 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that ConvertToToonStandard preserves occlusion map (AOMap) UV scale and offset.
+        /// Test that ConvertToToonStandard uses the main texture tiling for the occlusion map, because lilToon samples
+        /// _ShadowBorderMask on the main texture UV without its own tiling.
         /// </summary>
         [Test]
-        public void ConvertToToonStandard_PreservesOcclusionMapST()
+        public void ConvertToToonStandard_OcclusionMapUsesMainTextureST()
         {
-            if (!AssetUtility.IsLilToonImported())
+            if (!IsLilToonTestEnvironmentAvailable())
             {
-                Assert.Ignore("lilToon is not installed.");
                 return;
             }
 
-            var lilToonVersion = AssetUtility.LilToonVersion;
-            var requiredVersion = new SemVer(1, 10, 0);
-            var breakingVersion = new SemVer(3, 0, 0);
-            if (lilToonVersion < requiredVersion || lilToonVersion >= breakingVersion)
-            {
-                Assert.Ignore($"lilToon version {lilToonVersion} is not supported.");
-                return;
-            }
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+            var mainScale = new Vector2(2.0f, 3.0f);
+            var mainOffset = new Vector2(0.5f, 0.25f);
+            sourceMaterial.Object.SetTextureScale("_MainTex", mainScale);
+            sourceMaterial.Object.SetTextureOffset("_MainTex", mainOffset);
 
-            var toonStandardShader = Shader.Find("VRChat/Mobile/Toon Standard");
-            if (toonStandardShader == null)
-            {
-                Assert.Ignore("VRChat/Mobile/Toon Standard shader not available.");
-                return;
-            }
+            // lilToon ignores the tiling of _ShadowBorderMask.
+            sourceMaterial.Object.SetTextureScale("_ShadowBorderMask", new Vector2(3.0f, 2.0f));
+            sourceMaterial.Object.SetTextureOffset("_ShadowBorderMask", new Vector2(0.1f, 0.3f));
 
-            var lilToonShader = Shader.Find("lilToon");
-            if (lilToonShader == null)
-            {
-                Assert.Ignore("lilToon shader not available.");
-                return;
-            }
-
-            using var sourceMaterial = DisposableObject.New(new Material(lilToonShader));
-            var expectedScale = new Vector2(3.0f, 2.0f);
-            var expectedOffset = new Vector2(0.1f, 0.3f);
-            sourceMaterial.Object.SetTextureScale("_ShadowBorderMask", expectedScale);
-            sourceMaterial.Object.SetTextureOffset("_ShadowBorderMask", expectedOffset);
-            sourceMaterial.Object.SetFloat("_UseShadow", 1);
-
-            // A non-null texture is needed so AOMap != null check passes
-            var dummyTex = Texture2D.whiteTexture;
-            sourceMaterial.Object.SetTexture("_ShadowBorderMask", dummyTex);
-
-            var settings = new ToonStandardConvertSettings
-            {
-                generateQuestTextures = false,
-                useOcclusion = true,
-            };
-
-            var lilMat = new LilToonMaterial(sourceMaterial.Object);
-            var generator = new ToonStandardGenerator(settings, null, false);
-
-            Material resultMat = null;
-            generator.GenerateMaterial(lilMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
-            {
-                resultMat = mat;
-            }).WaitForCompletion();
+            var resultMat = GenerateMaterial(sourceMaterial.Object, false);
             using var resultMaterial = DisposableObject.New(resultMat);
-
-            Assert.IsNotNull(resultMat, "Generated material should not be null.");
 
             var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(resultWrapper.UseOcclusion, "UseOcclusion should be enabled.");
-            Assert.AreEqual(expectedScale, resultWrapper.OcclusionMapTextureScale, "Occlusion map texture scale should be preserved.");
-            Assert.AreEqual(expectedOffset, resultWrapper.OcclusionMapTextureOffset, "Occlusion map texture offset should be preserved.");
+            AssertVector2(mainScale, resultWrapper.OcclusionMapTextureScale, "Occlusion map texture scale should be the main texture scale.");
+            AssertVector2(mainOffset, resultWrapper.OcclusionMapTextureOffset, "Occlusion map texture offset should be the main texture offset.");
+        }
+
+        /// <summary>
+        /// Test that the tiling of textures which lilToon samples on the main texture UV is composed with the main texture tiling,
+        /// because Toon Standard samples every texture on mesh UV0.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_ComposesSecondaryTextureTilingWithMainTextureST(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+            var material = sourceMaterial.Object;
+            material.SetTextureScale("_MainTex", new Vector2(2.0f, 3.0f));
+            material.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
+
+            material.SetFloat("_UseBumpMap", 1);
+            material.SetTexture("_BumpMap", Texture2D.normalTexture);
+            material.SetTextureScale("_BumpMap", new Vector2(2.0f, 2.0f));
+            material.SetTextureOffset("_BumpMap", new Vector2(0.1f, 0.2f));
+
+            material.SetFloat("_UseReflection", 1);
+            material.SetTexture("_MetallicGlossMap", Texture2D.whiteTexture);
+            material.SetTextureScale("_MetallicGlossMap", new Vector2(1.0f, 2.0f));
+            material.SetTextureOffset("_MetallicGlossMap", new Vector2(0.0f, 0.5f));
+            material.SetTexture("_SmoothnessTex", Texture2D.whiteTexture);
+            material.SetTextureScale("_SmoothnessTex", new Vector2(0.5f, 1.0f));
+
+            material.SetFloat("_UseMatCap", 1);
+            material.SetTexture("_MatCapTex", Texture2D.whiteTexture);
+            material.SetTexture("_MatCapBlendMask", Texture2D.whiteTexture);
+            material.SetTextureScale("_MatCapBlendMask", new Vector2(3.0f, 1.0f));
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useNormalMap = true;
+            settings.useOcclusion = true;
+            settings.useSpecular = true;
+            settings.useMatcap = true;
+
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new LilToonMaterial(material), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
+            {
+                resultMat = mat;
+            }).WaitForCompletion();
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            // (uv0 * mainScale + mainOffset) * scale + offset = uv0 * (mainScale * scale) + (mainOffset * scale + offset).
+            var result = new ToonStandardMaterialWrapper(resultMat);
+            AssertVector2(new Vector2(4.0f, 6.0f), result.NormalMapTextureScale, "Normal map scale.");
+            AssertVector2(new Vector2(0.6f, 1.2f), result.NormalMapTextureOffset, "Normal map offset.");
+            AssertVector2(new Vector2(2.0f, 3.0f), result.OcclusionMapTextureScale, "Occlusion map scale.");
+            AssertVector2(new Vector2(0.25f, 0.5f), result.OcclusionMapTextureOffset, "Occlusion map offset.");
+            AssertVector2(new Vector2(2.0f, 6.0f), result.MetallicMapTextureScale, "Metallic map scale.");
+            AssertVector2(new Vector2(0.25f, 1.5f), result.MetallicMapTextureOffset, "Metallic map offset.");
+            AssertVector2(new Vector2(1.0f, 3.0f), result.GlossMapTextureScale, "Gloss map scale.");
+            AssertVector2(new Vector2(0.125f, 0.5f), result.GlossMapTextureOffset, "Gloss map offset.");
+            AssertVector2(new Vector2(6.0f, 3.0f), result.MatcapMaskTextureScale, "Matcap mask scale.");
+            AssertVector2(new Vector2(0.75f, 0.5f), result.MatcapMaskTextureOffset, "Matcap mask offset.");
         }
 
         /// <summary>
@@ -1024,6 +1056,12 @@ namespace KRT.VRCQuestTools.Models
                 RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(rt);
             }
+        }
+
+        private static void AssertVector2(Vector2 expected, Vector2 actual, string message)
+        {
+            Assert.AreEqual(expected.x, actual.x, 1e-5f, message);
+            Assert.AreEqual(expected.y, actual.y, 1e-5f, message);
         }
 
         private static float GetGeneratedOcclusionStrength(Material sourceMaterial, bool generateQuestTextures)
