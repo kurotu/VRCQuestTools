@@ -29,19 +29,20 @@ namespace KRT.VRCQuestTools.Models.Unity
                 // lilToon's AO map only shifts shadow borders, so the darkest achievable color is bounded by
                 // the shadow color chain. Derive the strength so that Toon Standard's lerp(1, sample, strength)
                 // never darkens below the luminance of the fully shadowed color.
+                // lilToon replaces the shadow color rather than multiplying it: the 1st shadow color (its alpha is unused),
+                // then lerp to the 2nd and 3rd shadow colors by their alpha. _ShadowStrength blends lit and shadowed colors.
                 // Shadow colors are composed in linear space by the shader, so convert sRGB inspector values first.
-                var floor = Color.white;
-                var c1 = ShadowColor;
-                floor = Color.Lerp(floor, floor * c1.linear, c1.a);
+                // _ShadowMainStrength and shadow color textures are not considered.
+                var floor = ShadowColor.linear;
                 if (UseShadow2nd)
                 {
                     var c2 = Shadow2ndColor;
-                    floor = Color.Lerp(floor, floor * c2.linear, c2.a);
+                    floor = Color.Lerp(floor, c2.linear, c2.a);
                 }
                 if (UseShadow3rd)
                 {
                     var c3 = Shadow3rdColor;
-                    floor = Color.Lerp(floor, floor * c3.linear, c3.a);
+                    floor = Color.Lerp(floor, c3.linear, c3.a);
                 }
                 floor = Color.Lerp(Color.white, floor, ShadowStrength);
                 var floorBrightness = Utils.ColorUtility.GetRec709Grayscale(floor);

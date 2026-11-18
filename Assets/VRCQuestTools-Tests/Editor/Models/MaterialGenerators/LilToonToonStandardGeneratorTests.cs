@@ -799,8 +799,7 @@ namespace KRT.VRCQuestTools.Models
 
             var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
 
-            var floor = Color.Lerp(Color.white, Color.white * shadowColor.linear, shadowColor.a);
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(floor);
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
             Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should match 1 - luminance of the linear shadow floor color.");
             Assert.Less(strength, 1.0f, "OcclusionStrength should be less than the shader default 1.0.");
         }
@@ -833,6 +832,35 @@ namespace KRT.VRCQuestTools.Models
             var strength2 = GetGeneratedOcclusionStrength(secondShadowMaterial.Object, false);
 
             Assert.Greater(strength2, strength1, "OcclusionStrength should increase when the 2nd shadow color darkens the floor.");
+        }
+
+        /// <summary>
+        /// Test that a fully opaque 2nd shadow color replaces the 1st shadow color, as lilToon lerps to it instead of multiplying.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OpaqueShadow2ndColorDecidesOcclusionStrength()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var shadow2ndColor = new Color(0.5f, 0.5f, 0.5f, 1.0f);
+            var strengths = new float[2];
+            var shadowColors = new[] { new Color(0.1f, 0.1f, 0.1f, 1.0f), new Color(0.9f, 0.8f, 0.7f, 0.3f) };
+            for (var i = 0; i < shadowColors.Length; i++)
+            {
+                using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+                sourceMaterial.Object.SetColor("_ShadowColor", shadowColors[i]);
+                sourceMaterial.Object.SetColor("_Shadow2ndColor", shadow2ndColor);
+                sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
+                sourceMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
+                strengths[i] = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
+            }
+
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadow2ndColor.linear);
+            Assert.AreEqual(expected, strengths[0], 0.001f, "The opaque 2nd shadow color should decide the floor over a darker 1st shadow color.");
+            Assert.AreEqual(expected, strengths[1], 0.001f, "The opaque 2nd shadow color should decide the floor over a brighter 1st shadow color.");
         }
 
         /// <summary>
@@ -878,8 +906,7 @@ namespace KRT.VRCQuestTools.Models
 
             var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, true);
 
-            var floor = Color.Lerp(Color.white, Color.white * shadowColor.linear, shadowColor.a);
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(floor);
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
             Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should be set on the Quest texture generation path.");
         }
 

@@ -336,7 +336,7 @@
             "name": "_OcclusionStrength",
             "type": "Range",
             "values": [
-                0.7059566974639893
+                0.661412239074707
             ],
             "textureIndex": -1
         },
