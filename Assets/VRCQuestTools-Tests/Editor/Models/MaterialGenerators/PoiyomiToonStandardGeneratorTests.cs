@@ -507,7 +507,7 @@ namespace KRT.VRCQuestTools.Models
             Assert.IsNotNull(resultMat, "Generated material should not be null.");
             var wrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(wrapper.UseSpecular, "Specular should be enabled.");
-            Assert.AreEqual(Mathf.GammaToLinearSpace(0.7f), wrapper.MetallicStrength, 0.01f, "Metallic should come from Stylized (lilToon) as a linear value, not Mochie.");
+            Assert.AreEqual(Mathf.Pow(0.7f, 2.2f), wrapper.MetallicStrength, 0.01f, "Metallic should come from Stylized (lilToon) as a linear value, not Mochie.");
             Assert.AreEqual(0.3f, wrapper.GlossStrength, 0.01f, "Gloss should come from Stylized (lilToon), not Mochie.");
             Assert.AreEqual(0.9f, wrapper.Reflectance, 0.01f, "Reflectance should come from Stylized (lilToon).");
         }
