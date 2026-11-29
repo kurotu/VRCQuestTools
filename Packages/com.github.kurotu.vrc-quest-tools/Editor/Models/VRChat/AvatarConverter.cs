@@ -1028,20 +1028,26 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 {
                     return convertedAnimationClips.Keys.FirstOrDefault(clip => UnityAnimationUtility.DoesMotionExistInBlendTreeDescendants(tree, clip)) != null;
                 })
-                .ToList();
-            trees.Sort((a, b) => UnityAnimationUtility.DoesMotionExistInBlendTreeDescendants(a, b) ? 1 : 0); // Sort because trees have dependency.
+                .ToArray();
+
+            // Convert child trees before their parents so the copies can reference one another.
+            var pendingTrees = new HashSet<BlendTree>(trees);
+            var orderedTrees = new List<BlendTree>(trees.Length);
+            foreach (var tree in trees)
+            {
+                AddTreeAfterChildren(tree);
+            }
 
             var saveDirectory = $"{assetsDirectory}/BlendTrees";
-            if (trees.Count > 0 && saveAsAsset)
+            if (orderedTrees.Count > 0 && saveAsAsset)
             {
                 Directory.CreateDirectory(saveDirectory);
                 AssetDatabase.Refresh();
             }
 
             var dict = new Dictionary<BlendTree, BlendTree>();
-            for (var i = 0; i < trees.Count; i++)
+            foreach (var tree in orderedTrees)
             {
-                var tree = trees[i];
                 if (VRCSDKUtility.IsExampleAsset(tree))
                 {
                     continue;
@@ -1093,6 +1099,23 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 dict.Add(tree, newTree);
             }
             return dict;
+
+            void AddTreeAfterChildren(BlendTree tree)
+            {
+                if (!pendingTrees.Remove(tree))
+                {
+                    return;
+                }
+
+                foreach (var child in tree.children)
+                {
+                    if (child.motion is BlendTree childTree)
+                    {
+                        AddTreeAfterChildren(childTree);
+                    }
+                }
+                orderedTrees.Add(tree);
+            }
         }
 
         /// <summary>
