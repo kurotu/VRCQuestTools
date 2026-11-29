@@ -10,9 +10,12 @@ using System.Reflection;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models;
 using KRT.VRCQuestTools.Models.Unity;
+using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
+using VRC.SDK3.Avatars.Components;
 
 namespace KRT.VRCQuestTools.Models.VRChat
 {
@@ -353,6 +356,86 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(replacement);
             Object.DestroyImmediate(original);
+        }
+
+        /// <summary>
+        /// Test that material replacement reaches both branches of a nested blend tree.
+        /// </summary>
+        [Test]
+        public void ApplyConvertedMaterials_NestedSiblingBlendTrees_ReplacesBothBranches()
+        {
+            var avatar = new GameObject("AvatarRoot");
+            var original = new Material(Shader.Find("Standard")) { name = "Original" };
+            var replacement = new Material(Shader.Find("Standard")) { name = "Replacement" };
+            var assets = new List<Object> { avatar, original, replacement };
+            var binding = EditorCurveBinding.PPtrCurve("Body", typeof(SkinnedMeshRenderer), "m_Materials.Array.data[0]");
+
+            try
+            {
+                var clipA = CreateClip("Clip A");
+                var clipB = CreateClip("Clip B");
+                var rootTree = CreateTree("Root", CreateTree("Parent A", CreateTree("Child A", clipA)), CreateTree("Parent B", CreateTree("Child B", clipB)));
+                var controller = new AnimatorController { name = "Nested Materials" };
+                controller.AddParameter("Blend", AnimatorControllerParameterType.Float);
+                controller.AddLayer("Base Layer");
+                var stateMachine = controller.layers[0].stateMachine;
+                var state = stateMachine.AddState("Nested Materials");
+                state.motion = rootTree;
+                assets.AddRange(new Object[] { controller, stateMachine, state });
+
+                var descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
+                descriptor.baseAnimationLayers = new[]
+                {
+                    new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = controller },
+                };
+
+                var progress = new AvatarConverter.ProgressCallback
+                {
+                    onAnimationClipProgress = (_, _, _, converted) => assets.Add(converted),
+                    onRuntimeAnimatorProgress = (_, _, _, converted) => assets.Add(converted),
+                };
+                new AvatarConverter(null).ApplyConvertedMaterials(avatar, new Dictionary<Material, Material> { [original] = replacement }, false, string.Empty, progress);
+
+                var convertedController = (AnimatorController)descriptor.baseAnimationLayers[0].animatorController;
+                var convertedStateMachine = convertedController.layers[0].stateMachine;
+                var convertedState = convertedStateMachine.states.Single().state;
+                assets.AddRange(new Object[] { convertedStateMachine, convertedState });
+                assets.AddRange(UnityAnimationUtility.GetBlendTrees(convertedController));
+
+                Assert.AreEqual(2, convertedController.animationClips.Length);
+                foreach (var clip in convertedController.animationClips)
+                {
+                    Assert.AreEqual(replacement, AnimationUtility.GetObjectReferenceCurve(clip, binding).Single().value, clip.name);
+                }
+                Assert.AreEqual(original, AnimationUtility.GetObjectReferenceCurve(clipA, binding).Single().value);
+                Assert.AreEqual(original, AnimationUtility.GetObjectReferenceCurve(clipB, binding).Single().value);
+            }
+            finally
+            {
+                foreach (var asset in assets.Distinct().Where(asset => asset != null))
+                {
+                    Object.DestroyImmediate(asset);
+                }
+            }
+
+            AnimationClip CreateClip(string name)
+            {
+                var clip = new AnimationClip { name = name };
+                assets.Add(clip);
+                AnimationUtility.SetObjectReferenceCurve(clip, binding, new[] { new ObjectReferenceKeyframe { value = original } });
+                return clip;
+            }
+
+            BlendTree CreateTree(string name, params Motion[] motions)
+            {
+                var tree = new BlendTree { name = name };
+                assets.Add(tree);
+                foreach (var motion in motions)
+                {
+                    tree.AddChild(motion);
+                }
+                return tree;
+            }
         }
 
         /// <summary>
