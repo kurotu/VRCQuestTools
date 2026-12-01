@@ -491,9 +491,22 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 };
                 new AvatarConverter(null).ApplyConvertedMaterials(avatar, new Dictionary<Material, Material> { [original] = replacement }, true, $"{tempFolder}/Output", progress);
 
-                var convertedController = (AnimatorController)descriptor.baseAnimationLayers[0].animatorController;
-                var convertedPath = AssetDatabase.GetAssetPath(convertedController);
+                var loadedController = descriptor.baseAnimationLayers[0].animatorController;
+                var convertedPath = AssetDatabase.GetAssetPath(loadedController);
                 Assert.AreNotEqual(controllerPath, convertedPath);
+
+                // Unload the converted assets and load them again so that the assertions check what was written to disk.
+                // The unsaved name shows whether the controller really comes from disk.
+                AssetDatabase.SaveAssets();
+                loadedController.name = "Unsaved";
+                var outputPaths = AssetDatabase.FindAssets(string.Empty, new[] { $"{tempFolder}/Output" }).Select(AssetDatabase.GUIDToAssetPath).ToArray();
+                foreach (var asset in outputPaths.SelectMany(AssetDatabase.LoadAllAssetsAtPath))
+                {
+                    Resources.UnloadAsset(asset);
+                }
+                var convertedController = AssetDatabase.LoadAssetAtPath<AnimatorController>(convertedPath);
+                Assert.AreNotEqual("Unsaved", convertedController.name, "The converted controller should be loaded from disk.");
+
                 var convertedTrees = UnityAnimationUtility.GetBlendTrees(convertedController);
                 Assert.AreEqual(5, convertedTrees.Length);
                 foreach (var tree in convertedTrees)
