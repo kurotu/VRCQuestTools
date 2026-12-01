@@ -294,9 +294,9 @@ namespace KRT.VRCQuestTools.Utils
                             }
                             return child;
                         }).ToArray();
-                        if (saveAsAsset && !AssetDatabase.IsMainAsset(tree))
+                        if (saveAsAsset)
                         {
-                            AssetDatabase.AddObjectToAsset(tree, outFile);
+                            AddBlendTreeToAsset(tree, outFile, new HashSet<BlendTree>());
                         }
                     }
                     SetStateEffectiveMotion(cloneController, childState.state, newMotion, layerIndex);
@@ -306,6 +306,34 @@ namespace KRT.VRCQuestTools.Utils
             foreach (var childStateMachine in stateMachine.stateMachines)
             {
                 ReplaceAnimationClips(saveAsAsset, newMotions, outFile, cloneController, layerIndex, childStateMachine.stateMachine);
+            }
+        }
+
+        /// <summary>
+        /// Adds a blend tree and its descendant blend trees which are not saved yet into the asset.
+        /// </summary>
+        /// <param name="tree">Blend tree to save.</param>
+        /// <param name="assetPath">Asset path to add the trees to.</param>
+        /// <param name="visitedTrees">Blend trees which are already visited.</param>
+        private static void AddBlendTreeToAsset(BlendTree tree, string assetPath, HashSet<BlendTree> visitedTrees)
+        {
+            if (!visitedTrees.Add(tree))
+            {
+                return;
+            }
+
+            // Converted child trees copied from a controller exist only in memory, so they must be saved with their parent.
+            if (!EditorUtility.IsPersistent(tree))
+            {
+                AssetDatabase.AddObjectToAsset(tree, assetPath);
+            }
+
+            foreach (var child in tree.children)
+            {
+                if (child.motion is BlendTree childTree)
+                {
+                    AddBlendTreeToAsset(childTree, assetPath, visitedTrees);
+                }
             }
         }
 
