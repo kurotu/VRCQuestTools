@@ -439,6 +439,150 @@ namespace KRT.VRCQuestTools.Models.VRChat
         }
 
         /// <summary>
+        /// Test that converted copies of nested blend trees are saved as assets and keep the original structure.
+        /// </summary>
+        /// <param name="treeStorage">Where the original blend trees are stored.</param>
+        [TestCase("Controller")]
+        [TestCase("SeparateAssets")]
+        [TestCase("HiddenSubAssets")]
+        [TestCase("SubAssetsWithSameName")]
+        [TestCase("SubAssets")]
+        public void ApplyConvertedMaterials_NestedBlendTreesSavedAsAsset_PersistsAllTreeCopies(string treeStorage)
+        {
+            var tempFolder = $"{TempRoot}/{System.Guid.NewGuid():N}";
+            Directory.CreateDirectory(tempFolder);
+            AssetDatabase.Refresh();
+            var avatar = new GameObject("AvatarRoot");
+            var binding = EditorCurveBinding.PPtrCurve("Body", typeof(SkinnedMeshRenderer), "m_Materials.Array.data[0]");
+
+            try
+            {
+                var original = CreateMaterial("Original");
+                var replacement = CreateMaterial("Replacement");
+                Directory.CreateDirectory($"{tempFolder}/Original");
+                AssetDatabase.Refresh();
+                var controllerPath = $"{tempFolder}/Original/Nested.controller";
+                var treesPath = $"{tempFolder}/Original/Trees.asset";
+                if (treeStorage.Contains("SubAssets"))
+                {
+                    // CreateAsset renames the main object to the file name, so the trees are added as sub-assets.
+                    AssetDatabase.CreateAsset(new Mesh(), treesPath);
+                }
+                var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+                controller.AddParameter("Blend", AnimatorControllerParameterType.Float);
+
+                var clipA = CreateClip("Clip A");
+                var clipB = CreateClip("Clip B");
+                var sharedChild = CreateTree("Shared Child", clipB);
+                var rootTree = CreateTree("Root", CreateTree("Parent A", CreateTree("Child A", clipA), sharedChild), CreateTree("Parent B", sharedChild));
+                controller.layers[0].stateMachine.AddState("Nested Materials").motion = rootTree;
+                AssetDatabase.SaveAssets();
+
+                var descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
+                descriptor.baseAnimationLayers = new[]
+                {
+                    new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = controller },
+                };
+
+                var progress = new AvatarConverter.ProgressCallback
+                {
+                    onAnimationClipProgress = (_, _, _, _) => { },
+                    onRuntimeAnimatorProgress = (_, _, _, _) => { },
+                };
+                new AvatarConverter(null).ApplyConvertedMaterials(avatar, new Dictionary<Material, Material> { [original] = replacement }, true, $"{tempFolder}/Output", progress);
+
+                var loadedController = descriptor.baseAnimationLayers[0].animatorController;
+                var convertedPath = AssetDatabase.GetAssetPath(loadedController);
+                Assert.AreNotEqual(controllerPath, convertedPath);
+
+                // Unload the converted assets and load them again so that the assertions check what was written to disk.
+                // The unsaved name shows whether the controller really comes from disk.
+                AssetDatabase.SaveAssets();
+                loadedController.name = "Unsaved";
+                var outputPaths = AssetDatabase.FindAssets(string.Empty, new[] { $"{tempFolder}/Output" }).Select(AssetDatabase.GUIDToAssetPath).ToArray();
+                foreach (var asset in outputPaths.SelectMany(AssetDatabase.LoadAllAssetsAtPath))
+                {
+                    Resources.UnloadAsset(asset);
+                }
+                var convertedController = AssetDatabase.LoadAssetAtPath<AnimatorController>(convertedPath);
+                Assert.AreNotEqual("Unsaved", convertedController.name, "The converted controller should be loaded from disk.");
+
+                var convertedTrees = UnityAnimationUtility.GetBlendTrees(convertedController);
+                Assert.AreEqual(5, convertedTrees.Length);
+                foreach (var tree in convertedTrees)
+                {
+                    Assert.IsTrue(EditorUtility.IsPersistent(tree), $"{tree.name} is not saved as an asset.");
+                    Assert.IsFalse(AssetDatabase.GetAssetPath(tree).StartsWith($"{tempFolder}/Original/"), tree.name);
+                }
+                var convertedRoot = (BlendTree)convertedController.layers[0].stateMachine.states.Single().state.motion;
+                Assert.AreEqual(GetStructure(rootTree), GetStructure(convertedRoot));
+
+                // The shared child tree is reached from both parents, so animationClips lists its clip twice.
+                var convertedClips = convertedController.animationClips.Distinct().ToArray();
+                Assert.AreEqual(2, convertedClips.Length);
+                foreach (var clip in convertedClips)
+                {
+                    Assert.AreEqual(replacement, AnimationUtility.GetObjectReferenceCurve(clip, binding).Single().value, clip.name);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(avatar);
+                AssetDatabase.DeleteAsset(tempFolder);
+            }
+
+            Material CreateMaterial(string name)
+            {
+                var material = new Material(Shader.Find("Standard"));
+                AssetDatabase.CreateAsset(material, $"{tempFolder}/{name}.mat");
+                return material;
+            }
+
+            AnimationClip CreateClip(string name)
+            {
+                var clip = new AnimationClip();
+                AnimationUtility.SetObjectReferenceCurve(clip, binding, new[] { new ObjectReferenceKeyframe { value = AssetDatabase.LoadAssetAtPath<Material>($"{tempFolder}/Original.mat") } });
+                AssetDatabase.CreateAsset(clip, $"{tempFolder}/{name}.anim");
+                return clip;
+            }
+
+            BlendTree CreateTree(string name, params Motion[] motions)
+            {
+                var tree = new BlendTree { name = treeStorage == "SubAssetsWithSameName" ? "Blend Tree" : name };
+                if (treeStorage == "Controller" || treeStorage == "HiddenSubAssets")
+                {
+                    tree.hideFlags = HideFlags.HideInHierarchy;
+                }
+                switch (treeStorage)
+                {
+                    case "Controller":
+                        AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Original/Nested.controller");
+                        break;
+                    case "SeparateAssets":
+                        AssetDatabase.CreateAsset(tree, $"{tempFolder}/Original/{name}.asset");
+                        break;
+                    default:
+                        AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Original/Trees.asset");
+                        break;
+                }
+                foreach (var motion in motions)
+                {
+                    tree.AddChild(motion);
+                }
+                return tree;
+            }
+
+            string GetStructure(Motion motion)
+            {
+                if (motion is BlendTree tree)
+                {
+                    return $"[{string.Join(",", tree.children.Select(child => GetStructure(child.motion)))}]";
+                }
+                return motion.name.Split(new[] { "_from_", "(Clone)" }, System.StringSplitOptions.None)[0];
+            }
+        }
+
+        /// <summary>
         /// Invokes AvatarConverter.ApplyPlatformGameObjectRemoversForAndroid by reflection.
         /// </summary>
         /// <param name="avatarObject">Avatar root object.</param>
