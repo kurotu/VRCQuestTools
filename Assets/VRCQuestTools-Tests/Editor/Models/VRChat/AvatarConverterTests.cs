@@ -439,10 +439,15 @@ namespace KRT.VRCQuestTools.Models.VRChat
         }
 
         /// <summary>
-        /// Test that nested blend trees copied from a controller are saved into the converted controller asset.
+        /// Test that converted copies of nested blend trees are saved as assets and keep the original structure.
         /// </summary>
-        [Test]
-        public void ApplyConvertedMaterials_NestedBlendTreesSavedAsAsset_PersistsAllTreeCopies()
+        /// <param name="treeStorage">Where the original blend trees are stored.</param>
+        [TestCase("Controller")]
+        [TestCase("SeparateAssets")]
+        [TestCase("HiddenSubAssets")]
+        [TestCase("SubAssetsWithSameName")]
+        [TestCase("SubAssets")]
+        public void ApplyConvertedMaterials_NestedBlendTreesSavedAsAsset_PersistsAllTreeCopies(string treeStorage)
         {
             var tempFolder = $"{TempRoot}/{System.Guid.NewGuid():N}";
             Directory.CreateDirectory(tempFolder);
@@ -454,7 +459,15 @@ namespace KRT.VRCQuestTools.Models.VRChat
             {
                 var original = CreateMaterial("Original");
                 var replacement = CreateMaterial("Replacement");
-                var controllerPath = $"{tempFolder}/Nested.controller";
+                Directory.CreateDirectory($"{tempFolder}/Original");
+                AssetDatabase.Refresh();
+                var controllerPath = $"{tempFolder}/Original/Nested.controller";
+                var treesPath = $"{tempFolder}/Original/Trees.asset";
+                if (treeStorage.Contains("SubAssets"))
+                {
+                    // CreateAsset renames the main object to the file name, so the trees are added as sub-assets.
+                    AssetDatabase.CreateAsset(new Mesh(), treesPath);
+                }
                 var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
                 controller.AddParameter("Blend", AnimatorControllerParameterType.Float);
 
@@ -486,8 +499,10 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 foreach (var tree in convertedTrees)
                 {
                     Assert.IsTrue(EditorUtility.IsPersistent(tree), $"{tree.name} is not saved as an asset.");
-                    Assert.AreNotEqual(controllerPath, AssetDatabase.GetAssetPath(tree), tree.name);
+                    Assert.IsFalse(AssetDatabase.GetAssetPath(tree).StartsWith($"{tempFolder}/Original/"), tree.name);
                 }
+                var convertedRoot = (BlendTree)convertedController.layers[0].stateMachine.states.Single().state.motion;
+                Assert.AreEqual(GetStructure(rootTree), GetStructure(convertedRoot));
 
                 // The shared child tree is reached from both parents, so animationClips lists its clip twice.
                 var convertedClips = convertedController.animationClips.Distinct().ToArray();
@@ -520,13 +535,37 @@ namespace KRT.VRCQuestTools.Models.VRChat
 
             BlendTree CreateTree(string name, params Motion[] motions)
             {
-                var tree = new BlendTree { name = name, hideFlags = HideFlags.HideInHierarchy };
-                AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Nested.controller");
+                var tree = new BlendTree { name = treeStorage == "SubAssetsWithSameName" ? "Blend Tree" : name };
+                if (treeStorage == "Controller" || treeStorage == "HiddenSubAssets")
+                {
+                    tree.hideFlags = HideFlags.HideInHierarchy;
+                }
+                switch (treeStorage)
+                {
+                    case "Controller":
+                        AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Original/Nested.controller");
+                        break;
+                    case "SeparateAssets":
+                        AssetDatabase.CreateAsset(tree, $"{tempFolder}/Original/{name}.asset");
+                        break;
+                    default:
+                        AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Original/Trees.asset");
+                        break;
+                }
                 foreach (var motion in motions)
                 {
                     tree.AddChild(motion);
                 }
                 return tree;
+            }
+
+            string GetStructure(Motion motion)
+            {
+                if (motion is BlendTree tree)
+                {
+                    return $"[{string.Join(",", tree.children.Select(child => GetStructure(child.motion)))}]";
+                }
+                return motion.name.Split(new[] { "_from_", "(Clone)" }, System.StringSplitOptions.None)[0];
             }
         }
 

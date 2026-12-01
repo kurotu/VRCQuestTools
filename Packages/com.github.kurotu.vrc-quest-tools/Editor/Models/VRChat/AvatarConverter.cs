@@ -1085,7 +1085,9 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     var originalAssetPath = AssetDatabase.GUIDToAssetPath(guid);
                     if (!originalAssetPath.EndsWith(".controller"))
                     {
-                        var asset = $"{saveDirectory}/{newTree.name}.asset";
+                        // Sub-assets in one file share the GUID and can share the name, so the local ID keeps their files apart.
+                        var fileName = AssetDatabase.IsMainAsset(tree) ? newTree.name : $"{newTree.name}_{localId}";
+                        var asset = $"{saveDirectory}/{fileName}.asset";
 
                         // When the tree is added into another asset, "/" is acceptable as name.
                         if (newTree.name.Contains("/"))
@@ -1093,6 +1095,9 @@ namespace KRT.VRCQuestTools.Models.VRChat
                             var dir = Path.GetDirectoryName(asset);
                             Directory.CreateDirectory(dir);
                         }
+
+                        // The copy keeps the hide flags of a sub-asset, but a hidden main asset cannot be loaded.
+                        newTree.hideFlags = HideFlags.None;
                         newTree = AssetUtility.CreateAsset(newTree, asset);
                     }
                 }
