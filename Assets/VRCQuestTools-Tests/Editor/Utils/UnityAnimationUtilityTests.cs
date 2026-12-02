@@ -133,6 +133,32 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
+        /// A blend tree which is already searched should not be searched again.
+        /// </summary>
+        [Test]
+        public void ContainsMotionInDescendants_VisitedTree_IsSkipped()
+        {
+            var root = new BlendTree { name = "Root" };
+            var visited = new BlendTree { name = "Visited" };
+            var clip = new AnimationClip { name = "Clip" };
+            try
+            {
+                root.AddChild(visited);
+                visited.AddChild(clip);
+
+                Assert.IsTrue(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree>()));
+                Assert.IsFalse(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree> { visited }));
+                Assert.IsFalse(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree> { root }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(visited);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        /// <summary>
         /// Searching blend tree assets whose files reference each other in a cycle should finish.
         /// Unity breaks such cycles when it loads the assets, but the search must not rely on it.
         /// </summary>

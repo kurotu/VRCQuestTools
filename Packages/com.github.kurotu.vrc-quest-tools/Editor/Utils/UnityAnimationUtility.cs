@@ -92,6 +92,29 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
+        /// Whether a motion exists in descendants of a blend tree, searching each blend tree only once.
+        /// </summary>
+        /// <param name="tree">Blend tree to search.</param>
+        /// <param name="targetMotion">Motion to search.</param>
+        /// <param name="visitedTrees">Blend trees which are already searched. Searched trees are added to it.</param>
+        /// <returns>true when targetMotion exists in tree descendants.</returns>
+        internal static bool ContainsMotionInDescendants(BlendTree tree, Motion targetMotion, HashSet<BlendTree> visitedTrees)
+        {
+            // Unity breaks blend tree cycles, but the search does not rely on it. Skipping searched trees also avoids searching shared subtrees again.
+            if (!visitedTrees.Add(tree))
+            {
+                return false;
+            }
+
+            var children = tree.children;
+            if (children.Any(child => child.motion == targetMotion))
+            {
+                return true;
+            }
+            return children.Any(child => child.motion is BlendTree childTree && ContainsMotionInDescendants(childTree, targetMotion, visitedTrees));
+        }
+
+        /// <summary>
         /// Replace animation clip's materials with new materials.
         /// </summary>
         /// <param name="clip">AnimationClip.</param>
@@ -324,29 +347,6 @@ namespace KRT.VRCQuestTools.Utils
                     AddBlendTreeToAsset(childTree, assetPath, visitedTrees);
                 }
             }
-        }
-
-        /// <summary>
-        /// Whether a motion exists in descendants of a blend tree, searching each blend tree only once.
-        /// </summary>
-        /// <param name="tree">Blend tree to search.</param>
-        /// <param name="targetMotion">Motion to search.</param>
-        /// <param name="visitedTrees">Blend trees which are already searched.</param>
-        /// <returns>true when targetMotion exists in tree descendants.</returns>
-        private static bool ContainsMotionInDescendants(BlendTree tree, Motion targetMotion, HashSet<BlendTree> visitedTrees)
-        {
-            // Unity breaks blend tree cycles, but the search does not rely on it. Skipping searched trees also avoids searching shared subtrees again.
-            if (!visitedTrees.Add(tree))
-            {
-                return false;
-            }
-
-            var children = tree.children;
-            if (children.Any(child => child.motion == targetMotion))
-            {
-                return true;
-            }
-            return children.Any(child => child.motion is BlendTree childTree && ContainsMotionInDescendants(childTree, targetMotion, visitedTrees));
         }
 
         private static AnimatorController DeepCopyAnimatorController(AnimatorController controller)
