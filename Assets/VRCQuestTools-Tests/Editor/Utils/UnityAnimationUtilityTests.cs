@@ -4,7 +4,9 @@
 // </copyright>
 
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -127,6 +129,105 @@ namespace KRT.VRCQuestTools.Utils
 
                 Object.DestroyImmediate(originalMaterial);
                 Object.DestroyImmediate(newMaterial);
+            }
+        }
+
+        /// <summary>
+        /// A blend tree which is already searched should not be searched again.
+        /// </summary>
+        [Test]
+        public void ContainsMotionInDescendants_VisitedTree_IsSkipped()
+        {
+            var root = new BlendTree { name = "Root" };
+            var visited = new BlendTree { name = "Visited" };
+            var clip = new AnimationClip { name = "Clip" };
+            try
+            {
+                root.AddChild(visited);
+                visited.AddChild(clip);
+
+                Assert.IsTrue(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree>()));
+                Assert.IsFalse(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree> { visited }));
+                Assert.IsFalse(UnityAnimationUtility.ContainsMotionInDescendants(root, clip, new HashSet<BlendTree> { root }));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(visited);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        /// <summary>
+        /// Searching blend tree assets whose files reference each other in a cycle should finish.
+        /// Unity breaks such cycles when it loads the assets, but the search must not rely on it.
+        /// </summary>
+        /// <param name="treeCount">Number of trees in the cycle.</param>
+        /// <param name="sameFile">Whether the trees are sub-assets of one file.</param>
+        [TestCase(1, false)]
+        [TestCase(3, false)]
+        [TestCase(3, true)]
+        public void DoesMotionExistInBlendTreeDescendants_CyclicTreeAssets_Finishes(int treeCount, bool sameFile)
+        {
+            var tempFolder = $"Assets/VRCQuestTools-Tests/Temp/{System.Guid.NewGuid():N}";
+            Directory.CreateDirectory(tempFolder);
+            AssetDatabase.Refresh();
+            try
+            {
+                var clip = new AnimationClip();
+                AssetDatabase.CreateAsset(clip, $"{tempFolder}/Clip.anim");
+                var missingClip = new AnimationClip();
+                AssetDatabase.CreateAsset(missingClip, $"{tempFolder}/Missing.anim");
+
+                var trees = Enumerable.Range(0, treeCount).Select(i => new BlendTree { name = $"Tree{i}" }).ToArray();
+                if (sameFile)
+                {
+                    // CreateAsset renames the main object to the file name, so the trees are added as sub-assets.
+                    AssetDatabase.CreateAsset(new Mesh(), $"{tempFolder}/Trees.asset");
+                }
+                foreach (var tree in trees)
+                {
+                    if (sameFile)
+                    {
+                        AssetDatabase.AddObjectToAsset(tree, $"{tempFolder}/Trees.asset");
+                    }
+                    else
+                    {
+                        AssetDatabase.CreateAsset(tree, $"{tempFolder}/{tree.name}.asset");
+                    }
+                }
+                for (var i = 0; i < treeCount - 1; i++)
+                {
+                    trees[i].AddChild(trees[i + 1]);
+                }
+                trees[treeCount - 1].AddChild(clip);
+                trees[treeCount - 1].AddChild(clip);
+                foreach (var tree in trees)
+                {
+                    EditorUtility.SetDirty(tree);
+                }
+                AssetDatabase.SaveAssets();
+
+                // Unity refuses to make a cycle through the API, so the last tree's first clip is replaced with the first tree in the file.
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(trees[0], out string firstGuid, out long firstId);
+                var lastPath = AssetDatabase.GetAssetPath(trees[treeCount - 1]);
+                var yaml = File.ReadAllText(lastPath);
+                var clipReference = Regex.Match(yaml, @"m_Motion: \{fileID: 7400000, guid: [0-9a-f]+, type: 2\}");
+                Assert.IsTrue(clipReference.Success);
+                yaml = yaml.Substring(0, clipReference.Index) + $"m_Motion: {{fileID: {firstId}, guid: {firstGuid}, type: 2}}" + yaml.Substring(clipReference.Index + clipReference.Length);
+                File.WriteAllText(lastPath, yaml);
+                foreach (var tree in trees)
+                {
+                    Resources.UnloadAsset(tree);
+                }
+                AssetDatabase.ImportAsset(lastPath, ImportAssetOptions.ForceUpdate);
+                var firstTree = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(trees[0])).OfType<BlendTree>().First(t => t.name == "Tree0");
+
+                Assert.IsFalse(UnityAnimationUtility.DoesMotionExistInBlendTreeDescendants(firstTree, missingClip));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(tempFolder);
             }
         }
     }
