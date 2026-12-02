@@ -4,6 +4,13 @@
 
 このフォーマットは [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) に基づいており、このプロジェクトは [Semantic Versioning](https://semver.org/spec/v2.0.0.html) に準拠しています。
 
+## [Unreleased]
+
+### 修正
+- 入れ子になった Blend Tree の一部の分岐で、マテリアルを切り替えるアニメーションが変換後も元のマテリアルのまま残る問題を修正。 (by @UzkiS)
+- 「手動変換」で変換した Animator Controller で、入れ子になった Blend Tree の子のモーションがプロジェクトを開き直すと失われる問題を修正。
+- 「手動変換」で、`.asset` ファイルのサブアセットとして保存された Blend Tree が変換後のステートから外れたり、同じ名前の Blend Tree が互いに上書きされたりする問題を修正。
+
 ## [3.0.4] - 2026-11-23
 
 ### 修正
