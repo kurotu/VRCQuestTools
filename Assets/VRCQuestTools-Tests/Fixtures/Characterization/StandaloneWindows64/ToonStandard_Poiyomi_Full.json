@@ -1,0 +1,1147 @@
+{
+    "shader": "VRChat/Mobile/Toon Standard",
+    "keywords": [
+        "USE_MATCAP",
+        "USE_NORMAL_MAPS",
+        "USE_OCCLUSION_MAP",
+        "USE_RIMLIGHT",
+        "USE_SPECULAR"
+    ],
+    "properties": [
+        {
+            "name": "_Culling",
+            "type": "Float",
+            "values": [
+                2.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_Color",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MainTex",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 0
+        },
+        {
+            "name": "_VertexColor",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_Ramp",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 1
+        },
+        {
+            "name": "_ShadowBoost",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ShadowAlbedo",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MinBrightness",
+            "type": "Range",
+            "values": [
+                0.05000000074505806
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_LimitBrightness",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_BumpMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 2
+        },
+        {
+            "name": "_BumpScale",
+            "type": "Float",
+            "values": [
+                0.800000011920929
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MetallicMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 3
+        },
+        {
+            "name": "_MetallicMapChannel",
+            "type": "Float",
+            "values": [
+                3.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MetallicStrength",
+            "type": "Range",
+            "values": [
+                0.6000000238418579
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_GlossMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 3
+        },
+        {
+            "name": "_GlossMapChannel",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_GlossStrength",
+            "type": "Range",
+            "values": [
+                0.699999988079071
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_Reflectance",
+            "type": "Range",
+            "values": [
+                0.5
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_SpecularSharpness",
+            "type": "Range",
+            "values": [
+                0.5
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_Matcap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 4
+        },
+        {
+            "name": "_MatcapMask",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MatcapMaskChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MatcapType",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_MatcapStrength",
+            "type": "Range",
+            "values": [
+                0.20000000298023225
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimColor",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimAlbedoTint",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimIntensity",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimRange",
+            "type": "Range",
+            "values": [
+                0.800000011920929
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimSharpness",
+            "type": "Range",
+            "values": [
+                0.75
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_RimEnvironmental",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_EmissionMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 5
+        },
+        {
+            "name": "_EmissionColor",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_EmissionStrength",
+            "type": "Range",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_EmissionUV",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_OcclusionMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": 3
+        },
+        {
+            "name": "_OcclusionMapChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_OcclusionStrength",
+            "type": "Range",
+            "values": [
+                0.800000011920929
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailMode",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailMask",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailMaskChannel",
+            "type": "Float",
+            "values": [
+                3.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailAlbedoMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailNormalMap",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailNormalMapScale",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailUV",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_HueShift",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_DetailHueShift",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_EmissionHueShift",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_HueShiftMask",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_HueShiftMaskChannel",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMask",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskColor1",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskEmissionStrength1",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskColor2",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskEmissionStrength2",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskColor3",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskEmissionStrength3",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskColor4",
+            "type": "Color",
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskEmissionStrength4",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ColorMaskBlendMode",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_AudioLinkMode",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALBlendMode",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_AudioLinkMask",
+            "type": "Texture",
+            "values": [
+                1.0,
+                1.0,
+                0.0,
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALTint",
+            "type": "Color",
+            "values": [
+                0.0,
+                0.8980392217636108,
+                0.6274510622024536,
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALIntensity",
+            "type": "Range",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALMaskUVChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALMaskByEmission",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALMaskChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALRimMaskStrength",
+            "type": "Range",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALRimMaskSmoothing",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALBand",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALSmoothing",
+            "type": "Range",
+            "values": [
+                7.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALEffectUseMask",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALEffectMaskChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALEffectUVChannel",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALScrollCenterOut",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALScrollScale",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALBarSmoothing",
+            "type": "Range",
+            "values": [
+                0.10000000149011612
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALEnableFallback",
+            "type": "Float",
+            "values": [
+                0.0
+            ],
+            "textureIndex": -1
+        },
+        {
+            "name": "_ALFallbackSpeed",
+            "type": "Float",
+            "values": [
+                1.0
+            ],
+            "textureIndex": -1
+        }
+    ],
+    "textures": [
+        {
+            "type": "Texture2D",
+            "width": 256,
+            "height": 256,
+            "isAsset": false,
+            "samples": [
+                0.19132967293262483,
+                0.10085789859294892,
+                0.0023284314665943386,
+                1.0,
+                0.011351124383509159,
+                0.1752607524394989,
+                0.033057600259780887,
+                1.0,
+                0.01173409353941679,
+                0.04136029630899429,
+                0.1340991109609604,
+                1.0,
+                0.19117651879787446,
+                0.003216911805793643,
+                0.07604162395000458,
+                1.0,
+                0.3139250874519348,
+                0.17467831075191499,
+                0.01544120628386736,
+                1.0,
+                0.34802374243736269,
+                0.38717788457870486,
+                0.2158087193965912,
+                1.0,
+                0.34989258646965029,
+                0.2803460955619812,
+                0.3032626807689667,
+                1.0,
+                0.3134196996688843,
+                0.020189981907606126,
+                0.13140320777893067,
+                1.0,
+                0.4698680639266968,
+                0.28348657488822939,
+                0.05240500718355179,
+                1.0,
+                0.3972570598125458,
+                0.45925265550613406,
+                0.24623127281665803,
+                1.0,
+                0.3981918692588806,
+                0.31923967599868777,
+                0.3597581088542938,
+                1.0,
+                0.47383540868759158,
+                0.07452528178691864,
+                0.2148592472076416,
+                1.0,
+                0.6805618405342102,
+                0.4422639310359955,
+                0.14819274842739106,
+                1.0,
+                0.27867627143859866,
+                0.5846190452575684,
+                0.24249404668807984,
+                1.0,
+                0.2795035243034363,
+                0.30649521946907046,
+                0.43845003843307497,
+                1.0,
+                0.6839469075202942,
+                0.19757968187332154,
+                0.32990211248397829,
+                1.0
+            ]
+        },
+        {
+            "type": "Texture2D",
+            "width": 128,
+            "height": 16,
+            "isAsset": false,
+            "samples": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "type": "Texture2D",
+            "width": 256,
+            "height": 256,
+            "isAsset": false,
+            "samples": [
+                1.0,
+                0.5481013059616089,
+                0.5496331453323364,
+                0.5474269390106201,
+                1.0,
+                0.6828441619873047,
+                0.6818637847900391,
+                0.501960813999176,
+                1.0,
+                0.6828441619873047,
+                0.6818637847900391,
+                0.501960813999176,
+                1.0,
+                0.5456503629684448,
+                0.5496332049369812,
+                0.4553152322769165,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.6789230704307556,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.501960813999176,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.501225471496582,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.3242647647857666,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.6789077520370483,
+                1.0,
+                0.5002450942993164,
+                0.5051469206809998,
+                0.501960813999176,
+                1.0,
+                0.5002450942993164,
+                0.5051469206809998,
+                0.501225471496582,
+                1.0,
+                0.501960813999176,
+                0.5058823823928833,
+                0.3242647647857666,
+                1.0,
+                0.4546416699886322,
+                0.4575521647930145,
+                0.5456960797309876,
+                1.0,
+                0.32426461577415469,
+                0.3267155885696411,
+                0.501960813999176,
+                1.0,
+                0.32426461577415469,
+                0.3267155885696411,
+                0.501960813999176,
+                1.0,
+                0.45692408084869387,
+                0.46066176891326907,
+                0.4584558606147766
+            ]
+        },
+        {
+            "type": "Texture2D",
+            "width": 256,
+            "height": 256,
+            "isAsset": false,
+            "samples": [
+                0.11176478862762451,
+                0.11764716356992722,
+                1.0,
+                0.12058829516172409,
+                0.37058889865875246,
+                0.3725496828556061,
+                1.0,
+                0.37524572014808657,
+                0.6281865835189819,
+                0.6247552037239075,
+                1.0,
+                0.6225493550300598,
+                0.8772071599960327,
+                0.874511182308197,
+                1.0,
+                0.8781875371932983,
+                0.11176478862762451,
+                0.11764716356992722,
+                1.0,
+                0.12058829516172409,
+                0.37058889865875246,
+                0.3725496828556061,
+                1.0,
+                0.37524572014808657,
+                0.6281865835189819,
+                0.6247552037239075,
+                1.0,
+                0.6225493550300598,
+                0.8772071599960327,
+                0.874511182308197,
+                1.0,
+                0.8781875371932983,
+                0.11176478862762451,
+                0.11764716356992722,
+                1.0,
+                0.12058829516172409,
+                0.37058889865875246,
+                0.3725496828556061,
+                1.0,
+                0.37524572014808657,
+                0.6281865835189819,
+                0.6247552037239075,
+                1.0,
+                0.6225493550300598,
+                0.8772071599960327,
+                0.874511182308197,
+                1.0,
+                0.8781875371932983,
+                0.11176478862762451,
+                0.11764716356992722,
+                1.0,
+                0.12058829516172409,
+                0.37058889865875246,
+                0.3725496828556061,
+                1.0,
+                0.37524572014808657,
+                0.6281865835189819,
+                0.6247552037239075,
+                1.0,
+                0.6225493550300598,
+                0.8772071599960327,
+                0.874511182308197,
+                1.0,
+                0.8781875371932983
+            ]
+        },
+        {
+            "type": "Texture2D",
+            "width": 256,
+            "height": 256,
+            "isAsset": false,
+            "samples": [
+                0.0015625000232830644,
+                0.001776960794813931,
+                0.003875612746924162,
+                1.0,
+                0.0033088235650211574,
+                0.0038143382407724859,
+                0.0071844435296952728,
+                1.0,
+                0.002190563827753067,
+                0.003523284336552024,
+                0.005346222780644894,
+                1.0,
+                0.0009957108413800598,
+                0.0012408088659867645,
+                0.0026654412504285576,
+                1.0,
+                0.011259191669523716,
+                0.011320472694933415,
+                0.01677391305565834,
+                1.0,
+                0.012607230804860592,
+                0.010661781765520573,
+                0.01257659774273634,
+                1.0,
+                0.007107852958142757,
+                0.006142774131149054,
+                0.007843147031962872,
+                1.0,
+                0.002205882454290986,
+                0.0035845588427037,
+                0.005591307766735554,
+                1.0,
+                0.021767791360616685,
+                0.021660566329956056,
+                0.02596508339047432,
+                1.0,
+                0.024601740762591363,
+                0.022089477628469468,
+                0.02366730198264122,
+                1.0,
+                0.014108463190495968,
+                0.011780043132603169,
+                0.013786772266030312,
+                1.0,
+                0.004289218224585056,
+                0.004488361533731222,
+                0.008103561587631703,
+                1.0,
+                0.008685667999088765,
+                0.008501842617988587,
+                0.009803922846913338,
+                1.0,
+                0.025704698637127878,
+                0.024463897570967675,
+                0.028385424986481668,
+                1.0,
+                0.014123795554041863,
+                0.014338238164782524,
+                0.019010446965694429,
+                1.0,
+                0.0017156862886622549,
+                0.0024356618523597719,
+                0.004856005776673555,
+                1.0
+            ]
+        },
+        {
+            "type": "Texture2D",
+            "width": 256,
+            "height": 256,
+            "isAsset": false,
+            "samples": [
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.00015318627993110567,
+                0.00012254902685526758,
+                0.000015318628356908448,
+                1.0,
+                0.0009803922148421407,
+                0.0008272058912552893,
+                0.00010723039304139093,
+                1.0,
+                0.0019454658031463624,
+                0.0015318627702072263,
+                0.0001991421595448628,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0035692404489964248,
+                0.0030484069138765337,
+                0.00030637255986221135,
+                1.0,
+                0.025566790252923967,
+                0.02057291939854622,
+                0.0022671569604426624,
+                1.0,
+                0.02477022260427475,
+                0.019929537549614908,
+                0.0020986520685255529,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        }
+    ]
+}
