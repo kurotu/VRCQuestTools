@@ -34,9 +34,15 @@ namespace KRT.VRCQuestTools.Models
     {
         private const float PropertyTolerance = 1e-3f;
         private const float SampleTolerance = 0.03f;
+        private const float RelativeSampleTolerance = 0.5f;
+        private const float MinSampleTolerance = 0.002f;
         private const int SampleGrid = 4;
         private const int SampleResolution = 64;
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
+
+        // Colorful inputs, so that the samples of the converted textures are far above the sample tolerance.
+        private const string AlbedoTexture = "showcase_albedo.png";
+        private const string MatcapTexture = "showcase_matcap.png";
 
         private static readonly Dictionary<string, CharacterizationCase> Cases = CreateCases().ToDictionary(c => c.Name);
 
@@ -140,20 +146,20 @@ namespace KRT.VRCQuestTools.Models
             // Toon Lit for every source shader which has a dedicated bake.
             foreach (var file in new[] { "Standard_Emission", "Standard_NoEmission", "Sunao", "UTS2", "arktoon", "arktoon_EmissiveFreak" })
             {
-                yield return new CharacterizationCase($"ToonLit_{file}", SourceRequirement.None, _ => Object.Instantiate(TestUtils.LoadMaterial($"{file}.mat")), ToonLit);
+                yield return new CharacterizationCase($"ToonLit_{file}", SourceRequirement.None, _ => LoadFixtureMaterial($"{file}.mat"), ToonLit);
             }
             yield return new CharacterizationCase("ToonLit_lilToon", SourceRequirement.LilToon, CreateLilToonFull, ToonLit);
             yield return new CharacterizationCase("ToonLit_Poiyomi", SourceRequirement.Poiyomi, CreatePoiyomiFull, ToonLit);
 
-            yield return new CharacterizationCase("MatCapLit_Standard_Emission", SourceRequirement.None, _ => Object.Instantiate(TestUtils.LoadMaterial("Standard_Emission.mat")), () => new MatCapLitConvertSettings
+            yield return new CharacterizationCase("MatCapLit_Standard_Emission", SourceRequirement.None, _ => LoadFixtureMaterial("Standard_Emission.mat"), () => new MatCapLitConvertSettings
             {
                 generateQuestTextures = true,
                 maxTextureSize = TextureSizeLimit.Max256x256,
-                matCapTexture = LoadTexture("albedo_1024px_png.png"),
+                matCapTexture = LoadTexture(MatcapTexture),
             });
 
             // Toon Standard.
-            yield return new CharacterizationCase("ToonStandard_Standard_Emission", SourceRequirement.None, _ => Object.Instantiate(TestUtils.LoadMaterial("Standard_Emission.mat")), () => ToonStandard());
+            yield return new CharacterizationCase("ToonStandard_Standard_Emission", SourceRequirement.None, _ => LoadFixtureMaterial("Standard_Emission.mat"), () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Basic", SourceRequirement.LilToon, CreateLilToonBasic, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Full", SourceRequirement.LilToon, CreateLilToonFull, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Tiling", SourceRequirement.LilToon, CreateLilToonTiling, () => ToonStandard());
@@ -172,7 +178,7 @@ namespace KRT.VRCQuestTools.Models
         private static Material CreateLilToonBasic(List<Object> disposables)
         {
             var material = new Material(Shader.Find("lilToon"));
-            material.mainTexture = LoadTexture("albedo_1024px_png.png");
+            material.mainTexture = LoadTexture(AlbedoTexture);
             material.color = new Color(1.0f, 0.9f, 0.8f, 1.0f);
             return material;
         }
@@ -208,7 +214,7 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_ApplyReflection", 1);
 
             material.SetFloat("_UseMatCap", 1);
-            material.SetTexture("_MatCapTex", LoadTexture("albedo_1024px_png.png"));
+            material.SetTexture("_MatCapTex", LoadTexture(MatcapTexture));
             material.SetTexture("_MatCapBlendMask", gradation);
             material.SetFloat("_MatCapBlendMode", 1);
             material.SetFloat("_MatCapBlend", 0.7f);
@@ -232,7 +238,7 @@ namespace KRT.VRCQuestTools.Models
         {
             var material = new Material(Shader.Find(PoiyomiShaderName));
             var gradation = LoadTexture("linear_gradation.png");
-            material.mainTexture = LoadTexture("albedo_1024px_png.png");
+            material.mainTexture = LoadTexture(AlbedoTexture);
             material.color = new Color(1.0f, 0.9f, 0.8f, 1.0f);
 
             material.SetTexture("_BumpMap", LoadTexture("NormalMapSample01.png"));
@@ -254,7 +260,7 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_MochieRoughnessMultiplier", 0.7f);
 
             material.SetFloat("_MatcapEnable", 1);
-            material.SetTexture("_Matcap", LoadTexture("albedo_1024px_png.png"));
+            material.SetTexture("_Matcap", LoadTexture(MatcapTexture));
 
             material.SetFloat("_EnableRimLighting", 1);
             return material;
@@ -267,6 +273,19 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_StylizedReflectionMode", 1);
             material.SetFloat("_Metallic", 0.5f);
             material.SetFloat("_Smoothness", 0.6f);
+            return material;
+        }
+
+        private static Material LoadFixtureMaterial(string file)
+        {
+            var material = Object.Instantiate(TestUtils.LoadMaterial(file));
+
+            // The fixture materials use an almost black albedo, so the converted main texture would stay within the sample
+            // tolerance of black and a lost albedo would go unnoticed.
+            if (material.HasProperty("_MainTex"))
+            {
+                material.mainTexture = LoadTexture(AlbedoTexture);
+            }
             return material;
         }
 
@@ -476,7 +495,7 @@ namespace KRT.VRCQuestTools.Models
                     {
                         errors.Add($"{e.name}: expected {et.type} {et.width}x{et.height} asset={et.isAsset}, actual {at.type} {at.width}x{at.height} asset={at.isAsset}");
                     }
-                    else if (!ValuesEqual(et.samples, at.samples, SampleTolerance))
+                    else if (!SamplesEqual(et.samples, at.samples))
                     {
                         var maxDiff = et.samples.Zip(at.samples, (x, y) => Mathf.Abs(x - y)).DefaultIfEmpty(float.PositiveInfinity).Max();
                         errors.Add($"{e.name}: texture samples differ (max diff {maxDiff})");
@@ -485,6 +504,31 @@ namespace KRT.VRCQuestTools.Models
             }
 
             Assert.IsEmpty(errors, string.Join("\n", errors));
+        }
+
+        /// <summary>
+        /// Compares RGBA block averages of a texture. The RGB tolerance shrinks with the brightest expected RGB value, so that
+        /// losing the whole content of a dark texture (e.g. a dim emission map turning black) is still detected.
+        /// </summary>
+        private static bool SamplesEqual(float[] expected, float[] actual)
+        {
+            expected = expected ?? Array.Empty<float>();
+            actual = actual ?? Array.Empty<float>();
+            if (expected.Length != actual.Length)
+            {
+                return false;
+            }
+            var maxRGB = expected.Where((v, i) => i % 4 != 3).DefaultIfEmpty(0.0f).Max();
+            var rgbTolerance = Mathf.Clamp(maxRGB * RelativeSampleTolerance, MinSampleTolerance, SampleTolerance);
+            for (var i = 0; i < expected.Length; i++)
+            {
+                var tolerance = i % 4 == 3 ? SampleTolerance : rgbTolerance;
+                if (float.IsNaN(expected[i]) != float.IsNaN(actual[i]) || Mathf.Abs(expected[i] - actual[i]) > tolerance)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static bool ValuesEqual(float[] expected, float[] actual, float tolerance)
