@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 変更
+- Avatar Dynamics のパフォーマンスランクの推定で `EditorOnly` のオブジェクトとその子にある Contact を数えないように変更。
+
 ### 修正
 - 入れ子になった Blend Tree の一部の分岐で、マテリアルを切り替えるアニメーションが変換後も元のマテリアルのまま残る問題を修正。 (by @UzkiS)
 - 「手動変換」で変換した Animator Controller で、入れ子になった Blend Tree の子のモーションがプロジェクトを開き直すと失われる問題を修正。
