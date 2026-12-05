@@ -19,6 +19,17 @@ namespace KRT.VRCQuestTools.Models.VRChat
     public class AvatarDynamicsTests
     {
         /// <summary>
+        /// Contact count of "SimplePhysBone" calculated by VRCSDK.
+        /// It has an EditorOnly contact and a contact under an EditorOnly object.
+        /// VRCSDK 3.11.0-beta.2+ excludes them. VRCFury 1.1505.0+ patches older VRCSDK to exclude them.
+        /// </summary>
+#if VQT_VRCSDK_EXCLUDES_EDITORONLY_CONTACTS || VQT_VRCFURY_EXCLUDES_EDITORONLY_CONTACTS
+        private const int SdkContactCountOfSimplePhysBone = 0;
+#else
+        private const int SdkContactCountOfSimplePhysBone = 2;
+#endif
+
+        /// <summary>
         /// Test AvatarDynamics performance rating of VRCSDK.
         /// </summary>
         [Test]
@@ -41,7 +52,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Assert.AreEqual(10, stats.physBone.Value.collisionCheckCount); // EditorOnly PhysBones are ignored. EditorOnly colliders are counted.
 
             Assert.AreEqual(2, root.GetComponentsInChildren<ContactBase>(true).Length);
-            Assert.AreEqual(2, stats.contactCount.Value); // EditorOnly contacts are counted. Children of EditorOnly are counted.
+            Assert.AreEqual(SdkContactCountOfSimplePhysBone, stats.contactCount.Value); // Depends on VRCSDK and VRCFury versions.
 
             // https://creators.vrchat.com/avatars/avatar-performance-ranking-system/#quest-limits
             Assert.AreEqual(PerformanceRating.Good, stats.GetPerformanceRatingForCategory(AvatarPerformanceCategory.PhysBoneComponentCount));
@@ -123,7 +134,9 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Assert.AreEqual(sdkStats.physBone.Value.transformCount, perfs.PhysBonesTransformCount, "PhysBones Transform count is different from SDK.");
             Assert.AreEqual(sdkStats.physBone.Value.colliderCount, perfs.PhysBonesColliderCount, "PhysBoneColliders count is different from SDK.");
             Assert.AreEqual(sdkStats.physBone.Value.collisionCheckCount, perfs.PhysBonesCollisionCheckCount, "PhysBones collision check count is different from SDK.");
-            Assert.AreEqual(sdkStats.contactCount.Value, perfs.ContactsCount, "Contacts count is different from SDK.");
+
+            Assert.AreEqual(SdkContactCountOfSimplePhysBone, sdkStats.contactCount.Value, "Contacts count of SDK is unexpected.");
+            Assert.AreEqual(0, perfs.ContactsCount, "EditorOnly contacts should be excluded."); // Excluded regardless of VRCSDK version.
 
             // https://creators.vrchat.com/avatars/avatar-performance-ranking-system/#quest-limits
             var questStatsLevelSet = LoadQuestStatsLevelSet();
@@ -133,6 +146,30 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Assert.AreEqual(PerformanceRating.Good, AvatarPerformanceCalculator.GetPerformanceRating(perfs, questStatsLevelSet, AvatarPerformanceCategory.PhysBoneColliderCount));
             Assert.AreEqual(PerformanceRating.Good, AvatarPerformanceCalculator.GetPerformanceRating(perfs, questStatsLevelSet, AvatarPerformanceCategory.PhysBoneCollisionCheckCount));
             Assert.AreEqual(PerformanceRating.Excellent, AvatarPerformanceCalculator.GetPerformanceRating(perfs, questStatsLevelSet, AvatarPerformanceCategory.ContactCount));
+        }
+
+        /// <summary>
+        /// Test contacts which are not EditorOnly are counted.
+        /// </summary>
+        [Test]
+        public void TestContacts_NotEditorOnlyAreCounted()
+        {
+            var scene = OpenTestScene();
+            var root = scene.GetRootGameObjects().First((obj) => obj.name == "SimplePhysBone");
+            var editorOnlyContacts = root.GetComponentsInChildren<ContactBase>(true);
+            Assert.AreEqual(2, editorOnlyContacts.Length);
+
+            // Append a new contact object to root.
+            var newContact = new GameObject("NewContact", editorOnlyContacts[0].GetType());
+            newContact.transform.SetParent(root.transform, false);
+
+            var pbs = root.GetComponentsInChildren<VRCPhysBone>(true);
+            var colliders = root.GetComponentsInChildren<VRCPhysBoneCollider>(true);
+            var contacts = root.GetComponentsInChildren<ContactBase>(true);
+            var perfs = AvatarDynamics.CalculatePerformanceStats(root, pbs, colliders, contacts);
+
+            Assert.AreEqual(3, contacts.Length);
+            Assert.AreEqual(1, perfs.ContactsCount, "Only the contact which is not EditorOnly should be counted.");
         }
 
         /// <summary>

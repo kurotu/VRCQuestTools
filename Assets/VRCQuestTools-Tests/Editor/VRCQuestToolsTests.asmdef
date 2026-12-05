@@ -37,6 +37,16 @@
             "name": "com.anatawa12.avatar-optimizer",
             "expression": "",
             "define": "VQT_AVATAR_OPTIMIZER"
+        },
+        {
+            "name": "com.vrchat.base",
+            "expression": "3.11.0-beta.2",
+            "define": "VQT_VRCSDK_EXCLUDES_EDITORONLY_CONTACTS"
+        },
+        {
+            "name": "com.vrcfury.vrcfury",
+            "expression": "1.1505.0",
+            "define": "VQT_VRCFURY_EXCLUDES_EDITORONLY_CONTACTS"
         }
     ],
     "noEngineReferences": false

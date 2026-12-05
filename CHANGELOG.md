@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The estimated Avatar Dynamics performance rank no longer counts Contacts on `EditorOnly` objects and their children.
+
 ### Fixed
 - Fixed material swap animations in some branches of nested Blend Trees keeping the original materials after conversion. (by @UzkiS)
 - Fixed nested Blend Trees in Animator Controllers converted with "Manual Conversion" losing their child motions after the project is reopened.

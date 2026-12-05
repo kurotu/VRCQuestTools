@@ -1,3 +1,8 @@
+// <copyright file="AvatarDynamics.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
 using System.Linq;
 using KRT.VRCQuestTools.Utils;
 using UnityEngine;
@@ -49,7 +54,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 PhysBonesTransformCount = CalculatePhysBonesTransformCount(root, physbones),
                 PhysBonesColliderCount = CalculatePhysBonesColliderCount(root, physbones, colliders),
                 PhysBonesCollisionCheckCount = CalculatePhysBonesCollisionCheckCount(root, physbones, colliders),
-                ContactsCount = CalculateContactsCount(contacts),
+                ContactsCount = CalculateContactsCount(root, contacts),
             };
         }
 
@@ -115,9 +120,13 @@ namespace KRT.VRCQuestTools.Models.VRChat
             return collisions.Sum();
         }
 
-        private static int CalculateContactsCount(ContactBase[] contacts)
+        private static int CalculateContactsCount(GameObject root, ContactBase[] contacts)
         {
-            return contacts.Count(c => !c.IsLocalOnly);
+            // EditorOnly contacts are removed on upload, so they don't affect the actual performance rank.
+            // VRCSDK before 3.11.0-beta.2 counts them unless patched (e.g. by VRCFury).
+            return contacts
+                .Where(c => !VRCSDKUtility.IsEditorOnlyInHierarchy(root, c.gameObject))
+                .Count(c => !c.IsLocalOnly);
         }
 
         private static VRCPhysBone[] GetActualPhysBones(GameObject root, VRCPhysBone[] physbones)
