@@ -4,7 +4,7 @@
 
 このフォーマットは [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) に基づいており、このプロジェクトは [Semantic Versioning](https://semver.org/spec/v2.0.0.html) に準拠しています。
 
-## [Unreleased]
+## [3.0.5] - 2026-12-05
 
 ### 修正
 - 入れ子になった Blend Tree の一部の分岐で、マテリアルを切り替えるアニメーションが変換後も元のマテリアルのまま残る問題を修正。 (by @UzkiS)
