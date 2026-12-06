@@ -4,7 +4,7 @@
 
 このフォーマットは [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) に基づいており、このプロジェクトは [Semantic Versioning](https://semver.org/spec/v2.0.0.html) に準拠しています。
 
-## [Unreleased]
+## [3.0.5] - 2026-12-06
 
 ### 変更
 - Avatar Dynamics のパフォーマンスランクの推定で `EditorOnly` のオブジェクトとその子にある Contact を数えないように変更。
