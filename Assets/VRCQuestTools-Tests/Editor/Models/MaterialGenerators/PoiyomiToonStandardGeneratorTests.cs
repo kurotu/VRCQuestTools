@@ -382,6 +382,61 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(0.5f, wrapper.EmissionStrength, "The strength of channel 0 should be used.");
         }
 
+        /// <summary>
+        /// An emission channel which uses Base Color as Map keeps the detail of the baked albedo instead of being baked at 4x4.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_Bake_BaseColorAsMapEmissionKeepsAlbedoSize()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(new Material(shader));
+            using var albedo = DisposableObject.New(TestUtils.LoadUncompressedTexture("albedo_1024px_png.png"));
+            sourceMaterial.Object.mainTexture = albedo.Object;
+            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.white);
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap", null);
+            sourceMaterial.Object.SetTexture("_EmissionMask", null);
+            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 1.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = true,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useEmission = true;
+
+            var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+            var generator = new ToonStandardGenerator(settings, null, false);
+
+            Material resultMat = null;
+            generator.GenerateMaterial(poiMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            var emissionMap = new ToonStandardMaterialWrapper(resultMat).EmissionMap;
+            Assert.IsNotNull(emissionMap, "The channel should be baked into an emission map.");
+            Assert.AreEqual(256, emissionMap.width, "The emission map should have the size of the baked albedo.");
+            Assert.AreEqual(256, emissionMap.height, "The emission map should have the size of the baked albedo.");
+        }
+
         private static Material CreateTwoUntexturedEmissionChannels(Shader shader)
         {
             var material = new Material(shader);

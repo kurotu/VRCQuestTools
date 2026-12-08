@@ -84,7 +84,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_VQT_AlbedoTex", main);
             SetEmissionBakeProperties(bakeMat);
 
-            var (sourceWidth, sourceHeight) = GetEmissionSourceSize();
+            var (sourceWidth, sourceHeight) = GetEmissionSourceSize(main);
             var platformOverride = ((IEmissionSource)this).GetEmissionMapPlatformOverride();
             var maxSize = platformOverride?.MaxTextureSize ?? (int)maxTextureSize;
             var (targetWidth, targetHeight) = TextureUtility.AspectFitReduction(sourceWidth, sourceHeight, maxSize);
@@ -271,13 +271,20 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetFloat("_EmissionBaseColorAsMap3", EmissionBaseColorAsMap3 ? 1.0f : 0.0f);
         }
 
-        private (int Width, int Height) GetEmissionSourceSize()
+        private (int Width, int Height) GetEmissionSourceSize(Texture albedo)
         {
             var width = 4;
             var height = 4;
 
             foreach (var idx in GetEnabledEmissionChannels())
             {
+                // A channel with Base Color as Map samples the baked albedo, so keep its detail.
+                if (albedo && GetEmissionBaseColorAsMapByIndex(idx))
+                {
+                    width = Mathf.Max(width, albedo.width);
+                    height = Mathf.Max(height, albedo.height);
+                }
+
                 var map = GetEmissionMapByIndex(idx);
                 if (map)
                 {
@@ -308,6 +315,23 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return EmissionMask2;
                 case 3:
                     return EmissionMask3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        private bool GetEmissionBaseColorAsMapByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionBaseColorAsMap0;
+                case 1:
+                    return EmissionBaseColorAsMap1;
+                case 2:
+                    return EmissionBaseColorAsMap2;
+                case 3:
+                    return EmissionBaseColorAsMap3;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }
