@@ -5,19 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.0.5] - 2026-12-06
-
-### Changed
-- The estimated Avatar Dynamics performance rank no longer counts Contacts on `EditorOnly` objects and their children.
+## [Unreleased]
 
 ### Changed
 - Toon Standard conversion which bakes emission into the main texture now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture, in the same way as Toon Lit conversion.
 
 ### Fixed
+- Fixed metallic, gloss, occlusion and matcap mask values becoming lower than intended in Toon Standard conversion. It happened when the texture cache was reused, and always in manual conversion. Manually converted avatars look different after they are converted again.
+
+## [3.0.5] - 2026-12-06
+
+### Changed
+- The estimated Avatar Dynamics performance rank no longer counts Contacts on `EditorOnly` objects and their children.
+
+### Fixed
 - Fixed material swap animations in some branches of nested Blend Trees keeping the original materials after conversion. (by @UzkiS)
 - Fixed nested Blend Trees in Animator Controllers converted with "Manual Conversion" losing their child motions after the project is reopened.
 - Fixed Blend Trees stored as sub-assets of an `.asset` file being removed from the converted states, or overwriting each other when they have the same name, with "Manual Conversion".
-- Fixed metallic, gloss, occlusion and matcap mask values becoming lower than intended in Toon Standard conversion. It happened when the texture cache was reused, and always in manual conversion. Manually converted avatars look different after they are converted again.
 
 ## [3.0.4] - 2026-11-23
 
