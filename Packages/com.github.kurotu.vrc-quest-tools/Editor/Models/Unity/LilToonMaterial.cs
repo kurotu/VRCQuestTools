@@ -288,6 +288,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal bool UseReflection => Material.GetFloat("_UseReflection") > 0.5f;
 
         /// <summary>
+        /// Gets a value indicating whether the reflection applies direct light specular highlights.
+        /// </summary>
+        internal bool ApplySpecular => Material.GetFloat("_ApplySpecular") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the reflection applies environment reflections.
+        /// </summary>
+        internal bool ApplyReflection => Material.GetFloat("_ApplyReflection") > 0.5f;
+
+        /// <summary>
         /// Gets the metallic map.
         /// </summary>
         internal Texture MetallicMap => Material.GetTexture("_MetallicGlossMap");
