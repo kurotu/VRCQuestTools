@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fixed metallic, gloss, occlusion and matcap mask values becoming lower than intended in Toon Standard conversion. It happened when the texture cache was reused, and always in manual conversion. Manually converted avatars look different after they are converted again.
+- Fixed normal map, occlusion, metallic, gloss and matcap mask textures being tiled differently from lilToon in Toon Standard conversion when the main texture of the lilToon material has tiling or offset.
+- Fixed occlusion converted from lilToon materials not matching the darkness of lilToon's shadow colors when the 2nd shadow color or the alpha of the shadow color is used.
+- Fixed metallic of lilToon materials and Poiyomi materials with lilToon-style stylized reflections being too strong in Toon Standard conversion.
+- Fixed wrong metallic and smoothness in Toon Standard conversion of Poiyomi materials when a Packed Maps channel is White, or Invert Metallic or Invert Smoothness is enabled.
+- Fixed Poiyomi materials whose AO map strengths are all 0 being converted with occlusion.
+- Fixed the emission color of Poiyomi materials with two or more emission channels being replaced with white in Toon Standard conversion.
+- Fixed the emission of Poiyomi materials using Base Color as Map becoming blurred in Toon Standard conversion, losing the detail of the main texture.
+- Fixed the max size override of lilToon emission textures changing the size of the generated main texture even when emission is not baked into it, such as in Toon Standard conversion.
+- Fixed issues in Toon Standard conversion of lilToon materials without texture generation: rim light and matcap strength differing from conversion with texture generation, the normal map being enabled without a texture, and no emission when only the 2nd emission is enabled.
+- [NDMF] Fixed preview errors when material conversion settings are missing.
 
 ## [3.0.5] - 2026-12-06
 
