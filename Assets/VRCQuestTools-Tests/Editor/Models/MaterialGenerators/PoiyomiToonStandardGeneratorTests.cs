@@ -295,6 +295,115 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Two untextured emission channels are combined by the bake instead of being replaced with white.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_Bake_UntexturedEmissionChannelsCombined()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(CreateTwoUntexturedEmissionChannels(shader));
+
+            // The bake multiplies the strength, so use full strength to compare the colors.
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = true,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useEmission = true;
+
+            var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+            var generator = new ToonStandardGenerator(settings, null, false);
+
+            Material resultMat = null;
+            generator.GenerateMaterial(poiMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            var emissionMap = new ToonStandardMaterialWrapper(resultMat).EmissionMap as Texture2D;
+            Assert.IsNotNull(emissionMap, "The channels should be baked into an emission map.");
+            using var decoded = DisposableObject.New(TestUtils.DecodeToRGBA32(emissionMap, emissionMap.width, emissionMap.height));
+            var color = decoded.Object.GetPixel(emissionMap.width / 2, emissionMap.height / 2);
+            Assert.Greater(color.r, 0.9f, "Red of channel 0 should remain.");
+            Assert.Greater(color.g, 0.9f, "Green of channel 1 should be added.");
+            Assert.Less(color.b, 0.1f, "The combined emission should be yellow, not white.");
+        }
+
+        /// <summary>
+        /// Without texture generation, two untextured emission channels convert the first channel's color and strength
+        /// instead of white.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_NonBake_UntexturedEmissionChannelsUseFirstChannel()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(CreateTwoUntexturedEmissionChannels(shader));
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = false,
+            };
+
+            var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+            var generator = new ToonStandardGenerator(settings, null, false);
+
+            Material resultMat = null;
+            generator.GenerateMaterial(poiMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            var wrapper = new ToonStandardMaterialWrapper(resultMat);
+            Assert.AreEqual(Color.red, wrapper.EmissionColor, "The color of channel 0 should be used.");
+            Assert.AreEqual(0.5f, wrapper.EmissionStrength, "The strength of channel 0 should be used.");
+        }
+
+        private static Material CreateTwoUntexturedEmissionChannels(Shader shader)
+        {
+            var material = new Material(shader);
+            material.mainTexture = null;
+            material.SetFloat("_EnableEmission", 1.0f);
+            material.SetColor("_EmissionColor", Color.red);
+            material.SetFloat("_EmissionStrength", 0.5f);
+            material.SetTexture("_EmissionMap", null);
+            material.SetTexture("_EmissionMask", null);
+            material.SetFloat("_EmissionBaseColorAsMap", 0.0f);
+            material.SetFloat("_EnableEmission1", 1.0f);
+            material.SetColor("_EmissionColor1", Color.green);
+            material.SetFloat("_EmissionStrength1", 1.0f);
+            material.SetTexture("_EmissionMap1", null);
+            material.SetTexture("_EmissionMask1", null);
+            material.SetFloat("_EmissionBaseColorAsMap1", 0.0f);
+            material.SetFloat("_EnableEmission2", 0.0f);
+            material.SetFloat("_EnableEmission3", 0.0f);
+            return material;
+        }
+
+        /// <summary>
         /// Ensure non-bake conversion copies normal map when set.
         /// </summary>
         [Test]

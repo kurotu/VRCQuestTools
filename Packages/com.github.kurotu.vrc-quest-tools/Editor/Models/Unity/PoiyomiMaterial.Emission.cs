@@ -20,11 +20,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         bool IEmissionSource.UseEmission => UseEmission;
 
         /// <inheritdoc/>
+        /// <remarks>Two or more enabled channels are combined by the bake even without textures, because a single color
+        /// cannot represent them (lilToon conversion does the same for its two emission layers).</remarks>
         bool IEmissionSource.UseEmissionMap =>
             IsEmissionChannelTexturized(EnableEmission0, EmissionMap0, EmissionMask0, EmissionBaseColorAsMap0)
                 || IsEmissionChannelTexturized(EnableEmission1, EmissionMap1, EmissionMask1, EmissionBaseColorAsMap1)
                 || IsEmissionChannelTexturized(EnableEmission2, EmissionMap2, EmissionMask2, EmissionBaseColorAsMap2)
-                || IsEmissionChannelTexturized(EnableEmission3, EmissionMap3, EmissionMask3, EmissionBaseColorAsMap3);
+                || IsEmissionChannelTexturized(EnableEmission3, EmissionMap3, EmissionMask3, EmissionBaseColorAsMap3)
+                || GetEnabledEmissionChannels().Skip(1).Any();
 
         /// <inheritdoc/>
         Color IEmissionSource.EmissionColor
@@ -54,19 +57,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return 1.0f;
                 }
 
-                switch (channels[0])
-                {
-                    case 0:
-                        return EmissionStrength0;
-                    case 1:
-                        return EmissionStrength1;
-                    case 2:
-                        return EmissionStrength2;
-                    case 3:
-                        return EmissionStrength3;
-                    default:
-                        throw new InvalidOperationException("Unknown emission channel.");
-                }
+                return GetEmissionStrengthByIndex(channels[0]);
             }
         }
 
@@ -175,6 +166,50 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
         }
 
+        /// <summary>
+        /// Gets the emission color of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission color as a material color (sRGB, may be HDR).</returns>
+        internal Color GetEmissionColorByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionColor0;
+                case 1:
+                    return EmissionColor1;
+                case 2:
+                    return EmissionColor2;
+                case 3:
+                    return EmissionColor3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the emission strength of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission strength.</returns>
+        internal float GetEmissionStrengthByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionStrength0;
+                case 1:
+                    return EmissionStrength1;
+                case 2:
+                    return EmissionStrength2;
+                case 3:
+                    return EmissionStrength3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
         private static Color NormalizeHdrColor(Color color)
         {
             color = Utils.ColorUtility.HdrToLdr(color);
@@ -273,23 +308,6 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return EmissionMask2;
                 case 3:
                     return EmissionMask3;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(index));
-            }
-        }
-
-        private Color GetEmissionColorByIndex(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return EmissionColor0;
-                case 1:
-                    return EmissionColor1;
-                case 2:
-                    return EmissionColor2;
-                case 3:
-                    return EmissionColor3;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }

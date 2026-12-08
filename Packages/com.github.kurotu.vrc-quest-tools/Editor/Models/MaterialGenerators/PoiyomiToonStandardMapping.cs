@@ -98,7 +98,19 @@ namespace KRT.VRCQuestTools.Models
             // ToonStandard's default is 1 (enabled), which is a safe default. Disabling it is not exposed
             // through ToonStandardMaterialWrapper and is intentionally left at the default.
 
-            if (((IEmissionSource)poiyomiMaterial).UseEmission && Settings.useEmission)
+            var enabledEmissionChannels = poiyomiMaterial.GetEnabledEmissionChannels().ToList();
+            if (enabledEmissionChannels.Count > 1 && Settings.useEmission)
+            {
+                // Toon Standard has one emission slot without texture generation, so convert one enabled channel with its
+                // own color and strength: the first one with an emission map, or the first one.
+                var emissionChannel = enabledEmissionChannels.Where(i => poiyomiMaterial.GetEmissionMapByIndex(i) != null).DefaultIfEmpty(enabledEmissionChannels[0]).First();
+                newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(emissionChannel);
+                newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(emissionChannel);
+                newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
+                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.GetEmissionColorByIndex(emissionChannel));
+                newMaterial.EmissionStrength = poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel);
+            }
+            else if (((IEmissionSource)poiyomiMaterial).UseEmission && Settings.useEmission)
             {
                 if (((IEmissionSource)poiyomiMaterial).UseEmissionMap)
                 {
