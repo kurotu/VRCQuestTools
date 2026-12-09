@@ -250,6 +250,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float EmissionBlend => Material.GetFloat("_EmissionBlend");
 
         /// <summary>
+        /// Gets how much the emission is multiplied by the main color (0-1).
+        /// </summary>
+        internal float EmissionMainStrength => Material.GetFloat("_EmissionMainStrength");
+
+        /// <summary>
         /// Gets or sets a value indicating whether to use 2nd emission.
         /// </summary>
         internal bool UseEmission2nd
@@ -291,6 +296,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the 2nd emission blend mask texture scale.
         /// </summary>
         internal float Emission2ndBlend => Material.GetFloat("_Emission2ndBlend");
+
+        /// <summary>
+        /// Gets how much the 2nd emission is multiplied by the main color (0-1).
+        /// </summary>
+        internal float Emission2ndMainStrength => Material.GetFloat("_Emission2ndMainStrength");
 
         /// <summary>
         /// Gets a value indicating whether to use reflection.

@@ -1112,6 +1112,87 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that an untextured emission which multiplies the main color is baked with the albedo's detail, instead of
+        /// being converted to the plain emission color.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_UntexturedMainColorEmissionFollowsAlbedo()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            var settings = CreateFeatureSettings(true);
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            var emissionMap = resultWrapper.EmissionMap as Texture2D;
+            var mainTexture = resultWrapper.MainTexture as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            Assert.IsNotNull(mainTexture, "The main texture should be baked.");
+            Assert.AreEqual(mainTexture.width, emissionMap.width, "The emission map should have the size of the baked albedo.");
+            Assert.AreEqual(mainTexture.height, emissionMap.height, "The emission map should have the size of the baked albedo.");
+
+            // A white emission fully multiplied by the main color glows in the albedo color.
+            var emission = SampleCenterPixel(emissionMap);
+            var main = SampleCenterPixel(mainTexture);
+            Assert.AreEqual(main.r, emission.r, 0.1f, "The emission should follow the albedo (R).");
+            Assert.AreEqual(main.g, emission.g, 0.1f, "The emission should follow the albedo (G).");
+            Assert.AreEqual(main.b, emission.b, 0.1f, "The emission should follow the albedo (B).");
+        }
+
+        /// <summary>
+        /// Test that conversion without texture generation uses the main texture as the emission map for an untextured
+        /// emission which mostly multiplies the main color.
+        /// </summary>
+        /// <param name="mainStrength">Main color strength of the emission.</param>
+        /// <param name="usesMainTexture">Whether the main texture is expected as the emission map.</param>
+        [TestCase(1.0f, true)]
+        [TestCase(0.3f, false)]
+        public void ConvertToToonStandard_UntexturedMainColorEmissionUsesMainTexture(float mainStrength, bool usesMainTexture)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_EmissionMainStrength", mainStrength);
+            sourceMaterial.Object.color = new Color(1.0f, 0.5f, 0.25f, 1.0f);
+            sourceMaterial.Object.SetTextureScale("_MainTex", new Vector2(2, 3));
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            if (usesMainTexture)
+            {
+                Assert.AreEqual(albedo, resultWrapper.EmissionMap, "The main texture should be the emission map.");
+                AssertVector2(new Vector2(2, 3), resultWrapper.EmissionMapTextureScale, "The emission map should use the main texture tiling.");
+                var color = resultWrapper.EmissionColor;
+                Assert.AreEqual(1.0f, color.r, 1e-3f, "The emission color should be tinted by the main color (R).");
+                Assert.AreEqual(0.5f, color.g, 1e-3f, "The emission color should be tinted by the main color (G).");
+                Assert.AreEqual(0.25f, color.b, 1e-3f, "The emission color should be tinted by the main color (B).");
+            }
+            else
+            {
+                Assert.IsNull(resultWrapper.EmissionMap, "A weak main color strength keeps the plain emission color.");
+                Assert.AreEqual(Color.white, resultWrapper.EmissionColor);
+            }
+        }
+
+        /// <summary>
         /// Test that conversion keeps the source textures which are not assets, such as textures generated by other tools at
         /// build time. The bakes loaded them as they are and destroyed them as if they were their own copies.
         /// </summary>
@@ -1140,6 +1221,19 @@ namespace KRT.VRCQuestTools.Models
             Assert.IsTrue(mainTexture.Object != null, "The source main texture should not be destroyed.");
             Assert.IsTrue(emissionMap.Object != null, "The source emission map should not be destroyed.");
             Assert.AreEqual(mainTexture.Object, sourceMaterial.Object.mainTexture, "The source material should keep its main texture.");
+        }
+
+        private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
+        {
+            var material = new Material(Shader.Find("lilToon"));
+            material.mainTexture = mainTexture;
+            material.SetFloat("_UseEmission", 1);
+            material.SetColor("_EmissionColor", Color.white);
+            material.SetTexture("_EmissionMap", null);
+            material.SetTexture("_EmissionBlendMask", null);
+            material.SetFloat("_EmissionBlend", 1);
+            material.SetFloat("_EmissionMainStrength", 1);
+            return material;
         }
 
         private static bool IsLilToonTestEnvironmentAvailable()

@@ -89,6 +89,15 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.EmissionMapTextureOffset = lilMaterial.Emission2ndMapTextureOffset;
                     newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Emission2ndColor);
                 }
+
+                // A partial main color strength is approximated by whichever of the main color and the plain emission color
+                // is closer.
+                var layerMap = lilMaterial.UseEmission ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
+                var mainStrength = lilMaterial.UseEmission ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
+                if (layerMap == null && mainStrength >= 0.5f)
+                {
+                    UseMainTextureAsEmissionMap(newMaterial, lilMaterial.Material.mainTexture, lilMaterial.MainTextureScale, lilMaterial.MainTextureOffset, lilMaterial.Material.color);
+                }
             }
             else
             {

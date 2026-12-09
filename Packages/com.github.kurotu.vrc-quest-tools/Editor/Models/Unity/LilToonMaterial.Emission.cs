@@ -23,11 +23,12 @@ namespace KRT.VRCQuestTools.Models.Unity
         {
             get
             {
-                if (UseEmission && (EmissionMap != null || EmissionBlendMask != null || EmissionBlend < 1.0f))
+                // A layer which multiplies the main color varies over the surface even without its own textures.
+                if (UseEmission && (EmissionMap != null || EmissionBlendMask != null || EmissionBlend < 1.0f || EmissionMainStrength > 0.0f))
                 {
                     return true;
                 }
-                if (UseEmission2nd && (Emission2ndMap != null || Emission2ndBlendMask != null || Emission2ndBlend < 1.0f))
+                if (UseEmission2nd && (Emission2ndMap != null || Emission2ndBlendMask != null || Emission2ndBlend < 1.0f || Emission2ndMainStrength > 0.0f))
                 {
                     return true;
                 }
@@ -90,6 +91,13 @@ namespace KRT.VRCQuestTools.Models.Unity
                 EmissionBlendMask ? EmissionBlendMask.height : 4,
                 Emission2ndMap ? Emission2ndMap.height : 4,
                 Emission2ndBlendMask ? Emission2ndBlendMask.height : 4);
+
+            // A layer which multiplies the main color samples the baked albedo, so keep its detail.
+            if (main && ((UseEmission && EmissionMainStrength > 0.0f) || (UseEmission2nd && Emission2ndMainStrength > 0.0f)))
+            {
+                sourceWidth = Mathf.Max(sourceWidth, main.width);
+                sourceHeight = Mathf.Max(sourceHeight, main.height);
+            }
 
             // Check platform override settings from source textures used in emission shader
             var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(

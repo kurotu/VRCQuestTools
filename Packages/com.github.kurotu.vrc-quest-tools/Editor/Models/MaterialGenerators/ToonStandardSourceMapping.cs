@@ -284,5 +284,24 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="pack">The texture pack for which to get overrides.</param>
         /// <returns>Platform override settings, or null if none.</returns>
         internal abstract (int MaxTextureSize, TextureFormat Format)? GetPackedMaskPlatformOverride(TexturePack pack);
+
+        /// <summary>
+        /// Uses the main texture as the emission map for an untextured emission which is multiplied by the main color,
+        /// because Toon Standard multiplies only the emission map and the emission color.
+        /// </summary>
+        /// <param name="material">Toon Standard material whose emission color is already set.</param>
+        /// <param name="mainTexture">Main texture of the source.</param>
+        /// <param name="mainScale">Main texture tiling.</param>
+        /// <param name="mainOffset">Main texture offset.</param>
+        /// <param name="mainColor">Main color of the source, which tints the main texture.</param>
+        protected static void UseMainTextureAsEmissionMap(ToonStandardMaterialWrapper material, Texture mainTexture, Vector2 mainScale, Vector2 mainOffset, Color mainColor)
+        {
+            material.EmissionMap = mainTexture;
+            material.EmissionMapTextureScale = mainScale;
+            material.EmissionMapTextureOffset = mainOffset;
+            var tint = Utils.ColorUtility.HdrToLdr(mainColor);
+            tint.a = 1.0f;
+            material.EmissionColor *= tint;
+        }
     }
 }
