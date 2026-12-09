@@ -232,6 +232,64 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
         }
 
+        /// <summary>
+        /// Gets the emission mask of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission mask.</returns>
+        internal Texture GetEmissionMaskByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionMask0;
+                case 1:
+                    return EmissionMask1;
+                case 2:
+                    return EmissionMask2;
+                case 3:
+                    return EmissionMask3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the tiling and offset of the emission mask of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Scale and offset.</returns>
+        internal (Vector2 Scale, Vector2 Offset) GetEmissionMaskTextureSTByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return (EmissionMaskTextureScale0, EmissionMaskTextureOffset0);
+                case 1:
+                    return (EmissionMaskTextureScale1, EmissionMaskTextureOffset1);
+                case 2:
+                    return (EmissionMaskTextureScale2, EmissionMaskTextureOffset2);
+                case 3:
+                    return (EmissionMaskTextureScale3, EmissionMaskTextureOffset3);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets whether the emission mask of the emission channel is inverted.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>True when the mask is inverted.</returns>
+        internal bool GetEmissionMaskInvertByIndex(int index)
+        {
+            if (index < 0 || index > 3)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+            return GetFloatProperty(index == 0 ? "_EmissionMaskInvert" : $"_EmissionMaskInvert{index}") > 0.5f;
+        }
+
         private static Color NormalizeHdrColor(Color color)
         {
             color = Utils.ColorUtility.HdrToLdr(color);
@@ -323,23 +381,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             return (width, height);
-        }
-
-        private Texture GetEmissionMaskByIndex(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return EmissionMask0;
-                case 1:
-                    return EmissionMask1;
-                case 2:
-                    return EmissionMask2;
-                case 3:
-                    return EmissionMask3;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(index));
-            }
         }
     }
 }

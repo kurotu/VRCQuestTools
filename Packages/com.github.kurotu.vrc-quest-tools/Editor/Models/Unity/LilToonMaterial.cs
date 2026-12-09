@@ -245,6 +245,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture EmissionBlendMask => Material.GetTexture("_EmissionBlendMask");
 
         /// <summary>
+        /// Gets the emission blend mask texture scale, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 EmissionBlendMaskTextureScale => Material.GetTextureScale("_EmissionBlendMask");
+
+        /// <summary>
+        /// Gets the emission blend mask texture offset, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 EmissionBlendMaskTextureOffset => Material.GetTextureOffset("_EmissionBlendMask");
+
+        /// <summary>
         /// Gets the emission blend mask texture scale.
         /// </summary>
         internal float EmissionBlend => Material.GetFloat("_EmissionBlend");
@@ -291,6 +301,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the 2nd emission blend mask texture.
         /// </summary>
         internal Texture Emission2ndBlendMask => Material.GetTexture("_Emission2ndBlendMask");
+
+        /// <summary>
+        /// Gets the 2nd emission blend mask texture scale, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 Emission2ndBlendMaskTextureScale => Material.GetTextureScale("_Emission2ndBlendMask");
+
+        /// <summary>
+        /// Gets the 2nd emission blend mask texture offset, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 Emission2ndBlendMaskTextureOffset => Material.GetTextureOffset("_Emission2ndBlendMask");
 
         /// <summary>
         /// Gets the 2nd emission blend mask texture scale.

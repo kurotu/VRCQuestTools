@@ -1223,6 +1223,40 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(mainTexture.Object, sourceMaterial.Object.mainTexture, "The source material should keep its main texture.");
         }
 
+        /// <summary>
+        /// Test that conversion without texture generation uses the blend mask of an emission layer without an emission map
+        /// as the emission map, on the main texture UV like lilToon, even when the layer also multiplies the main color.
+        /// </summary>
+        /// <param name="mainStrength">Main color strength of the emission.</param>
+        [TestCase(0.0f)]
+        [TestCase(1.0f)]
+        public void ConvertToToonStandard_UntexturedEmissionUsesBlendMask(float mainStrength)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            var mask = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_EmissionMainStrength", mainStrength);
+            sourceMaterial.Object.SetTextureScale("_MainTex", new Vector2(2, 3));
+            sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
+            sourceMaterial.Object.SetTexture("_EmissionBlendMask", mask);
+            sourceMaterial.Object.SetTextureScale("_EmissionBlendMask", new Vector2(2, 2));
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.AreEqual(mask, resultWrapper.EmissionMap, "The blend mask should be the emission map.");
+            AssertVector2(new Vector2(4, 6), resultWrapper.EmissionMapTextureScale, "The mask tiling should be composed with the main texture tiling.");
+            AssertVector2(new Vector2(0.5f, 1.0f), resultWrapper.EmissionMapTextureOffset, "The mask offset should be composed with the main texture offset.");
+        }
+
         private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
         {
             var material = new Material(Shader.Find("lilToon"));

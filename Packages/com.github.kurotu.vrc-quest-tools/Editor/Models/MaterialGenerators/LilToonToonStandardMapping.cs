@@ -90,11 +90,22 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Emission2ndColor);
                 }
 
-                // A partial main color strength is approximated by whichever of the main color and the plain emission color
-                // is closer.
+                // Toon Standard multiplies only one emission map, so a layer without an emission map takes the texture which
+                // shapes its emission: the blend mask, which limits where the layer glows, or else the main texture when the
+                // layer mostly multiplies the main color. A partial main color strength is approximated by whichever of the
+                // main color and the plain emission color is closer.
                 var layerMap = lilMaterial.UseEmission ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
+                var blendMask = lilMaterial.UseEmission ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
                 var mainStrength = lilMaterial.UseEmission ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
-                if (layerMap == null && mainStrength >= 0.5f)
+                if (layerMap == null && blendMask != null)
+                {
+                    var maskUV = lilMaterial.UseEmission
+                        ? new TextureUV(TextureUVBasis.MainUV, lilMaterial.EmissionBlendMaskTextureScale, lilMaterial.EmissionBlendMaskTextureOffset)
+                        : new TextureUV(TextureUVBasis.MainUV, lilMaterial.Emission2ndBlendMaskTextureScale, lilMaterial.Emission2ndBlendMaskTextureOffset);
+                    newMaterial.EmissionMap = blendMask;
+                    (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = maskUV.ToMeshUV0Tiling(MainTextureST);
+                }
+                else if (layerMap == null && mainStrength >= 0.5f)
                 {
                     UseMainTextureAsEmissionMap(newMaterial, lilMaterial.Material.mainTexture, lilMaterial.MainTextureScale, lilMaterial.MainTextureOffset, lilMaterial.Material.color);
                 }
