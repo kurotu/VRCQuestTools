@@ -109,6 +109,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
                 newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.GetEmissionColorByIndex(emissionChannel));
                 newMaterial.EmissionStrength = poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel);
+                UseBaseColorAsEmissionMapIfNeeded(newMaterial, emissionChannel);
             }
             else if (((IEmissionSource)poiyomiMaterial).UseEmission && Settings.useEmission)
             {
@@ -125,6 +126,10 @@ namespace KRT.VRCQuestTools.Models
 
                 newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(((IEmissionSource)poiyomiMaterial).EmissionColor);
                 newMaterial.EmissionStrength = ((IEmissionSource)poiyomiMaterial).EmissionStrength;
+                if (enabledEmissionChannels.Count == 1)
+                {
+                    UseBaseColorAsEmissionMapIfNeeded(newMaterial, enabledEmissionChannels[0]);
+                }
             }
             else
             {
@@ -959,6 +964,14 @@ namespace KRT.VRCQuestTools.Models
                 case 2: return ToonStandardMaterialWrapper.MaskChannel.B;
                 case 3: return ToonStandardMaterialWrapper.MaskChannel.A;
                 default: return ToonStandardMaterialWrapper.MaskChannel.R;
+            }
+        }
+
+        private void UseBaseColorAsEmissionMapIfNeeded(ToonStandardMaterialWrapper newMaterial, int channel)
+        {
+            if (poiyomiMaterial.GetEmissionMapByIndex(channel) == null && poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
+            {
+                UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset, poiyomiMaterial.Material.color);
             }
         }
 

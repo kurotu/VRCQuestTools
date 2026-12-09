@@ -210,6 +210,28 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
         }
 
+        /// <summary>
+        /// Gets whether the emission channel multiplies the base color (Base Color as Map).
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>True when the channel uses Base Color as Map.</returns>
+        internal bool GetEmissionBaseColorAsMapByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionBaseColorAsMap0;
+                case 1:
+                    return EmissionBaseColorAsMap1;
+                case 2:
+                    return EmissionBaseColorAsMap2;
+                case 3:
+                    return EmissionBaseColorAsMap3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
         private static Color NormalizeHdrColor(Color color)
         {
             color = Utils.ColorUtility.HdrToLdr(color);
@@ -315,23 +337,6 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return EmissionMask2;
                 case 3:
                     return EmissionMask3;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(index));
-            }
-        }
-
-        private bool GetEmissionBaseColorAsMapByIndex(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return EmissionBaseColorAsMap0;
-                case 1:
-                    return EmissionBaseColorAsMap1;
-                case 2:
-                    return EmissionBaseColorAsMap2;
-                case 3:
-                    return EmissionBaseColorAsMap3;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }

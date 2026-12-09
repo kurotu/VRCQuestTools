@@ -437,6 +437,58 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(256, emissionMap.height, "The emission map should have the size of the baked albedo.");
         }
 
+        /// <summary>
+        /// Without texture generation, an untextured emission channel which uses Base Color as Map uses the main texture as
+        /// the emission map, tinted by the main color, instead of glowing in the plain emission color.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_NonBake_BaseColorAsMapEmissionUsesMainTexture()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(new Material(shader));
+            using var albedo = DisposableObject.New(TestUtils.LoadUncompressedTexture("albedo_1024px_png.png"));
+            sourceMaterial.Object.mainTexture = albedo.Object;
+            sourceMaterial.Object.color = new Color(1.0f, 0.5f, 0.25f, 1.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.white);
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap", null);
+            sourceMaterial.Object.SetTexture("_EmissionMask", null);
+            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 1.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = false,
+            };
+
+            var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+            var generator = new ToonStandardGenerator(settings, null, false);
+
+            Material resultMat = null;
+            generator.GenerateMaterial(poiMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            var wrapper = new ToonStandardMaterialWrapper(resultMat);
+            Assert.AreEqual(albedo.Object, wrapper.EmissionMap, "The main texture should be the emission map.");
+            Assert.AreEqual(1.0f, wrapper.EmissionColor.r, 1e-3f, "The emission color should be tinted by the main color (R).");
+            Assert.AreEqual(0.5f, wrapper.EmissionColor.g, 1e-3f, "The emission color should be tinted by the main color (G).");
+            Assert.AreEqual(0.25f, wrapper.EmissionColor.b, 1e-3f, "The emission color should be tinted by the main color (B).");
+        }
+
         private static Material CreateTwoUntexturedEmissionChannels(Shader shader)
         {
             var material = new Material(shader);
