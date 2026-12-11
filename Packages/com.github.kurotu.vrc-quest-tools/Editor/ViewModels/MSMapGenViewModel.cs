@@ -55,7 +55,10 @@ namespace KRT.VRCQuestTools.ViewModels
                 baker.Object.SetTexture("_SmoothnessMap", smoothness.Object);
                 baker.Object.SetInt("_InvertSmoothness", invertSmoothness ? 1 : 0);
 
-                var request = TextureUtility.BakeTexture(metallic.Object, false, width, height, false, baker.Object, (outTexture) =>
+                // The bake reads the size of its input texture, which is null without a metallic map. The shader samples
+                // both maps by itself, so either map serves as the input.
+                var input = metallic.Object != null ? metallic.Object : smoothness.Object;
+                var request = TextureUtility.BakeTexture(input, false, width, height, false, baker.Object, (outTexture) =>
                 {
                     TextureUtility.SaveUncompressedTexture(destPath, outTexture, null, false);
                 });
