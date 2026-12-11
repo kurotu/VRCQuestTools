@@ -255,9 +255,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Vector2 EmissionBlendMaskTextureOffset => Material.GetTextureOffset("_EmissionBlendMask");
 
         /// <summary>
-        /// Gets the emission blend mask texture scale.
+        /// Gets the emission blend, by which the emission is applied.
         /// </summary>
         internal float EmissionBlend => Material.GetFloat("_EmissionBlend");
+
+        /// <summary>
+        /// Gets the UV set of the emission map (0: UV0, 1: UV1, 2: UV2, 3: UV3, 4: rim).
+        /// </summary>
+        internal int EmissionMapUVMode => Mathf.RoundToInt(Material.GetFloat("_EmissionMap_UVMode"));
 
         /// <summary>
         /// Gets how much the emission is multiplied by the main color (0-1).
@@ -313,9 +318,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Vector2 Emission2ndBlendMaskTextureOffset => Material.GetTextureOffset("_Emission2ndBlendMask");
 
         /// <summary>
-        /// Gets the 2nd emission blend mask texture scale.
+        /// Gets the 2nd emission blend, by which the emission is applied.
         /// </summary>
         internal float Emission2ndBlend => Material.GetFloat("_Emission2ndBlend");
+
+        /// <summary>
+        /// Gets the UV set of the 2nd emission map (0: UV0, 1: UV1, 2: UV2, 3: UV3, 4: rim).
+        /// </summary>
+        internal int Emission2ndMapUVMode => Mathf.RoundToInt(Material.GetFloat("_Emission2ndMap_UVMode"));
 
         /// <summary>
         /// Gets how much the 2nd emission is multiplied by the main color (0-1).
