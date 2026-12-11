@@ -960,10 +960,19 @@ namespace KRT.VRCQuestTools.Models
             if (poiyomiMaterial.GetEmissionMapByIndex(channel) == null)
             {
                 // Poiyomi masks by one component of the mask, while Toon Standard multiplies the whole RGB of the emission
-                // map. Only a red component mask, as grayscale masks are, is close enough to reuse.
+                // map. Only a red component mask, as grayscale masks are, is close enough to reuse. Another component
+                // cannot be expressed, and a masked emission usually covers a small part, so no glow is closer than
+                // glowing everywhere.
                 var mask = poiyomiMaterial.GetEmissionMaskByIndex(channel);
-                if (mask != null && !poiyomiMaterial.GetEmissionMaskInvertByIndex(channel) && poiyomiMaterial.GetEmissionMaskChannelByIndex(channel) == 0)
+                if (mask != null && !poiyomiMaterial.GetEmissionMaskInvertByIndex(channel))
                 {
+                    if (poiyomiMaterial.GetEmissionMaskChannelByIndex(channel) != 0)
+                    {
+                        newMaterial.EmissionMap = SharedBlackTexture;
+                        newMaterial.EmissionColor = Color.black;
+                        return;
+                    }
+
                     newMaterial.EmissionMap = mask;
                     (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
                 }

@@ -647,7 +647,8 @@ namespace KRT.VRCQuestTools.Models
 
         /// <summary>
         /// Without texture generation, the mask is reused as the emission map only when the channel reads its red component,
-        /// because Toon Standard multiplies the whole RGB of the emission map.
+        /// because Toon Standard multiplies the whole RGB of the emission map. A mask of another component cannot be
+        /// expressed, so the channel does not glow instead of glowing everywhere.
         /// </summary>
         /// <param name="maskComponent">Mask component the channel reads (0: R, 1: G, 2: B, 3: A).</param>
         /// <param name="usesMask">Whether the mask is expected as the emission map.</param>
@@ -689,7 +690,8 @@ namespace KRT.VRCQuestTools.Models
             }
             else
             {
-                Assert.IsNull(wrapper.EmissionMap, "A mask of another component cannot be the emission map.");
+                Assert.AreNotEqual(mask.Object, wrapper.EmissionMap, "A mask of another component cannot be the emission map.");
+                Assert.AreEqual(Color.black, wrapper.EmissionColor, "A mask which cannot be expressed should not glow everywhere.");
             }
         }
 
