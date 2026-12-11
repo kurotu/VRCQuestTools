@@ -62,6 +62,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             {
                 float2 uv : TEXCOORD0;
                 float4 vertex : SV_POSITION;
+                float2 uvAlbedo : TEXCOORD1;
             };
 
             sampler2D _VQT_AlbedoTex;
@@ -155,13 +156,15 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             {
                 v2f o;
                 o.vertex = UnityObjectToClipPos(v.vertex);
-                o.uv = TRANSFORM_TEX(v.uv, _VQT_AlbedoTex);
+                o.uv = v.uv;
+                // The baked albedo is on the main texture UV, while the emission maps and masks keep their own tiling.
+                o.uvAlbedo = TRANSFORM_TEX(v.uv, _VQT_AlbedoTex);
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                float3 albedo = tex2D(_VQT_AlbedoTex, i.uv).rgb;
+                float3 albedo = tex2D(_VQT_AlbedoTex, i.uvAlbedo).rgb;
                 float3 col = 0;
 
                 col += applyEmission(_EnableEmission, _EmissionMap, TRANSFORM_TEX(i.uv, _EmissionMap), _EmissionColor, _EmissionMask, TRANSFORM_TEX(i.uv, _EmissionMask), _EmissionMaskChannel, _EmissionStrength, _EmissionBaseColorAsMap, albedo);

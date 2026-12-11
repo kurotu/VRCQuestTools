@@ -82,6 +82,11 @@ namespace KRT.VRCQuestTools.Models.Unity
             var bakeMat = new Material(shader);
             bakeMat.parent = null;
             bakeMat.SetTexture("_VQT_AlbedoTex", main);
+
+            // The bake renders mesh UV0, as the baked emission map is used, while Base Color as Map samples the albedo on
+            // the main texture UV.
+            bakeMat.SetTextureScale("_VQT_AlbedoTex", MainTextureScale);
+            bakeMat.SetTextureOffset("_VQT_AlbedoTex", MainTextureOffset);
             SetEmissionBakeProperties(bakeMat);
 
             var (sourceWidth, sourceHeight) = GetEmissionSourceSize(main);

@@ -101,6 +101,18 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMatWrapper.EmissionColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.EmissionColor);
             bakeMatWrapper.Emission2ndColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.Emission2ndColor);
 
+            // The bake renders mesh UV0, as the baked emission map is used. lilToon samples the albedo and the blend masks
+            // on the main texture UV, so apply the main texture tiling to them. The emission maps keep their own tiling.
+            var mainST = (MainTextureScale, MainTextureOffset);
+            bakeMat.SetTextureScale("_VQT_AlbedoTex", MainTextureScale);
+            bakeMat.SetTextureOffset("_VQT_AlbedoTex", MainTextureOffset);
+            var (maskScale, maskOffset) = new TextureUV(TextureUVBasis.MainUV, EmissionBlendMaskTextureScale, EmissionBlendMaskTextureOffset).ToMeshUV0Tiling(mainST);
+            bakeMat.SetTextureScale("_EmissionBlendMask", maskScale);
+            bakeMat.SetTextureOffset("_EmissionBlendMask", maskOffset);
+            var (mask2ndScale, mask2ndOffset) = new TextureUV(TextureUVBasis.MainUV, Emission2ndBlendMaskTextureScale, Emission2ndBlendMaskTextureOffset).ToMeshUV0Tiling(mainST);
+            bakeMat.SetTextureScale("_Emission2ndBlendMask", mask2ndScale);
+            bakeMat.SetTextureOffset("_Emission2ndBlendMask", mask2ndOffset);
+
             // Disabled layers are not baked, so their textures must not size or limit the bake.
             var layerTextures = new List<Texture>(4);
             if (UseEmission)
