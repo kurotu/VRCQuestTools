@@ -1150,6 +1150,41 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that a disabled emission layer, which is not baked, does not size the emission bake.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_DisabledEmissionLayerDoesNotSizeEmissionBake()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            var largerTexture = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/emission_1024px.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", 0);
+            sourceMaterial.Object.SetTexture("_Emission2ndMap", largerTexture);
+            var settings = CreateFeatureSettings(true);
+            settings.maxTextureSize = TextureSizeLimit.Max1024x1024;
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            var emissionMap = resultWrapper.EmissionMap as Texture2D;
+            var mainTexture = resultWrapper.MainTexture as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            Assert.IsNotNull(mainTexture, "The main texture should be baked.");
+            Assert.Less(mainTexture.width, largerTexture.width, "The fixture needs a disabled layer texture larger than the albedo.");
+            Assert.AreEqual(mainTexture.width, emissionMap.width, "The emission map should have the size of the baked albedo.");
+            Assert.AreEqual(mainTexture.height, emissionMap.height, "The emission map should have the size of the baked albedo.");
+        }
+
+        /// <summary>
         /// Test that conversion without texture generation uses the main texture as the emission map for an untextured
         /// emission which mostly multiplies the main color.
         /// </summary>
@@ -1187,8 +1222,14 @@ namespace KRT.VRCQuestTools.Models
             }
             else
             {
-                Assert.IsNull(resultWrapper.EmissionMap, "A weak main color strength keeps the plain emission color.");
-                Assert.AreEqual(Color.white, resultWrapper.EmissionColor);
+                Assert.IsNull(resultWrapper.EmissionMap, "A weak main color strength does not use the main texture.");
+
+                // The main color still tints the emission color by the main color strength.
+                var expected = Color.Lerp(Color.white, new Color(1.0f, 0.5f, 0.25f, 1.0f), mainStrength);
+                var color = resultWrapper.EmissionColor;
+                Assert.AreEqual(expected.r, color.r, 1e-3f, "The emission color should be partly tinted by the main color (R).");
+                Assert.AreEqual(expected.g, color.g, 1e-3f, "The emission color should be partly tinted by the main color (G).");
+                Assert.AreEqual(expected.b, color.b, 1e-3f, "The emission color should be partly tinted by the main color (B).");
             }
         }
 
@@ -1245,6 +1286,8 @@ namespace KRT.VRCQuestTools.Models
             sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
             sourceMaterial.Object.SetTexture("_EmissionBlendMask", mask);
             sourceMaterial.Object.SetTextureScale("_EmissionBlendMask", new Vector2(2, 2));
+            var mainColor = new Color(0.5f, 0.25f, 1.0f, 1.0f);
+            sourceMaterial.Object.color = mainColor;
             var settings = CreateFeatureSettings(false);
             settings.useEmission = true;
 
@@ -1255,6 +1298,12 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(mask, resultWrapper.EmissionMap, "The blend mask should be the emission map.");
             AssertVector2(new Vector2(4, 6), resultWrapper.EmissionMapTextureScale, "The mask tiling should be composed with the main texture tiling.");
             AssertVector2(new Vector2(0.5f, 1.0f), resultWrapper.EmissionMapTextureOffset, "The mask offset should be composed with the main texture offset.");
+
+            // The mask replaces the main texture, but the main color still tints the emission by the main color strength.
+            var expectedColor = Color.Lerp(Color.white, mainColor, mainStrength);
+            Assert.AreEqual(expectedColor.r, resultWrapper.EmissionColor.r, 0.001f, "The main color should tint the emission (R).");
+            Assert.AreEqual(expectedColor.g, resultWrapper.EmissionColor.g, 0.001f, "The main color should tint the emission (G).");
+            Assert.AreEqual(expectedColor.b, resultWrapper.EmissionColor.b, 0.001f, "The main color should tint the emission (B).");
         }
 
         private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)

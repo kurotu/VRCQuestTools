@@ -106,15 +106,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IEmissionSource.GetEmissionMapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(
-                EmissionMap0,
-                EmissionMask0,
-                EmissionMap1,
-                EmissionMask1,
-                EmissionMap2,
-                EmissionMask2,
-                EmissionMap3,
-                EmissionMask3);
+            // Disabled channels are not baked, so their textures must not limit the bake or its compression.
+            var textures = GetEnabledEmissionChannels()
+                .SelectMany(i => new[] { GetEmissionMapByIndex(i), GetEmissionMaskByIndex(i) })
+                .ToArray();
+            return TextureUtility.GetBestPlatformOverrideSettings(textures);
         }
 
         /// <summary>
@@ -271,6 +267,28 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return (EmissionMaskTextureScale2, EmissionMaskTextureOffset2);
                 case 3:
                     return (EmissionMaskTextureScale3, EmissionMaskTextureOffset3);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the component of the emission mask which the emission channel reads (0: R, 1: G, 2: B, 3: A).
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Mask component index.</returns>
+        internal int GetEmissionMaskChannelByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return Mathf.RoundToInt(EmissionMaskChannel0);
+                case 1:
+                    return Mathf.RoundToInt(EmissionMaskChannel1);
+                case 2:
+                    return Mathf.RoundToInt(EmissionMaskChannel2);
+                case 3:
+                    return Mathf.RoundToInt(EmissionMaskChannel3);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }

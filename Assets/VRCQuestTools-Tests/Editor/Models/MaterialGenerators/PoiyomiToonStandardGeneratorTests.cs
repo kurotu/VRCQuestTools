@@ -17,6 +17,8 @@ namespace KRT.VRCQuestTools.Models
     {
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
 
+        private static readonly Color MainColor = new Color(0.5f, 0.25f, 1.0f, 1.0f);
+
         /// <summary>
         /// Ensure non-bake conversion preserves main texture scale/offset from _MainTex_ST.
         /// </summary>
@@ -573,6 +575,7 @@ namespace KRT.VRCQuestTools.Models
             using var albedo = DisposableObject.New(new Texture2D(4, 4));
             using var mask = DisposableObject.New(new Texture2D(4, 4));
             sourceMaterial.Object.mainTexture = albedo.Object;
+            sourceMaterial.Object.color = MainColor;
             sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
             sourceMaterial.Object.SetColor("_EmissionColor", Color.white);
             sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
@@ -597,28 +600,154 @@ namespace KRT.VRCQuestTools.Models
             using var resultMaterial = DisposableObject.New(resultMat);
 
             Assert.IsNotNull(resultMat, "Generated material should not be null.");
-            Assert.AreEqual(mask.Object, new ToonStandardMaterialWrapper(resultMat).EmissionMap, "The mask should be the emission map.");
+            var wrapper = new ToonStandardMaterialWrapper(resultMat);
+            Assert.AreEqual(mask.Object, wrapper.EmissionMap, "The mask should be the emission map.");
+            AssertColor(MainColor, wrapper.EmissionColor, "Base Color as Map should still tint the emission with the main color.");
         }
 
-        private static Material CreateTwoUntexturedEmissionChannels(Shader shader)
+        /// <summary>
+        /// Without texture generation, an enabled channel whose strength is 0 does not glow, so it is not converted even when
+        /// it has an emission map.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_NonBake_PrefersGlowingChannel()
         {
-            var material = new Material(shader);
-            material.mainTexture = null;
-            material.SetFloat("_EnableEmission", 1.0f);
-            material.SetColor("_EmissionColor", Color.red);
-            material.SetFloat("_EmissionStrength", 0.5f);
-            material.SetTexture("_EmissionMap", null);
-            material.SetTexture("_EmissionMask", null);
-            material.SetFloat("_EmissionBaseColorAsMap", 0.0f);
-            material.SetFloat("_EnableEmission1", 1.0f);
-            material.SetColor("_EmissionColor1", Color.green);
-            material.SetFloat("_EmissionStrength1", 1.0f);
-            material.SetTexture("_EmissionMap1", null);
-            material.SetTexture("_EmissionMask1", null);
-            material.SetFloat("_EmissionBaseColorAsMap1", 0.0f);
-            material.SetFloat("_EnableEmission2", 0.0f);
-            material.SetFloat("_EnableEmission3", 0.0f);
-            return material;
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(new Material(shader));
+            using var map = DisposableObject.New(new Texture2D(4, 4));
+            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.red);
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap", null);
+            sourceMaterial.Object.SetTexture("_EmissionMask", null);
+            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission1", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor1", Color.green);
+            sourceMaterial.Object.SetFloat("_EmissionStrength1", 0.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap1", map.Object);
+            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+            using var resultMaterial = DisposableObject.New(ConvertWithoutTextureGeneration(sourceMaterial.Object));
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.AreEqual(Color.red, wrapper.EmissionColor, "The color of the glowing channel should be used.");
+            Assert.AreEqual(1.0f, wrapper.EmissionStrength, "The strength of the glowing channel should be used.");
+            Assert.AreNotEqual(map.Object, wrapper.EmissionMap, "The map of the channel with strength 0 should not be used.");
+        }
+
+        /// <summary>
+        /// Without texture generation, the mask is reused as the emission map only when the channel reads its red component,
+        /// because Toon Standard multiplies the whole RGB of the emission map.
+        /// </summary>
+        /// <param name="maskComponent">Mask component the channel reads (0: R, 1: G, 2: B, 3: A).</param>
+        /// <param name="usesMask">Whether the mask is expected as the emission map.</param>
+        [TestCase(0, true)]
+        [TestCase(1, false)]
+        [TestCase(3, false)]
+        public void ConvertToToonStandard_NonBake_MaskOfRedComponentOnly(int maskComponent, bool usesMask)
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(new Material(shader));
+            using var mask = DisposableObject.New(new Texture2D(4, 4));
+            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.cyan);
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap", null);
+            sourceMaterial.Object.SetTexture("_EmissionMask", mask.Object);
+            sourceMaterial.Object.SetFloat("_EmissionMaskChannel", maskComponent);
+            sourceMaterial.Object.SetFloat("_EmissionMaskInvert", 0.0f);
+            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+            using var resultMaterial = DisposableObject.New(ConvertWithoutTextureGeneration(sourceMaterial.Object));
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            if (usesMask)
+            {
+                Assert.AreEqual(mask.Object, wrapper.EmissionMap, "A red component mask should be the emission map.");
+            }
+            else
+            {
+                Assert.IsNull(wrapper.EmissionMap, "A mask of another component cannot be the emission map.");
+            }
+        }
+
+        /// <summary>
+        /// The platform override of the emission bake comes only from enabled channels, because disabled channels are not baked.
+        /// </summary>
+        [Test]
+        public void GetEmissionMapPlatformOverride_IgnoresDisabledChannels()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            var folder = $"Assets/VRCQuestTools-Tests/Temp/{System.Guid.NewGuid():N}";
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var path = $"{folder}/disabled_channel_map.png";
+                using (var texture = DisposableObject.New(new Texture2D(64, 64)))
+                {
+                    System.IO.File.WriteAllBytes(path, texture.Object.EncodeToPNG());
+                }
+                UnityEditor.AssetDatabase.ImportAsset(path);
+                var importer = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path);
+                importer.SetPlatformTextureSettings(new UnityEditor.TextureImporterPlatformSettings
+                {
+                    name = "Android",
+                    overridden = true,
+                    maxTextureSize = 128,
+                    format = UnityEditor.TextureImporterFormat.ASTC_8x8,
+                });
+                importer.SaveAndReimport();
+                var disabledChannelMap = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+
+                using var sourceMaterial = DisposableObject.New(new Material(shader));
+                sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+                sourceMaterial.Object.SetTexture("_EmissionMap", null);
+                sourceMaterial.Object.SetTexture("_EmissionMask", null);
+                sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
+                sourceMaterial.Object.SetTexture("_EmissionMap1", disabledChannelMap);
+                sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+                sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+                var poiMat = new PoiyomiMaterial(sourceMaterial.Object);
+                Assert.IsNull(((IEmissionSource)poiMat).GetEmissionMapPlatformOverride(), "The override of a disabled channel should not be used.");
+
+                sourceMaterial.Object.SetFloat("_EnableEmission1", 1.0f);
+                Assert.AreEqual(128, ((IEmissionSource)poiMat).GetEmissionMapPlatformOverride()?.MaxTextureSize, "The override of an enabled channel should be used.");
+            }
+            finally
+            {
+                UnityEditor.AssetDatabase.DeleteAsset(folder);
+            }
         }
 
         /// <summary>
@@ -1069,6 +1198,47 @@ namespace KRT.VRCQuestTools.Models
                 RenderTexture.ReleaseTemporary(rt);
                 Object.DestroyImmediate(readable);
             }
+        }
+
+        private static Material ConvertWithoutTextureGeneration(Material source)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = false,
+            };
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            return resultMat;
+        }
+
+        private static void AssertColor(Color expected, Color actual, string message)
+        {
+            Assert.AreEqual(expected.r, actual.r, 0.001f, message + " (R)");
+            Assert.AreEqual(expected.g, actual.g, 0.001f, message + " (G)");
+            Assert.AreEqual(expected.b, actual.b, 0.001f, message + " (B)");
+        }
+
+        private static Material CreateTwoUntexturedEmissionChannels(Shader shader)
+        {
+            var material = new Material(shader);
+            material.mainTexture = null;
+            material.SetFloat("_EnableEmission", 1.0f);
+            material.SetColor("_EmissionColor", Color.red);
+            material.SetFloat("_EmissionStrength", 0.5f);
+            material.SetTexture("_EmissionMap", null);
+            material.SetTexture("_EmissionMask", null);
+            material.SetFloat("_EmissionBaseColorAsMap", 0.0f);
+            material.SetFloat("_EnableEmission1", 1.0f);
+            material.SetColor("_EmissionColor1", Color.green);
+            material.SetFloat("_EmissionStrength1", 1.0f);
+            material.SetTexture("_EmissionMap1", null);
+            material.SetTexture("_EmissionMask1", null);
+            material.SetFloat("_EmissionBaseColorAsMap1", 0.0f);
+            material.SetFloat("_EnableEmission2", 0.0f);
+            material.SetFloat("_EnableEmission3", 0.0f);
+            return material;
         }
     }
 }

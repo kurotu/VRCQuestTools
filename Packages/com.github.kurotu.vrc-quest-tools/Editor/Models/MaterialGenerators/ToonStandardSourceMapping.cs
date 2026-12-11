@@ -299,9 +299,22 @@ namespace KRT.VRCQuestTools.Models
             material.EmissionMap = mainTexture;
             material.EmissionMapTextureScale = mainScale;
             material.EmissionMapTextureOffset = mainOffset;
-            var tint = Utils.ColorUtility.HdrToLdr(mainColor);
+            material.EmissionColor *= GetMainColorTint(mainColor, 1.0f);
+        }
+
+        /// <summary>
+        /// Gets the constant part of an emission which is multiplied by the main color by the given ratio, for an emission
+        /// map other than the main texture: the texture part cannot be multiplied, but the main color can.
+        /// </summary>
+        /// <param name="mainColor">Main color of the source.</param>
+        /// <param name="strength">Ratio by which the emission is multiplied by the main color (0-1).</param>
+        /// <returns>Opaque tint for the emission color.</returns>
+        protected static Color GetMainColorTint(Color mainColor, float strength)
+        {
+            var mainTint = Utils.ColorUtility.HdrToLdr(mainColor);
+            var tint = Color.Lerp(Color.white, mainTint, Mathf.Clamp01(strength));
             tint.a = 1.0f;
-            material.EmissionColor *= tint;
+            return tint;
         }
     }
 }

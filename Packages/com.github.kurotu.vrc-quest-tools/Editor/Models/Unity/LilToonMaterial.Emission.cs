@@ -81,16 +81,29 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMatWrapper.EmissionColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.EmissionColor);
             bakeMatWrapper.Emission2ndColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.Emission2ndColor);
 
-            var sourceWidth = Mathf.Max(
-                EmissionMap ? EmissionMap.width : 4,
-                EmissionBlendMask ? EmissionBlendMask.width : 4,
-                Emission2ndMap ? Emission2ndMap.width : 4,
-                Emission2ndBlendMask ? Emission2ndBlendMask.width : 4);
-            var sourceHeight = Mathf.Max(
-                EmissionMap ? EmissionMap.height : 4,
-                EmissionBlendMask ? EmissionBlendMask.height : 4,
-                Emission2ndMap ? Emission2ndMap.height : 4,
-                Emission2ndBlendMask ? Emission2ndBlendMask.height : 4);
+            // Disabled layers are not baked, so their textures must not size or limit the bake.
+            var layerTextures = new List<Texture>(4);
+            if (UseEmission)
+            {
+                layerTextures.Add(EmissionMap);
+                layerTextures.Add(EmissionBlendMask);
+            }
+            if (UseEmission2nd)
+            {
+                layerTextures.Add(Emission2ndMap);
+                layerTextures.Add(Emission2ndBlendMask);
+            }
+
+            var sourceWidth = 4;
+            var sourceHeight = 4;
+            foreach (var texture in layerTextures)
+            {
+                if (texture)
+                {
+                    sourceWidth = Mathf.Max(sourceWidth, texture.width);
+                    sourceHeight = Mathf.Max(sourceHeight, texture.height);
+                }
+            }
 
             // A layer which multiplies the main color samples the baked albedo, so keep its detail.
             if (main && ((UseEmission && EmissionMainStrength > 0.0f) || (UseEmission2nd && Emission2ndMainStrength > 0.0f)))
@@ -100,11 +113,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             // Check platform override settings from source textures used in emission shader
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(
-                EmissionMap,
-                EmissionBlendMask,
-                Emission2ndMap,
-                Emission2ndBlendMask);
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(layerTextures.ToArray());
             var maxSize = platformOverride?.MaxTextureSize ?? (int)maxTextureSize;
 
             var (targetWidth, targetHeight) = TextureUtility.AspectFitReduction(sourceWidth, sourceHeight, maxSize);
