@@ -97,7 +97,7 @@ namespace KRT.VRCQuestTools.Models
                     mainTextureBrightness = 1.0f,
                     generateShadowFromNormalMap = true,
                 };
-                return new ToonLitGenerator(toonLitConvertSettings).GenerateMaterial(material, buildTarget, saveTextureAsPng, texturesPath, (newMat) =>
+                return new ToonLitGenerator(toonLitConvertSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveTextureAsPng, texturesPath, (newMat) =>
                 {
                     var newMaterial = new ToonStandardMaterialWrapper();
                     newMaterial.Name = material.Material.name;

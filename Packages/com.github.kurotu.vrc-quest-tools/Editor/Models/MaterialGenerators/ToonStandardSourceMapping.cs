@@ -284,5 +284,37 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="pack">The texture pack for which to get overrides.</param>
         /// <returns>Platform override settings, or null if none.</returns>
         internal abstract (int MaxTextureSize, TextureFormat Format)? GetPackedMaskPlatformOverride(TexturePack pack);
+
+        /// <summary>
+        /// Uses the main texture as the emission map for an untextured emission which is multiplied by the main color,
+        /// because Toon Standard multiplies only the emission map and the emission color.
+        /// </summary>
+        /// <param name="material">Toon Standard material whose emission color is already set.</param>
+        /// <param name="mainTexture">Main texture of the source.</param>
+        /// <param name="mainScale">Main texture tiling.</param>
+        /// <param name="mainOffset">Main texture offset.</param>
+        /// <param name="mainColor">Main color of the source, which tints the main texture.</param>
+        protected static void UseMainTextureAsEmissionMap(ToonStandardMaterialWrapper material, Texture mainTexture, Vector2 mainScale, Vector2 mainOffset, Color mainColor)
+        {
+            material.EmissionMap = mainTexture;
+            material.EmissionMapTextureScale = mainScale;
+            material.EmissionMapTextureOffset = mainOffset;
+            material.EmissionColor *= GetMainColorTint(mainColor, 1.0f);
+        }
+
+        /// <summary>
+        /// Gets the constant part of an emission which is multiplied by the main color by the given ratio, for an emission
+        /// map other than the main texture: the texture part cannot be multiplied, but the main color can.
+        /// </summary>
+        /// <param name="mainColor">Main color of the source.</param>
+        /// <param name="strength">Ratio by which the emission is multiplied by the main color (0-1).</param>
+        /// <returns>Opaque tint for the emission color.</returns>
+        protected static Color GetMainColorTint(Color mainColor, float strength)
+        {
+            var mainTint = Utils.ColorUtility.HdrToLdr(mainColor);
+            var tint = Color.Lerp(Color.white, mainTint, Mathf.Clamp01(strength));
+            tint.a = 1.0f;
+            return tint;
+        }
     }
 }

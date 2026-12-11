@@ -33,6 +33,12 @@ namespace KRT.VRCQuestTools.Models
             this.lilMaterial = material;
         }
 
+        /// <summary>
+        /// Gets the main texture's tiling and offset. lilToon samples most secondary textures on the main texture UV,
+        /// while Toon Standard samples every texture on mesh UV0, so their tiling is composed with this.
+        /// </summary>
+        private (Vector2 Scale, Vector2 Offset) MainTextureST => ((IAlbedoSource)lilMaterial).MainTextureST;
+
         /// <inheritdoc/>
         internal override Material ConvertToToonStandard()
         {
@@ -45,12 +51,11 @@ namespace KRT.VRCQuestTools.Models
             newMaterial.MainTextureOffset = lilMaterial.MainTextureOffset;
             newMaterial.MainColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Material.color);
 
-            if (lilMaterial.UseNormalMap && Settings.useNormalMap)
+            if (((INormalMapSource)lilMaterial).UseNormalMap && Settings.useNormalMap)
             {
                 newMaterial.UseNormalMap = true;
                 newMaterial.NormalMap = lilMaterial.NormalMap;
-                newMaterial.NormalMapTextureScale = lilMaterial.NormalMapTextureScale;
-                newMaterial.NormalMapTextureOffset = lilMaterial.NormalMapTextureOffset;
+                (newMaterial.NormalMapTextureScale, newMaterial.NormalMapTextureOffset) = GetNormalMapST();
                 newMaterial.NormalMapScale = lilMaterial.NormalMapScale;
             }
 
@@ -67,12 +72,48 @@ namespace KRT.VRCQuestTools.Models
 
             newMaterial.MinBrightness = lilMaterial.LightMinLimit;
 
-            if (lilMaterial.UseEmission && Settings.useEmission)
+            if (((IEmissionSource)lilMaterial).UseEmission && Settings.useEmission)
             {
-                newMaterial.EmissionMap = lilMaterial.EmissionMap;
-                newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
-                newMaterial.EmissionMapTextureOffset = lilMaterial.EmissionMapTextureOffset;
-                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.EmissionColor);
+                // Toon Standard has one emission slot without texture generation; the 1st emission takes priority.
+                if (lilMaterial.UseEmission)
+                {
+                    newMaterial.EmissionMap = lilMaterial.EmissionMap;
+                    newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
+                    newMaterial.EmissionMapTextureOffset = lilMaterial.EmissionMapTextureOffset;
+                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.EmissionColor);
+                }
+                else
+                {
+                    newMaterial.EmissionMap = lilMaterial.Emission2ndMap;
+                    newMaterial.EmissionMapTextureScale = lilMaterial.Emission2ndMapTextureScale;
+                    newMaterial.EmissionMapTextureOffset = lilMaterial.Emission2ndMapTextureOffset;
+                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Emission2ndColor);
+                }
+
+                // Toon Standard multiplies only one emission map, so a layer without an emission map takes the texture which
+                // shapes its emission: the blend mask, which limits where the layer glows, or else the main texture when the
+                // layer mostly multiplies the main color. A partial main color strength is approximated by whichever of the
+                // main color and the plain emission color is closer. When the main texture is not the emission map, the
+                // main color still tints the emission by the main color strength.
+                var layerMap = lilMaterial.UseEmission ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
+                var blendMask = lilMaterial.UseEmission ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
+                var mainStrength = lilMaterial.UseEmission ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
+                if (layerMap == null && blendMask == null && mainStrength >= 0.5f)
+                {
+                    UseMainTextureAsEmissionMap(newMaterial, lilMaterial.Material.mainTexture, lilMaterial.MainTextureScale, lilMaterial.MainTextureOffset, lilMaterial.Material.color);
+                }
+                else
+                {
+                    if (layerMap == null && blendMask != null)
+                    {
+                        var maskUV = lilMaterial.UseEmission
+                            ? new TextureUV(TextureUVBasis.MainUV, lilMaterial.EmissionBlendMaskTextureScale, lilMaterial.EmissionBlendMaskTextureOffset)
+                            : new TextureUV(TextureUVBasis.MainUV, lilMaterial.Emission2ndBlendMaskTextureScale, lilMaterial.Emission2ndBlendMaskTextureOffset);
+                        newMaterial.EmissionMap = blendMask;
+                        (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = maskUV.ToMeshUV0Tiling(MainTextureST);
+                    }
+                    newMaterial.EmissionColor *= GetMainColorTint(lilMaterial.Material.color, mainStrength);
+                }
             }
             else
             {
@@ -86,8 +127,7 @@ namespace KRT.VRCQuestTools.Models
 
                 // The original texture is assigned directly, so _ShadowAOShift remapping is not applied here.
                 newMaterial.OcclusionMap = lilMaterial.AOMap;
-                newMaterial.OcclusionMapTextureScale = lilMaterial.AOMapTextureScale;
-                newMaterial.OcclusionMapTextureOffset = lilMaterial.AOMapTextureOffset;
+                (newMaterial.OcclusionMapTextureScale, newMaterial.OcclusionMapTextureOffset) = GetOcculusionMapST();
                 newMaterial.OcclusionStrength = ((IOcclusionSource)lilMaterial).OcclusionStrength;
             }
 
@@ -95,13 +135,11 @@ namespace KRT.VRCQuestTools.Models
             {
                 newMaterial.UseSpecular = true;
                 newMaterial.MetallicMap = lilMaterial.MetallicMap;
-                newMaterial.MetallicMapTextureScale = lilMaterial.MetallicMapTextureScale;
-                newMaterial.MetallicMapTextureOffset = lilMaterial.MetallicMapTextureOffset;
-                newMaterial.MetallicStrength = lilMaterial.Metallic;
+                (newMaterial.MetallicMapTextureScale, newMaterial.MetallicMapTextureOffset) = GetMetallicMapST();
+                newMaterial.MetallicStrength = GetMetallicStrength();
 
                 newMaterial.GlossMap = lilMaterial.SmoothnessTex;
-                newMaterial.GlossMapTextureScale = lilMaterial.SmoothnessTexScale;
-                newMaterial.GlossMapTextureOffset = lilMaterial.SmoothnessTexOffset;
+                (newMaterial.GlossMapTextureScale, newMaterial.GlossMapTextureOffset) = GetGlossMapST();
                 newMaterial.GlossStrength = lilMaterial.Smoothness;
                 newMaterial.Sharpness = 1.0f - lilMaterial.SpecularBlur;
             }
@@ -111,9 +149,8 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.UseMatcap = true;
                 newMaterial.Matcap = lilMaterial.MatCapTex;
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
-                newMaterial.MatcapMaskTextureScale = lilMaterial.MatCapMaskTextureScale;
-                newMaterial.MatcapMaskTextureOffset = lilMaterial.MatCapMaskTextureOffset;
-                newMaterial.MatcapStrength = lilMaterial.MatCapBlend;
+                (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
+                newMaterial.MatcapStrength = GetMatcapMaskStrength();
                 switch (lilMaterial.MatCapBlendingMode)
                 {
                     case LilToonMaterial.MatCapBlendMode.Normal:
@@ -134,11 +171,8 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.RimAlbedoTint = lilMaterial.RimMainStrength;
                 newMaterial.RimRange = Mathf.Pow(1.0f - lilMaterial.RimLightBorder, lilMaterial.RimFresnelPower);
                 newMaterial.RimSoftness = lilMaterial.RimLightBlur;
-                newMaterial.RimEnvironmental = lilMaterial.RimEnableLighting > 0.0f;
-                if (newMaterial.RimEnvironmental)
-                {
-                    newMaterial.RimIntensity *= lilMaterial.RimEnableLighting;
-                }
+                newMaterial.RimEnvironmental = GetRimEnvironmental();
+                newMaterial.RimIntensity = GetRimIntensity();
             }
 
             return newMaterial;
@@ -543,7 +577,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetGlossMapST()
         {
-            return (lilMaterial.SmoothnessTexScale, lilMaterial.SmoothnessTexOffset);
+            return ((IPhysicalSpecularSource)lilMaterial).PhysicalSmoothnessMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -584,7 +618,9 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetMatcapMaskST()
         {
-            return (lilMaterial.MatCapMaskTextureScale, lilMaterial.MatCapMaskTextureOffset);
+            // lilToon samples _MatCapBlendMask with its own tiling on the main texture UV.
+            var uv = new TextureUV(TextureUVBasis.MainUV, lilMaterial.MatCapMaskTextureScale, lilMaterial.MatCapMaskTextureOffset);
+            return uv.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -596,13 +632,14 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetMetallicMapST()
         {
-            return (lilMaterial.MetallicMapTextureScale, lilMaterial.MetallicMapTextureOffset);
+            return ((IPhysicalSpecularSource)lilMaterial).PhysicalMetallicMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
         internal override float GetMetallicStrength()
         {
-            return lilMaterial.Metallic;
+            // lilToon _Metallic is a [Gamma] property, while Toon Standard uses _MetallicStrength linearly.
+            return ((IPhysicalSpecularSource)lilMaterial).MetallicLinear;
         }
 
         /// <inheritdoc/>
@@ -611,7 +648,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetNormalMapST()
         {
-            return (lilMaterial.NormalMapTextureScale, lilMaterial.NormalMapTextureOffset);
+            return ((INormalMapSource)lilMaterial).NormalMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>
@@ -703,7 +740,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetOcculusionMapST()
         {
-            return (lilMaterial.AOMapTextureScale, lilMaterial.AOMapTextureOffset);
+            return ((IOcclusionSource)lilMaterial).OcclusionMapUV.ToMeshUV0Tiling(MainTextureST);
         }
 
         /// <inheritdoc/>

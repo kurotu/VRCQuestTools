@@ -667,6 +667,26 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float MetallicMapsRoughnessChannel => GetFloatProperty("_MochieMetallicMapsRoughnessChannel");
 
         /// <summary>
+        /// Gets a value indicating whether the Mochie metallic is inverted after the map is multiplied.
+        /// </summary>
+        internal bool MetallicMapInvert => GetFloatProperty("_MochieMetallicMapInvert") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the Mochie smoothness is inverted after the map is multiplied.
+        /// </summary>
+        internal bool RoughnessMapInvert => GetFloatProperty("_MochieRoughnessMapInvert") > 0.5f;
+
+        /// <summary>
+        /// Gets the Mochie reflection visibility.
+        /// </summary>
+        internal float MochieReflectionStrength => GetFloatProperty("_MochieReflectionStrength", 1.0f);
+
+        /// <summary>
+        /// Gets the Mochie specular visibility.
+        /// </summary>
+        internal float MochieSpecularStrength => GetFloatProperty("_MochieSpecularStrength", 1.0f);
+
+        /// <summary>
         /// Gets the AO (Ambient Occlusion) packed texture.
         /// Poiyomi packs up to 4 AO channels (R/G/B/A) into one texture.
         /// </summary>

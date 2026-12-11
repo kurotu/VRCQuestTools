@@ -98,21 +98,20 @@ namespace KRT.VRCQuestTools.Models
             // ToonStandard's default is 1 (enabled), which is a safe default. Disabling it is not exposed
             // through ToonStandardMaterialWrapper and is intentionally left at the default.
 
-            if (((IEmissionSource)poiyomiMaterial).UseEmission && Settings.useEmission)
+            var enabledEmissionChannels = poiyomiMaterial.GetEnabledEmissionChannels().ToList();
+            if (enabledEmissionChannels.Count > 0 && Settings.useEmission)
             {
-                if (((IEmissionSource)poiyomiMaterial).UseEmissionMap)
-                {
-                    // Use the texture scale/offset of the channel the primary map actually comes from.
-                    // Poiyomi has four emission channels; the chosen map may be from channel 1/2/3, in
-                    // which case channel 0's UV transform would sample it incorrectly.
-                    var emissionChannel = GetPrimaryEmissionChannel();
-                    newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(emissionChannel);
-                    newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(emissionChannel);
-                    newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
-                }
-
-                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(((IEmissionSource)poiyomiMaterial).EmissionColor);
-                newMaterial.EmissionStrength = ((IEmissionSource)poiyomiMaterial).EmissionStrength;
+                // Toon Standard has one emission slot without texture generation, so convert one enabled channel with its
+                // own color and strength: among the channels which glow (strength above 0), the first one with an emission
+                // map, or the first one. Disabled channels may keep their maps, which they do not render.
+                var glowingChannels = enabledEmissionChannels.Where(i => poiyomiMaterial.GetEmissionStrengthByIndex(i) > 0.0f).DefaultIfEmpty(enabledEmissionChannels[0]).ToList();
+                var emissionChannel = glowingChannels.Where(i => poiyomiMaterial.GetEmissionMapByIndex(i) != null).DefaultIfEmpty(glowingChannels[0]).First();
+                newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(emissionChannel);
+                newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(emissionChannel);
+                newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
+                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.GetEmissionColorByIndex(emissionChannel));
+                newMaterial.EmissionStrength = poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel);
+                FillMissingEmissionMap(newMaterial, emissionChannel);
             }
             else
             {
@@ -147,17 +146,24 @@ namespace KRT.VRCQuestTools.Models
                 var (metallicScale, metallicOffset) = GetSpecularMetallicMapST();
                 var (glossScale, glossOffset) = GetSpecularGlossMapST();
                 newMaterial.UseSpecular = true;
-                newMaterial.MetallicMap = GetSpecularMetallicTexture();
+
+                // An inverted Mochie map (1 - multiplier * map) cannot be expressed without texture generation,
+                // so the map is dropped and treated as white.
+                var source = GetSpecularSource();
+                var dropMetallicMap = source == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert;
+                var dropGlossMap = source == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert;
+
+                newMaterial.MetallicMap = dropMetallicMap ? null : GetSpecularMetallicTexture();
                 newMaterial.MetallicMapTextureScale = metallicScale;
                 newMaterial.MetallicMapTextureOffset = metallicOffset;
                 newMaterial.MetallicMapChannel = ChannelIndexToMaskChannel(GetSpecularMetallicChannel());
-                newMaterial.MetallicStrength = GetMetallicStrength();
+                newMaterial.MetallicStrength = dropMetallicMap ? 1.0f - poiyomiMaterial.MetallicMultiplier : GetMetallicStrength();
 
-                newMaterial.GlossMap = GetSpecularGlossTexture();
+                newMaterial.GlossMap = dropGlossMap ? null : GetSpecularGlossTexture();
                 newMaterial.GlossMapTextureScale = glossScale;
                 newMaterial.GlossMapTextureOffset = glossOffset;
                 newMaterial.GlossMapChannel = ChannelIndexToMaskChannel(GetSpecularGlossChannel());
-                newMaterial.GlossStrength = GetGlossStrength();
+                newMaterial.GlossStrength = dropGlossMap ? 1.0f - poiyomiMaterial.RoughnessMultiplier : GetGlossStrength();
                 newMaterial.Sharpness = GetSharpness();
                 newMaterial.Reflectance = GetReflectance();
             }
@@ -266,6 +272,12 @@ namespace KRT.VRCQuestTools.Models
             swizzleMat.SetTexture("_Texture0", packed);
             swizzleMat.SetFloat("_Texture0Input", GetSpecularGlossChannel());
             swizzleMat.SetFloat("_Texture0Output", 3); // A
+            if (GetSpecularSource() == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert)
+            {
+                // Poiyomi inverts the product of the multiplier and the map; bake 1 - multiplier * map (strength 1).
+                swizzleMat.SetFloat("_Texture0Scale", -poiyomiMaterial.RoughnessMultiplier);
+                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+            }
 
             var rt = RenderTexture.GetTemporary(packed.width, packed.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.Blit(null, rt, swizzleMat);
@@ -365,6 +377,12 @@ namespace KRT.VRCQuestTools.Models
             swizzleMat.SetTexture("_Texture0", packed);
             swizzleMat.SetFloat("_Texture0Input", GetSpecularMetallicChannel());
             swizzleMat.SetFloat("_Texture0Output", 0); // R
+            if (GetSpecularSource() == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert)
+            {
+                // Poiyomi inverts the product of the multiplier and the map; bake 1 - multiplier * map (strength 1).
+                swizzleMat.SetFloat("_Texture0Scale", -poiyomiMaterial.MetallicMultiplier);
+                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+            }
 
             var rt = RenderTexture.GetTemporary(packed.width, packed.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.Blit(null, rt, swizzleMat);
@@ -541,7 +559,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.RoughnessMultiplier;
+                    // Takes "Invert Smoothness" into account; the inverted map is baked with the multiplier.
+                    return ((IPhysicalSpecularSource)poiyomiMaterial).Smoothness;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedSmoothness;
                 case SpecularSource.StylizedUnityChan:
@@ -607,9 +626,11 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMultiplier;
+                    // Takes "Invert Metallic" into account; the inverted map is baked with the multiplier.
+                    return ((IPhysicalSpecularSource)poiyomiMaterial).MetallicLinear;
                 case SpecularSource.StylizedLilToon:
-                    return poiyomiMaterial.StylizedMetallic;
+                    // Poiyomi's lilToon-style reflection uses pow(_Metallic, 2.2), while Toon Standard uses _MetallicStrength linearly.
+                    return Mathf.Pow(poiyomiMaterial.StylizedMetallic, 2.2f);
                 default:
                     // UnityChan toon specular has no metallic.
                     return 0.0f;
@@ -836,7 +857,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMaps;
+                    // Channel 4 means "White", which does not read the map.
+                    return poiyomiMaterial.MetallicMapsMetallicChannel < 4 ? poiyomiMaterial.MetallicMaps : null;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedMetallicMap;
                 default:
@@ -875,7 +897,8 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMaps;
+                    // Channel 4 means "White", which does not read the map.
+                    return poiyomiMaterial.MetallicMapsRoughnessChannel < 4 ? poiyomiMaterial.MetallicMaps : null;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedSmoothnessTex;
                 case SpecularSource.StylizedUnityChan:
@@ -926,25 +949,44 @@ namespace KRT.VRCQuestTools.Models
             }
         }
 
-        private int GetPrimaryEmissionChannel()
+        /// <summary>
+        /// Gives an emission channel without an emission map the texture which shapes its emission: the mask, which limits
+        /// where the channel glows, or else the base color for Base Color as Map. Toon Standard multiplies only one emission
+        /// map, so a channel with an emission map keeps it, and Base Color as Map keeps only the main color then.
+        /// </summary>
+        private void FillMissingEmissionMap(ToonStandardMaterialWrapper newMaterial, int channel)
         {
-            foreach (var idx in poiyomiMaterial.GetEnabledEmissionChannels())
+            var baseColorAsMap = poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel);
+            if (poiyomiMaterial.GetEmissionMapByIndex(channel) == null)
             {
-                if (poiyomiMaterial.GetEmissionMapByIndex(idx) != null)
+                // Poiyomi masks by one component of the mask, while Toon Standard multiplies the whole RGB of the emission
+                // map. Only a red component mask, as grayscale masks are, is close enough to reuse. Another component
+                // cannot be expressed, and a masked emission usually covers a small part, so no glow is closer than
+                // glowing everywhere.
+                var mask = poiyomiMaterial.GetEmissionMaskByIndex(channel);
+                if (mask != null && !poiyomiMaterial.GetEmissionMaskInvertByIndex(channel))
                 {
-                    return idx;
+                    if (poiyomiMaterial.GetEmissionMaskChannelByIndex(channel) != 0)
+                    {
+                        newMaterial.EmissionMap = SharedBlackTexture;
+                        newMaterial.EmissionColor = Color.black;
+                        return;
+                    }
+
+                    newMaterial.EmissionMap = mask;
+                    (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
+                }
+                else if (baseColorAsMap)
+                {
+                    UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset, poiyomiMaterial.Material.color);
+                    return;
                 }
             }
 
-            for (int idx = 0; idx <= 3; idx++)
+            if (baseColorAsMap)
             {
-                if (poiyomiMaterial.GetEmissionMapByIndex(idx) != null)
-                {
-                    return idx;
-                }
+                newMaterial.EmissionColor *= GetMainColorTint(poiyomiMaterial.Material.color, 1.0f);
             }
-
-            return 0;
         }
 
         private Vector2 GetEmissionMapTextureScaleByIndex(int index)

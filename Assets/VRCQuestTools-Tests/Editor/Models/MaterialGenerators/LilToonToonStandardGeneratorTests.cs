@@ -611,73 +611,105 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that ConvertToToonStandard preserves occlusion map (AOMap) UV scale and offset.
+        /// Test that ConvertToToonStandard uses the main texture tiling for the occlusion map, because lilToon samples
+        /// _ShadowBorderMask on the main texture UV without its own tiling.
         /// </summary>
         [Test]
-        public void ConvertToToonStandard_PreservesOcclusionMapST()
+        public void ConvertToToonStandard_OcclusionMapUsesMainTextureST()
         {
-            if (!AssetUtility.IsLilToonImported())
+            if (!IsLilToonTestEnvironmentAvailable())
             {
-                Assert.Ignore("lilToon is not installed.");
                 return;
             }
 
-            var lilToonVersion = AssetUtility.LilToonVersion;
-            var requiredVersion = new SemVer(1, 10, 0);
-            var breakingVersion = new SemVer(3, 0, 0);
-            if (lilToonVersion < requiredVersion || lilToonVersion >= breakingVersion)
-            {
-                Assert.Ignore($"lilToon version {lilToonVersion} is not supported.");
-                return;
-            }
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+            var mainScale = new Vector2(2.0f, 3.0f);
+            var mainOffset = new Vector2(0.5f, 0.25f);
+            sourceMaterial.Object.SetTextureScale("_MainTex", mainScale);
+            sourceMaterial.Object.SetTextureOffset("_MainTex", mainOffset);
 
-            var toonStandardShader = Shader.Find("VRChat/Mobile/Toon Standard");
-            if (toonStandardShader == null)
-            {
-                Assert.Ignore("VRChat/Mobile/Toon Standard shader not available.");
-                return;
-            }
+            // lilToon ignores the tiling of _ShadowBorderMask.
+            sourceMaterial.Object.SetTextureScale("_ShadowBorderMask", new Vector2(3.0f, 2.0f));
+            sourceMaterial.Object.SetTextureOffset("_ShadowBorderMask", new Vector2(0.1f, 0.3f));
 
-            var lilToonShader = Shader.Find("lilToon");
-            if (lilToonShader == null)
-            {
-                Assert.Ignore("lilToon shader not available.");
-                return;
-            }
-
-            using var sourceMaterial = DisposableObject.New(new Material(lilToonShader));
-            var expectedScale = new Vector2(3.0f, 2.0f);
-            var expectedOffset = new Vector2(0.1f, 0.3f);
-            sourceMaterial.Object.SetTextureScale("_ShadowBorderMask", expectedScale);
-            sourceMaterial.Object.SetTextureOffset("_ShadowBorderMask", expectedOffset);
-            sourceMaterial.Object.SetFloat("_UseShadow", 1);
-
-            // A non-null texture is needed so AOMap != null check passes
-            var dummyTex = Texture2D.whiteTexture;
-            sourceMaterial.Object.SetTexture("_ShadowBorderMask", dummyTex);
-
-            var settings = new ToonStandardConvertSettings
-            {
-                generateQuestTextures = false,
-                useOcclusion = true,
-            };
-
-            var lilMat = new LilToonMaterial(sourceMaterial.Object);
-            var generator = new ToonStandardGenerator(settings, null, false);
-
-            Material resultMat = null;
-            generator.GenerateMaterial(lilMat, UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
-            {
-                resultMat = mat;
-            }).WaitForCompletion();
+            var resultMat = GenerateMaterial(sourceMaterial.Object, false);
             using var resultMaterial = DisposableObject.New(resultMat);
-
-            Assert.IsNotNull(resultMat, "Generated material should not be null.");
 
             var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(resultWrapper.UseOcclusion, "UseOcclusion should be enabled.");
-            Assert.AreEqual(expectedScale, resultWrapper.OcclusionMapTextureScale, "Occlusion map texture scale should be preserved.");
-            Assert.AreEqual(expectedOffset, resultWrapper.OcclusionMapTextureOffset, "Occlusion map texture offset should be preserved.");
+            AssertVector2(mainScale, resultWrapper.OcclusionMapTextureScale, "Occlusion map texture scale should be the main texture scale.");
+            AssertVector2(mainOffset, resultWrapper.OcclusionMapTextureOffset, "Occlusion map texture offset should be the main texture offset.");
+        }
+
+        /// <summary>
+        /// Test that the tiling of textures which lilToon samples on the main texture UV is composed with the main texture tiling,
+        /// because Toon Standard samples every texture on mesh UV0.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_ComposesSecondaryTextureTilingWithMainTextureST(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+            var material = sourceMaterial.Object;
+            material.SetTextureScale("_MainTex", new Vector2(2.0f, 3.0f));
+            material.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
+
+            material.SetFloat("_UseBumpMap", 1);
+            material.SetTexture("_BumpMap", Texture2D.normalTexture);
+            material.SetTextureScale("_BumpMap", new Vector2(2.0f, 2.0f));
+            material.SetTextureOffset("_BumpMap", new Vector2(0.1f, 0.2f));
+
+            material.SetFloat("_UseReflection", 1);
+            material.SetTexture("_MetallicGlossMap", Texture2D.whiteTexture);
+            material.SetTextureScale("_MetallicGlossMap", new Vector2(1.0f, 2.0f));
+            material.SetTextureOffset("_MetallicGlossMap", new Vector2(0.0f, 0.5f));
+            material.SetTexture("_SmoothnessTex", Texture2D.whiteTexture);
+            material.SetTextureScale("_SmoothnessTex", new Vector2(0.5f, 1.0f));
+
+            material.SetFloat("_UseMatCap", 1);
+            material.SetTexture("_MatCapTex", Texture2D.whiteTexture);
+            material.SetTexture("_MatCapBlendMask", Texture2D.whiteTexture);
+            material.SetTextureScale("_MatCapBlendMask", new Vector2(3.0f, 1.0f));
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useNormalMap = true;
+            settings.useOcclusion = true;
+            settings.useSpecular = true;
+            settings.useMatcap = true;
+
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new LilToonMaterial(material), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
+            {
+                resultMat = mat;
+            }).WaitForCompletion();
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            // (uv0 * mainScale + mainOffset) * scale + offset = uv0 * (mainScale * scale) + (mainOffset * scale + offset).
+            var result = new ToonStandardMaterialWrapper(resultMat);
+            AssertVector2(new Vector2(4.0f, 6.0f), result.NormalMapTextureScale, "Normal map scale.");
+            AssertVector2(new Vector2(0.6f, 1.2f), result.NormalMapTextureOffset, "Normal map offset.");
+            AssertVector2(new Vector2(2.0f, 3.0f), result.OcclusionMapTextureScale, "Occlusion map scale.");
+            AssertVector2(new Vector2(0.25f, 0.5f), result.OcclusionMapTextureOffset, "Occlusion map offset.");
+            AssertVector2(new Vector2(2.0f, 6.0f), result.MetallicMapTextureScale, "Metallic map scale.");
+            AssertVector2(new Vector2(0.25f, 1.5f), result.MetallicMapTextureOffset, "Metallic map offset.");
+            AssertVector2(new Vector2(1.0f, 3.0f), result.GlossMapTextureScale, "Gloss map scale.");
+            AssertVector2(new Vector2(0.125f, 0.5f), result.GlossMapTextureOffset, "Gloss map offset.");
+            AssertVector2(new Vector2(6.0f, 3.0f), result.MatcapMaskTextureScale, "Matcap mask scale.");
+            AssertVector2(new Vector2(0.75f, 0.5f), result.MatcapMaskTextureOffset, "Matcap mask offset.");
         }
 
         /// <summary>
@@ -767,8 +799,7 @@ namespace KRT.VRCQuestTools.Models
 
             var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
 
-            var floor = Color.Lerp(Color.white, Color.white * shadowColor.linear, shadowColor.a);
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(floor);
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
             Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should match 1 - luminance of the linear shadow floor color.");
             Assert.Less(strength, 1.0f, "OcclusionStrength should be less than the shader default 1.0.");
         }
@@ -801,6 +832,154 @@ namespace KRT.VRCQuestTools.Models
             var strength2 = GetGeneratedOcclusionStrength(secondShadowMaterial.Object, false);
 
             Assert.Greater(strength2, strength1, "OcclusionStrength should increase when the 2nd shadow color darkens the floor.");
+        }
+
+        /// <summary>
+        /// Test that a fully opaque 2nd shadow color replaces the 1st shadow color, as lilToon lerps to it instead of multiplying.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OpaqueShadow2ndColorDecidesOcclusionStrength()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var shadow2ndColor = new Color(0.5f, 0.5f, 0.5f, 1.0f);
+            var strengths = new float[2];
+            var shadowColors = new[] { new Color(0.1f, 0.1f, 0.1f, 1.0f), new Color(0.9f, 0.8f, 0.7f, 0.3f) };
+            for (var i = 0; i < shadowColors.Length; i++)
+            {
+                using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+                sourceMaterial.Object.SetColor("_ShadowColor", shadowColors[i]);
+                sourceMaterial.Object.SetColor("_Shadow2ndColor", shadow2ndColor);
+                sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
+                sourceMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
+                strengths[i] = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
+            }
+
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadow2ndColor.linear);
+            Assert.AreEqual(expected, strengths[0], 0.001f, "The opaque 2nd shadow color should decide the floor over a darker 1st shadow color.");
+            Assert.AreEqual(expected, strengths[1], 0.001f, "The opaque 2nd shadow color should decide the floor over a brighter 1st shadow color.");
+        }
+
+        /// <summary>
+        /// Test that lilToon metallic, which is a gamma property, is converted to the linear Toon Standard metallic strength.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_MetallicStrengthIsLinear(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseReflection", 1);
+            sourceMaterial.Object.SetFloat("_Metallic", 0.6f);
+
+            var resultMat = GenerateMaterial(sourceMaterial.Object, generateQuestTextures, true);
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+            Assert.IsTrue(resultWrapper.UseSpecular, "UseSpecular should be enabled.");
+            Assert.AreEqual(Mathf.GammaToLinearSpace(0.6f), resultWrapper.MetallicStrength, 0.001f, "MetallicStrength should be the linearized lilToon metallic.");
+        }
+
+        /// <summary>
+        /// Test that the normal map is not used without a texture, even when the normal map is enabled.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_NormalMapEnabledWithoutTexture_DoesNotUseNormalMap(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseBumpMap", 1);
+            sourceMaterial.Object.SetTexture("_BumpMap", null);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useNormalMap = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsFalse(resultWrapper.UseNormalMap, "UseNormalMap should be disabled without a normal map texture.");
+        }
+
+        /// <summary>
+        /// Test that the 2nd emission is converted without texture generation when only the 2nd emission is enabled.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OnlyEmission2nd_UsesEmission2nd()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var emissionMap = DisposableObject.New(new Texture2D(4, 4));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseEmission", 0);
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", 1);
+            sourceMaterial.Object.SetTexture("_Emission2ndMap", emissionMap.Object);
+            sourceMaterial.Object.SetTextureScale("_Emission2ndMap", new Vector2(2.0f, 1.0f));
+            sourceMaterial.Object.SetTextureOffset("_Emission2ndMap", new Vector2(0.5f, 0.0f));
+            var emission2ndColor = new Color(0.2f, 0.4f, 1.0f, 1.0f);
+            sourceMaterial.Object.SetColor("_Emission2ndColor", emission2ndColor);
+
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.AreEqual(emissionMap.Object, resultWrapper.EmissionMap, "The 2nd emission map should be used.");
+            AssertVector2(new Vector2(2.0f, 1.0f), resultWrapper.EmissionMapTextureScale, "The 2nd emission map scale should be used.");
+            AssertVector2(new Vector2(0.5f, 0.0f), resultWrapper.EmissionMapTextureOffset, "The 2nd emission map offset should be used.");
+            Assert.AreEqual(emission2ndColor.r, resultWrapper.EmissionColor.r, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.g, resultWrapper.EmissionColor.g, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.b, resultWrapper.EmissionColor.b, 0.001f, "The 2nd emission color should be used.");
+        }
+
+        /// <summary>
+        /// Test that rim intensity and matcap strength are the same with and without texture generation.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_RimIntensityAndMatcapStrength_MatchBothPaths(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseRim", 1);
+            sourceMaterial.Object.SetColor("_RimColor", new Color(1.0f, 1.0f, 1.0f, 0.5f));
+            sourceMaterial.Object.SetFloat("_RimEnableLighting", 0.6f);
+            sourceMaterial.Object.SetFloat("_UseMatCap", 1);
+            sourceMaterial.Object.SetTexture("_MatCapTex", Texture2D.whiteTexture);
+            sourceMaterial.Object.SetColor("_MatCapColor", new Color(1.0f, 1.0f, 1.0f, 0.5f));
+            sourceMaterial.Object.SetFloat("_MatCapBlend", 0.8f);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useRimLighting = true;
+            settings.useMatcap = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsTrue(resultWrapper.UseRimLighting, "Rim lighting should be enabled.");
+            Assert.IsTrue(resultWrapper.RimEnvironmental, "Rim environmental should be enabled.");
+            Assert.AreEqual(0.5f * 0.6f * 0.5f, resultWrapper.RimIntensity, 0.001f, "Rim intensity should be 0.5 * _RimEnableLighting * _RimColor.a.");
+            Assert.IsTrue(resultWrapper.UseMatcap, "Matcap should be enabled.");
+            Assert.AreEqual(0.8f * 0.5f, resultWrapper.MatcapStrength, 0.001f, "Matcap strength should be _MatCapBlend * _MatCapColor.a.");
         }
 
         /// <summary>
@@ -846,8 +1025,7 @@ namespace KRT.VRCQuestTools.Models
 
             var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, true);
 
-            var floor = Color.Lerp(Color.white, Color.white * shadowColor.linear, shadowColor.a);
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(floor);
+            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
             Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should be set on the Quest texture generation path.");
         }
 
@@ -933,6 +1111,214 @@ namespace KRT.VRCQuestTools.Models
             Assert.Greater(Mathf.Abs(expected - naiveGammaSpaceValue), 0.1f, "Fixture should meaningfully separate linear vs. gamma-space results.");
         }
 
+        /// <summary>
+        /// Test that an untextured emission which multiplies the main color is baked with the albedo's detail, instead of
+        /// being converted to the plain emission color.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_UntexturedMainColorEmissionFollowsAlbedo()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            var settings = CreateFeatureSettings(true);
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            var emissionMap = resultWrapper.EmissionMap as Texture2D;
+            var mainTexture = resultWrapper.MainTexture as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            Assert.IsNotNull(mainTexture, "The main texture should be baked.");
+            Assert.AreEqual(mainTexture.width, emissionMap.width, "The emission map should have the size of the baked albedo.");
+            Assert.AreEqual(mainTexture.height, emissionMap.height, "The emission map should have the size of the baked albedo.");
+
+            // A white emission fully multiplied by the main color glows in the albedo color.
+            var emission = SampleCenterPixel(emissionMap);
+            var main = SampleCenterPixel(mainTexture);
+            Assert.AreEqual(main.r, emission.r, 0.1f, "The emission should follow the albedo (R).");
+            Assert.AreEqual(main.g, emission.g, 0.1f, "The emission should follow the albedo (G).");
+            Assert.AreEqual(main.b, emission.b, 0.1f, "The emission should follow the albedo (B).");
+        }
+
+        /// <summary>
+        /// Test that a disabled emission layer, which is not baked, does not size the emission bake.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_DisabledEmissionLayerDoesNotSizeEmissionBake()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            var largerTexture = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/emission_1024px.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", 0);
+            sourceMaterial.Object.SetTexture("_Emission2ndMap", largerTexture);
+            var settings = CreateFeatureSettings(true);
+            settings.maxTextureSize = TextureSizeLimit.Max1024x1024;
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            var emissionMap = resultWrapper.EmissionMap as Texture2D;
+            var mainTexture = resultWrapper.MainTexture as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            Assert.IsNotNull(mainTexture, "The main texture should be baked.");
+            Assert.Less(mainTexture.width, largerTexture.width, "The fixture needs a disabled layer texture larger than the albedo.");
+            Assert.AreEqual(mainTexture.width, emissionMap.width, "The emission map should have the size of the baked albedo.");
+            Assert.AreEqual(mainTexture.height, emissionMap.height, "The emission map should have the size of the baked albedo.");
+        }
+
+        /// <summary>
+        /// Test that conversion without texture generation uses the main texture as the emission map for an untextured
+        /// emission which mostly multiplies the main color.
+        /// </summary>
+        /// <param name="mainStrength">Main color strength of the emission.</param>
+        /// <param name="usesMainTexture">Whether the main texture is expected as the emission map.</param>
+        [TestCase(1.0f, true)]
+        [TestCase(0.3f, false)]
+        public void ConvertToToonStandard_UntexturedMainColorEmissionUsesMainTexture(float mainStrength, bool usesMainTexture)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_EmissionMainStrength", mainStrength);
+            sourceMaterial.Object.color = new Color(1.0f, 0.5f, 0.25f, 1.0f);
+            sourceMaterial.Object.SetTextureScale("_MainTex", new Vector2(2, 3));
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            if (usesMainTexture)
+            {
+                Assert.AreEqual(albedo, resultWrapper.EmissionMap, "The main texture should be the emission map.");
+                AssertVector2(new Vector2(2, 3), resultWrapper.EmissionMapTextureScale, "The emission map should use the main texture tiling.");
+                var color = resultWrapper.EmissionColor;
+                Assert.AreEqual(1.0f, color.r, 1e-3f, "The emission color should be tinted by the main color (R).");
+                Assert.AreEqual(0.5f, color.g, 1e-3f, "The emission color should be tinted by the main color (G).");
+                Assert.AreEqual(0.25f, color.b, 1e-3f, "The emission color should be tinted by the main color (B).");
+            }
+            else
+            {
+                Assert.IsNull(resultWrapper.EmissionMap, "A weak main color strength does not use the main texture.");
+
+                // The main color still tints the emission color by the main color strength.
+                var expected = Color.Lerp(Color.white, new Color(1.0f, 0.5f, 0.25f, 1.0f), mainStrength);
+                var color = resultWrapper.EmissionColor;
+                Assert.AreEqual(expected.r, color.r, 1e-3f, "The emission color should be partly tinted by the main color (R).");
+                Assert.AreEqual(expected.g, color.g, 1e-3f, "The emission color should be partly tinted by the main color (G).");
+                Assert.AreEqual(expected.b, color.b, 1e-3f, "The emission color should be partly tinted by the main color (B).");
+            }
+        }
+
+        /// <summary>
+        /// Test that conversion keeps the source textures which are not assets, such as textures generated by other tools at
+        /// build time. The bakes loaded them as they are and destroyed them as if they were their own copies.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_KeepsRuntimeSourceTextures()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var mainTexture = DisposableObject.New(TestUtils.LoadUncompressedTexture("albedo_1024px_png.png"));
+            using var emissionMap = DisposableObject.New(TestUtils.LoadUncompressedTexture("emission_1024px.png"));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.mainTexture = mainTexture.Object;
+            sourceMaterial.Object.SetFloat("_UseEmission", 1);
+            sourceMaterial.Object.SetTexture("_EmissionMap", emissionMap.Object);
+            var settings = CreateFeatureSettings(true);
+            settings.useEmission = true;
+
+            // A cached bake of the same material would skip the bakes.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            Assert.IsTrue(mainTexture.Object != null, "The source main texture should not be destroyed.");
+            Assert.IsTrue(emissionMap.Object != null, "The source emission map should not be destroyed.");
+            Assert.AreEqual(mainTexture.Object, sourceMaterial.Object.mainTexture, "The source material should keep its main texture.");
+        }
+
+        /// <summary>
+        /// Test that conversion without texture generation uses the blend mask of an emission layer without an emission map
+        /// as the emission map, on the main texture UV like lilToon, even when the layer also multiplies the main color.
+        /// </summary>
+        /// <param name="mainStrength">Main color strength of the emission.</param>
+        [TestCase(0.0f)]
+        [TestCase(1.0f)]
+        public void ConvertToToonStandard_UntexturedEmissionUsesBlendMask(float mainStrength)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            var mask = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(albedo));
+            sourceMaterial.Object.SetFloat("_EmissionMainStrength", mainStrength);
+            sourceMaterial.Object.SetTextureScale("_MainTex", new Vector2(2, 3));
+            sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
+            sourceMaterial.Object.SetTexture("_EmissionBlendMask", mask);
+            sourceMaterial.Object.SetTextureScale("_EmissionBlendMask", new Vector2(2, 2));
+            var mainColor = new Color(0.5f, 0.25f, 1.0f, 1.0f);
+            sourceMaterial.Object.color = mainColor;
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.AreEqual(mask, resultWrapper.EmissionMap, "The blend mask should be the emission map.");
+            AssertVector2(new Vector2(4, 6), resultWrapper.EmissionMapTextureScale, "The mask tiling should be composed with the main texture tiling.");
+            AssertVector2(new Vector2(0.5f, 1.0f), resultWrapper.EmissionMapTextureOffset, "The mask offset should be composed with the main texture offset.");
+
+            // The mask replaces the main texture, but the main color still tints the emission by the main color strength.
+            var expectedColor = Color.Lerp(Color.white, mainColor, mainStrength);
+            Assert.AreEqual(expectedColor.r, resultWrapper.EmissionColor.r, 0.001f, "The main color should tint the emission (R).");
+            Assert.AreEqual(expectedColor.g, resultWrapper.EmissionColor.g, 0.001f, "The main color should tint the emission (G).");
+            Assert.AreEqual(expectedColor.b, resultWrapper.EmissionColor.b, 0.001f, "The main color should tint the emission (B).");
+        }
+
+        private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
+        {
+            var material = new Material(Shader.Find("lilToon"));
+            material.mainTexture = mainTexture;
+            material.SetFloat("_UseEmission", 1);
+            material.SetColor("_EmissionColor", Color.white);
+            material.SetTexture("_EmissionMap", null);
+            material.SetTexture("_EmissionBlendMask", null);
+            material.SetFloat("_EmissionBlend", 1);
+            material.SetFloat("_EmissionMainStrength", 1);
+            return material;
+        }
+
         private static bool IsLilToonTestEnvironmentAvailable()
         {
             if (!AssetUtility.IsLilToonImported())
@@ -998,6 +1384,30 @@ namespace KRT.VRCQuestTools.Models
             return resultMat;
         }
 
+        private static ToonStandardConvertSettings CreateFeatureSettings(bool generateQuestTextures)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            return settings;
+        }
+
+        private static Material GenerateMaterialWithSettings(Material sourceMaterial, ToonStandardConvertSettings settings)
+        {
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new LilToonMaterial(sourceMaterial), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) =>
+            {
+                resultMat = mat;
+            }).WaitForCompletion();
+            Assert.IsNotNull(resultMat, "Generated material should not be null.");
+            return resultMat;
+        }
+
         private static Color SampleCenterPixel(Texture2D texture)
         {
             // The baked texture may be non-readable, so read pixels back through a temporary RenderTexture.
@@ -1024,6 +1434,12 @@ namespace KRT.VRCQuestTools.Models
                 RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(rt);
             }
+        }
+
+        private static void AssertVector2(Vector2 expected, Vector2 actual, string message)
+        {
+            Assert.AreEqual(expected.x, actual.x, 1e-5f, message);
+            Assert.AreEqual(expected.y, actual.y, 1e-5f, message);
         }
 
         private static float GetGeneratedOcclusionStrength(Material sourceMaterial, bool generateQuestTextures)

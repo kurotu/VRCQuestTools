@@ -20,11 +20,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         bool IEmissionSource.UseEmission => UseEmission;
 
         /// <inheritdoc/>
+        /// <remarks>Two or more enabled channels are combined by the bake even without textures, because a single color
+        /// cannot represent them (lilToon conversion does the same for its two emission layers).</remarks>
         bool IEmissionSource.UseEmissionMap =>
             IsEmissionChannelTexturized(EnableEmission0, EmissionMap0, EmissionMask0, EmissionBaseColorAsMap0)
                 || IsEmissionChannelTexturized(EnableEmission1, EmissionMap1, EmissionMask1, EmissionBaseColorAsMap1)
                 || IsEmissionChannelTexturized(EnableEmission2, EmissionMap2, EmissionMask2, EmissionBaseColorAsMap2)
-                || IsEmissionChannelTexturized(EnableEmission3, EmissionMap3, EmissionMask3, EmissionBaseColorAsMap3);
+                || IsEmissionChannelTexturized(EnableEmission3, EmissionMap3, EmissionMask3, EmissionBaseColorAsMap3)
+                || GetEnabledEmissionChannels().Skip(1).Any();
 
         /// <inheritdoc/>
         Color IEmissionSource.EmissionColor
@@ -54,19 +57,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                     return 1.0f;
                 }
 
-                switch (channels[0])
-                {
-                    case 0:
-                        return EmissionStrength0;
-                    case 1:
-                        return EmissionStrength1;
-                    case 2:
-                        return EmissionStrength2;
-                    case 3:
-                        return EmissionStrength3;
-                    default:
-                        throw new InvalidOperationException("Unknown emission channel.");
-                }
+                return GetEmissionStrengthByIndex(channels[0]);
             }
         }
 
@@ -93,7 +84,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_VQT_AlbedoTex", main);
             SetEmissionBakeProperties(bakeMat);
 
-            var (sourceWidth, sourceHeight) = GetEmissionSourceSize();
+            var (sourceWidth, sourceHeight) = GetEmissionSourceSize(main);
             var platformOverride = ((IEmissionSource)this).GetEmissionMapPlatformOverride();
             var maxSize = platformOverride?.MaxTextureSize ?? (int)maxTextureSize;
             var (targetWidth, targetHeight) = TextureUtility.AspectFitReduction(sourceWidth, sourceHeight, maxSize);
@@ -115,15 +106,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IEmissionSource.GetEmissionMapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(
-                EmissionMap0,
-                EmissionMask0,
-                EmissionMap1,
-                EmissionMask1,
-                EmissionMap2,
-                EmissionMask2,
-                EmissionMap3,
-                EmissionMask3);
+            // Disabled channels are not baked, so their textures must not limit the bake or its compression.
+            var textures = GetEnabledEmissionChannels()
+                .SelectMany(i => new[] { GetEmissionMapByIndex(i), GetEmissionMaskByIndex(i) })
+                .ToArray();
+            return TextureUtility.GetBestPlatformOverrideSettings(textures);
         }
 
         /// <summary>
@@ -173,6 +160,152 @@ namespace KRT.VRCQuestTools.Models.Unity
                 default:
                     throw new ArgumentOutOfRangeException(nameof(index));
             }
+        }
+
+        /// <summary>
+        /// Gets the emission color of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission color as a material color (sRGB, may be HDR).</returns>
+        internal Color GetEmissionColorByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionColor0;
+                case 1:
+                    return EmissionColor1;
+                case 2:
+                    return EmissionColor2;
+                case 3:
+                    return EmissionColor3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the emission strength of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission strength.</returns>
+        internal float GetEmissionStrengthByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionStrength0;
+                case 1:
+                    return EmissionStrength1;
+                case 2:
+                    return EmissionStrength2;
+                case 3:
+                    return EmissionStrength3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets whether the emission channel multiplies the base color (Base Color as Map).
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>True when the channel uses Base Color as Map.</returns>
+        internal bool GetEmissionBaseColorAsMapByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionBaseColorAsMap0;
+                case 1:
+                    return EmissionBaseColorAsMap1;
+                case 2:
+                    return EmissionBaseColorAsMap2;
+                case 3:
+                    return EmissionBaseColorAsMap3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the emission mask of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Emission mask.</returns>
+        internal Texture GetEmissionMaskByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return EmissionMask0;
+                case 1:
+                    return EmissionMask1;
+                case 2:
+                    return EmissionMask2;
+                case 3:
+                    return EmissionMask3;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the tiling and offset of the emission mask of the emission channel.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Scale and offset.</returns>
+        internal (Vector2 Scale, Vector2 Offset) GetEmissionMaskTextureSTByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return (EmissionMaskTextureScale0, EmissionMaskTextureOffset0);
+                case 1:
+                    return (EmissionMaskTextureScale1, EmissionMaskTextureOffset1);
+                case 2:
+                    return (EmissionMaskTextureScale2, EmissionMaskTextureOffset2);
+                case 3:
+                    return (EmissionMaskTextureScale3, EmissionMaskTextureOffset3);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets the component of the emission mask which the emission channel reads (0: R, 1: G, 2: B, 3: A).
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>Mask component index.</returns>
+        internal int GetEmissionMaskChannelByIndex(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return Mathf.RoundToInt(EmissionMaskChannel0);
+                case 1:
+                    return Mathf.RoundToInt(EmissionMaskChannel1);
+                case 2:
+                    return Mathf.RoundToInt(EmissionMaskChannel2);
+                case 3:
+                    return Mathf.RoundToInt(EmissionMaskChannel3);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        /// <summary>
+        /// Gets whether the emission mask of the emission channel is inverted.
+        /// </summary>
+        /// <param name="index">Emission channel index (0-3).</param>
+        /// <returns>True when the mask is inverted.</returns>
+        internal bool GetEmissionMaskInvertByIndex(int index)
+        {
+            if (index < 0 || index > 3)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+            return GetFloatProperty(index == 0 ? "_EmissionMaskInvert" : $"_EmissionMaskInvert{index}") > 0.5f;
         }
 
         private static Color NormalizeHdrColor(Color color)
@@ -236,13 +369,20 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetFloat("_EmissionBaseColorAsMap3", EmissionBaseColorAsMap3 ? 1.0f : 0.0f);
         }
 
-        private (int Width, int Height) GetEmissionSourceSize()
+        private (int Width, int Height) GetEmissionSourceSize(Texture albedo)
         {
             var width = 4;
             var height = 4;
 
             foreach (var idx in GetEnabledEmissionChannels())
             {
+                // A channel with Base Color as Map samples the baked albedo, so keep its detail.
+                if (albedo && GetEmissionBaseColorAsMapByIndex(idx))
+                {
+                    width = Mathf.Max(width, albedo.width);
+                    height = Mathf.Max(height, albedo.height);
+                }
+
                 var map = GetEmissionMapByIndex(idx);
                 if (map)
                 {
@@ -259,40 +399,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             return (width, height);
-        }
-
-        private Texture GetEmissionMaskByIndex(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return EmissionMask0;
-                case 1:
-                    return EmissionMask1;
-                case 2:
-                    return EmissionMask2;
-                case 3:
-                    return EmissionMask3;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(index));
-            }
-        }
-
-        private Color GetEmissionColorByIndex(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return EmissionColor0;
-                case 1:
-                    return EmissionColor1;
-                case 2:
-                    return EmissionColor2;
-                case 3:
-                    return EmissionColor3;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(index));
-            }
         }
     }
 }
