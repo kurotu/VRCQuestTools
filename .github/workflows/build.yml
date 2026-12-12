@@ -83,6 +83,7 @@ jobs:
             packages:
               - { name: nadena.dev.ndmf, version: '1.5.0' } # ndmf-preview
               - { name: jp.lilxyzw.liltoon, version: '1.10.0' } # shadow ramp
+              - { name: com.poiyomi.toon, version: '9.3.64' } # the Poiyomi characterization goldens
           - name: latest
             packages:
               - { name: nadena.dev.modular-avatar, version: 'latest' }

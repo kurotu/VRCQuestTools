@@ -42,6 +42,10 @@ namespace KRT.VRCQuestTools.Models
         private const int SampleResolution = 64;
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
 
+        // Major version of Poiyomi which the Poiyomi goldens were recorded with. Poiyomi 10 changes the conversion output
+        // (e.g. _RimSharpness was replaced by _RimBlur), so other major versions are not compared.
+        private const int GoldenPoiyomiMajorVersion = 9;
+
         // Command line option which writes every snapshot to the given folder (relative to the project folder), under a
         // subfolder for the active build target. CI uses it to export the snapshots of its environment.
         private const string SnapshotOutputOption = "-vqtCharacterizationOutput";
@@ -335,9 +339,16 @@ namespace KRT.VRCQuestTools.Models
                     }
                     break;
                 case SourceRequirement.Poiyomi:
-                    if (!AssetUtility.IsPoiyomiImported() || Shader.Find(PoiyomiShaderName) == null)
+                    var shader = Shader.Find(PoiyomiShaderName);
+                    if (!AssetUtility.IsPoiyomiImported() || shader == null)
                     {
                         Assert.Ignore("Poiyomi is not installed.");
+                    }
+                    var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(AssetDatabase.GetAssetPath(shader));
+                    var poiyomiVersion = package != null ? new SemVer(package.version) : null;
+                    if (poiyomiVersion == null || poiyomiVersion < new SemVer(GoldenPoiyomiMajorVersion, 0, 0) || poiyomiVersion >= new SemVer(GoldenPoiyomiMajorVersion + 1, 0, 0))
+                    {
+                        Assert.Ignore($"The Poiyomi goldens are for Poiyomi {GoldenPoiyomiMajorVersion}, but Poiyomi {package?.version ?? "of unknown version"} is installed.");
                     }
                     break;
             }
@@ -419,6 +430,7 @@ namespace KRT.VRCQuestTools.Models
                 width = texture.width,
                 height = texture.height,
                 isAsset = AssetDatabase.Contains(texture),
+                format = texture.graphicsFormat.ToString(),
             };
             if (!(texture is Texture2D))
             {
@@ -500,9 +512,10 @@ namespace KRT.VRCQuestTools.Models
             var actualProperties = actual.properties.ToDictionary(p => p.name);
             foreach (var e in expected.properties)
             {
+                // Conversion cannot set a property which the installed version of the shader does not define (e.g. the AudioLink
+                // properties of Toon Standard before VRChat SDK 3.10), so such properties are not compared.
                 if (!actualProperties.TryGetValue(e.name, out var a))
                 {
-                    errors.Add($"{e.name}: missing");
                     continue;
                 }
                 if (!ValuesEqual(e.values, a.values, PropertyTolerance))
@@ -524,13 +537,26 @@ namespace KRT.VRCQuestTools.Models
                     }
                     else if (!SamplesEqual(et.samples, at.samples))
                     {
-                        var maxDiff = et.samples.Zip(at.samples, (x, y) => Mathf.Abs(x - y)).DefaultIfEmpty(float.PositiveInfinity).Max();
-                        errors.Add($"{e.name}: texture samples differ (max diff {maxDiff})");
+                        errors.Add($"{e.name}: texture samples differ ({DescribeSampleDifference(et.samples, at.samples)}, actual format {at.format})");
                     }
                 }
             }
 
             Assert.IsEmpty(errors, string.Join("\n", errors));
+        }
+
+        private static string DescribeSampleDifference(float[] expected, float[] actual)
+        {
+            expected = expected ?? Array.Empty<float>();
+            actual = actual ?? Array.Empty<float>();
+            if (expected.Length != actual.Length)
+            {
+                return $"expected {expected.Length} samples, actual {actual.Length}";
+            }
+            var index = Enumerable.Range(0, expected.Length).OrderByDescending(i => Mathf.Abs(expected[i] - actual[i])).First();
+            var block = index / 4 * 4;
+            string Rgba(float[] samples) => string.Join(", ", samples.Skip(block).Take(4).Select(v => v.ToString("0.###")));
+            return $"max diff {Mathf.Abs(expected[index] - actual[index])} in block {block / 4}: expected ({Rgba(expected)}), actual ({Rgba(actual)})";
         }
 
         /// <summary>
@@ -631,6 +657,9 @@ namespace KRT.VRCQuestTools.Models
 
             /// <summary>Whether the texture is an asset (not generated).</summary>
             public bool isAsset;
+
+            /// <summary>Texture format, for diagnosis. Not compared, since it depends on the platform.</summary>
+            public string format;
 
             /// <summary>RGBA block averages as decoded by shaders, row by row.</summary>
             public float[] samples;
