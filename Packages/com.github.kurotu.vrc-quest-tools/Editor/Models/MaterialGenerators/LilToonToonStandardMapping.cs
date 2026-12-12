@@ -114,6 +114,16 @@ namespace KRT.VRCQuestTools.Models
                     }
                     newMaterial.EmissionColor *= GetMainColorTint(lilMaterial.Material.color, mainStrength);
                 }
+
+                // lilToon applies the layer by its blend times the alpha of its color.
+                var layerColor = lilMaterial.UseEmission ? lilMaterial.EmissionColor : lilMaterial.Emission2ndColor;
+                var layerBlend = lilMaterial.UseEmission ? lilMaterial.EmissionBlend : lilMaterial.Emission2ndBlend;
+                newMaterial.EmissionStrength = layerBlend * layerColor.a;
+
+                // The emission map keeps its own UV set, while the blend mask and the main texture use UV0 like the main
+                // texture. Toon Standard has UV0 and UV1 only, so UV2, UV3 and rim UV stay at UV0.
+                var layerUVMode = lilMaterial.UseEmission ? lilMaterial.EmissionMapUVMode : lilMaterial.Emission2ndMapUVMode;
+                newMaterial.EmissionUVMap = layerMap != null && layerUVMode == 1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0;
             }
             else
             {

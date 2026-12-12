@@ -58,7 +58,27 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
-        float IEmissionSource.EmissionStrength => 1.0f;
+        float IEmissionSource.EmissionStrength
+        {
+            get
+            {
+                // A single layer which is not baked is applied by its blend times the alpha of its color. Two layers are
+                // always baked, and the bake applies both.
+                if (UseEmission && UseEmission2nd)
+                {
+                    return 1.0f;
+                }
+                if (UseEmission)
+                {
+                    return EmissionBlend * EmissionColor.a;
+                }
+                if (UseEmission2nd)
+                {
+                    return Emission2ndBlend * Emission2ndColor.a;
+                }
+                return 1.0f;
+            }
+        }
 
         /// <inheritdoc/>
         TextureUV IEmissionSource.EmissionMapUV => TextureUV.MeshUV0Identity;

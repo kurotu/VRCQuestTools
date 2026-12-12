@@ -1306,6 +1306,78 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(expectedColor.b, resultWrapper.EmissionColor.b, 0.001f, "The main color should tint the emission (B).");
         }
 
+        /// <summary>
+        /// Test that an emission layer converted without baking keeps the strength by which lilToon applies it: the blend
+        /// times the alpha of its color.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether texture generation is enabled.</param>
+        /// <param name="secondLayer">Whether only the 2nd emission is enabled instead of the 1st.</param>
+        /// <param name="blend">Blend of the layer.</param>
+        [TestCase(false, false, 0.6f)]
+        [TestCase(false, true, 0.6f)]
+        [TestCase(true, false, 1.0f)]
+        [TestCase(true, true, 1.0f)]
+        public void ConvertToToonStandard_UnbakedEmissionStrengthUsesBlendAndColorAlpha(bool generateQuestTextures, bool secondLayer, float blend)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            var prefix = secondLayer ? "_Emission2nd" : "_Emission";
+            sourceMaterial.Object.SetFloat("_UseEmission", secondLayer ? 0 : 1);
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", secondLayer ? 1 : 0);
+            sourceMaterial.Object.SetColor($"{prefix}Color", new Color(1.0f, 0.5f, 0.25f, 0.5f));
+            sourceMaterial.Object.SetFloat($"{prefix}Blend", blend);
+            sourceMaterial.Object.SetTexture(secondLayer ? "_Emission2ndMap" : "_EmissionMap", null);
+            sourceMaterial.Object.SetTexture($"{prefix}BlendMask", null);
+            sourceMaterial.Object.SetFloat($"{prefix}MainStrength", 0);
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useEmission = true;
+
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.AreEqual(blend * 0.5f, resultWrapper.EmissionStrength, 1e-4f, "The emission strength should be the blend times the color alpha.");
+        }
+
+        /// <summary>
+        /// Test that conversion without texture generation keeps the UV set of the emission map when Toon Standard has it.
+        /// </summary>
+        /// <param name="secondLayer">Whether only the 2nd emission is enabled instead of the 1st.</param>
+        /// <param name="uvMode">UV mode of the lilToon emission map.</param>
+        /// <param name="usesUV1">Whether UV1 is expected.</param>
+        [TestCase(false, 0, false)]
+        [TestCase(false, 1, true)]
+        [TestCase(false, 2, false)]
+        [TestCase(true, 1, true)]
+        public void ConvertToToonStandard_EmissionMapKeepsUVSet(bool secondLayer, int uvMode, bool usesUV1)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var emissionMap = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/emission_1024px.png");
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseEmission", secondLayer ? 0 : 1);
+            sourceMaterial.Object.SetFloat("_UseEmission2nd", secondLayer ? 1 : 0);
+            sourceMaterial.Object.SetTexture(secondLayer ? "_Emission2ndMap" : "_EmissionMap", emissionMap);
+            sourceMaterial.Object.SetFloat(secondLayer ? "_Emission2ndMap_UVMode" : "_EmissionMap_UVMode", uvMode);
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.AreEqual(emissionMap, resultWrapper.EmissionMap, "The emission map should be converted.");
+            Assert.AreEqual(usesUV1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0, resultWrapper.EmissionUVMap);
+        }
+
         private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
         {
             var material = new Material(Shader.Find("lilToon"));
