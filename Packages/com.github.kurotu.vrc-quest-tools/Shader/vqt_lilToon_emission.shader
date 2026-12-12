@@ -132,6 +132,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                 float2 uv_EmissionBlendMask : TEXCOORD3;
                 float2 uv_Emission2ndMap : TEXCOORD4;
                 float2 uv_Emission2ndBlendMask : TEXCOORD5;
+                float2 uv_Albedo : TEXCOORD6;
             };
 
             v2f vert(appdata v)
@@ -144,12 +145,13 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                 o.uv_EmissionBlendMask = TRANSFORM_TEX(v.uv, _EmissionBlendMask);
                 o.uv_Emission2ndMap = TRANSFORM_TEX(v.uv, _Emission2ndMap);
                 o.uv_Emission2ndBlendMask = TRANSFORM_TEX(v.uv, _Emission2ndBlendMask);
+                o.uv_Albedo = TRANSFORM_TEX(v.uv, _VQT_AlbedoTex);
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                float4 albedo = sampleTex2D(_VQT_AlbedoTex, i.uv, 0);
+                float4 albedo = sampleTex2D(_VQT_AlbedoTex, i.uv_Albedo, 0);
                 fixed4 col = fixed4(0, 0, 0, 1);
 
                 if (_UseEmission) {

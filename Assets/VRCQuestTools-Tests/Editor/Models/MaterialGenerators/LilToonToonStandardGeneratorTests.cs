@@ -1378,6 +1378,96 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(usesUV1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0, resultWrapper.EmissionUVMap);
         }
 
+        /// <summary>
+        /// Test that the emission bake applies the main texture tiling where lilToon samples on the main texture UV: the
+        /// albedo multiplied by the main color, and the blend mask. The baked emission map is used on mesh UV0.
+        /// </summary>
+        /// <param name="useBlendMask">Whether the gradation is the blend mask instead of the main texture.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_QuestTextures_EmissionBakeFollowsMainTiling(bool useBlendMask)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var gradation = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(useBlendMask ? albedo : gradation));
+            sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.5f, 0.0f));
+            if (useBlendMask)
+            {
+                sourceMaterial.Object.SetFloat("_EmissionMainStrength", 0);
+                sourceMaterial.Object.SetTexture("_EmissionBlendMask", gradation);
+            }
+            var settings = CreateFeatureSettings(true);
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            var emissionMap = resultWrapper.EmissionMap as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+
+            // The gradation increases along U. Shifted by half a tile, the left half of mesh UV0 shows its brighter half.
+            var left = SamplePixel(emissionMap, 0.25f, 0.5f);
+            var right = SamplePixel(emissionMap, 0.75f, 0.5f);
+            Assert.Greater(left.grayscale, right.grayscale + 0.2f, "The emission should follow the main texture offset.");
+        }
+
+        /// <summary>
+        /// Test that the platform override of the main texture sizes the baked albedo, which takes precedence over the size
+        /// limit of the conversion settings.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_QuestTextures_MainTextureOverrideSizesAlbedo()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var folder = $"Assets/VRCQuestTools-Tests/Temp/{System.Guid.NewGuid():N}";
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var path = $"{folder}/main_with_override.png";
+                System.IO.File.Copy($"{TestUtils.TexturesFolder}/showcase_albedo.png", path);
+                UnityEditor.AssetDatabase.ImportAsset(path);
+                var importer = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path);
+                importer.SetPlatformTextureSettings(new UnityEditor.TextureImporterPlatformSettings
+                {
+                    name = "Android",
+                    overridden = true,
+                    maxTextureSize = 512,
+                    format = UnityEditor.TextureImporterFormat.ASTC_6x6,
+                });
+                importer.SaveAndReimport();
+                var mainTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+
+                using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+                sourceMaterial.Object.mainTexture = mainTexture;
+                var settings = CreateFeatureSettings(true);
+
+                CacheManager.Texture.Clear();
+                var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+                using var resultMaterial = DisposableObject.New(resultMat);
+                var bakedMain = new ToonStandardMaterialWrapper(resultMat).MainTexture;
+
+                Assert.IsNotNull(bakedMain, "The main texture should be baked.");
+                Assert.Greater(512, (int)settings.maxTextureSize, "The fixture needs an override larger than the size limit.");
+                Assert.AreEqual(512, bakedMain.width, "The override of the main texture should size the albedo.");
+            }
+            finally
+            {
+                UnityEditor.AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
         private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
         {
             var material = new Material(Shader.Find("lilToon"));
@@ -1521,6 +1611,34 @@ namespace KRT.VRCQuestTools.Models
             var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(resultWrapper.UseOcclusion, "UseOcclusion should be enabled.");
             return resultWrapper.OcclusionStrength;
+        }
+
+        private static Color SamplePixel(Texture2D texture, float u, float v)
+        {
+            // The baked texture may be non-readable, so read pixels back through a temporary RenderTexture.
+            var rt = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                var readable = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false, true);
+                try
+                {
+                    readable.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                    readable.Apply(false, false);
+                    return readable.GetPixel((int)(texture.width * u), (int)(texture.height * v));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(readable);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
     }
 }

@@ -876,9 +876,22 @@ namespace KRT.VRCQuestTools.Models.Unity
             var emission2ndBlendMask = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndBlendMask");
             var emission2ndGradTex = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndGradTex");
 
-            // Check platform override settings from source textures used in baking.
-            // Textures of disabled emission layers (e.g. emission excluded from the albedo) are not baked.
-            var bakedTextures = new List<Texture>(6);
+            // Check platform override settings from source textures used in baking: the main textures, whose overrides
+            // also size the albedo without emission, and the textures of enabled emission layers. Textures of disabled
+            // emission layers (e.g. emission excluded from the albedo) are not baked.
+            var bakedTextures = new List<Texture>(9);
+            if (Material.mainTexture != null)
+            {
+                bakedTextures.Add(Material.mainTexture);
+            }
+            if (UseMain2ndTex && Main2ndTex != null)
+            {
+                bakedTextures.Add(Main2ndTex);
+            }
+            if (UseMain3rdTex && Main3rdTex != null)
+            {
+                bakedTextures.Add(Main3rdTex);
+            }
             if (UseEmission)
             {
                 bakedTextures.Add(emissionMap.textureValue);

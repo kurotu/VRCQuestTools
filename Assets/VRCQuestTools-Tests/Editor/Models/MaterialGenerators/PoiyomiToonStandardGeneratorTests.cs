@@ -385,6 +385,62 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// The emission bake samples the albedo for Base Color as Map with the main texture tiling, because the baked
+        /// emission map is used on mesh UV0.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_Bake_BaseColorAsMapFollowsMainTiling()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+                return;
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var shader = Shader.Find(PoiyomiShaderName);
+            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
+
+            using var sourceMaterial = DisposableObject.New(new Material(shader));
+            sourceMaterial.Object.mainTexture = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            sourceMaterial.Object.mainTextureOffset = new Vector2(0.5f, 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.white);
+            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
+            sourceMaterial.Object.SetTexture("_EmissionMap", null);
+            sourceMaterial.Object.SetTexture("_EmissionMask", null);
+            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 1.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
+            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = true,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useEmission = true;
+
+            var generator = new ToonStandardGenerator(settings, null, false);
+            Material resultMat = null;
+            generator.GenerateMaterial(new PoiyomiMaterial(sourceMaterial.Object), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { resultMat = mat; }).WaitForCompletion();
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            var emissionMap = new ToonStandardMaterialWrapper(resultMat).EmissionMap as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+
+            // The gradation increases along U. Shifted by half a tile, the left half of mesh UV0 shows its brighter half.
+            var left = SamplePixel(emissionMap, 0.25f, 0.5f);
+            var right = SamplePixel(emissionMap, 0.75f, 0.5f);
+            Assert.Greater(left.grayscale, right.grayscale + 0.2f, "The emission should follow the main texture offset.");
+        }
+
+        /// <summary>
         /// An emission channel which uses Base Color as Map keeps the detail of the baked albedo instead of being baked at 4x4.
         /// </summary>
         [Test]
@@ -1241,6 +1297,34 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_EnableEmission2", 0.0f);
             material.SetFloat("_EnableEmission3", 0.0f);
             return material;
+        }
+
+        private static Color SamplePixel(Texture2D texture, float u, float v)
+        {
+            // The baked texture may be non-readable, so read pixels back through a temporary RenderTexture.
+            var rt = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                var readable = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false, true);
+                try
+                {
+                    readable.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                    readable.Apply(false, false);
+                    return readable.GetPixel((int)(texture.width * u), (int)(texture.height * v));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(readable);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
     }
 }
