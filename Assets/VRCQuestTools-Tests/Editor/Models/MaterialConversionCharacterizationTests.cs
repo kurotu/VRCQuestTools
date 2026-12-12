@@ -27,8 +27,8 @@ namespace KRT.VRCQuestTools.Models
     /// a snapshot of the output material (shader, keywords, every property, which properties share a texture, and 4x4 block
     /// averages of each texture as the shader decodes it) with a recorded golden file.</para>
     /// <para>Goldens are stored per build target because texture compression depends on it. When a golden is missing, the case
-    /// records it and reports Inconclusive (in batch mode, such as CI, the case is ignored instead). To accept an intended output
-    /// change, delete the golden and run the case again.</para>
+    /// records it and reports Inconclusive (in batch mode, such as CI, the case fails instead, or is ignored when the build target
+    /// has no goldens at all). To accept an intended output change, delete the golden and run the case again.</para>
     /// <para>The command line option <c>-vqtCharacterizationOutput &lt;folder&gt;</c> writes every snapshot to the folder, so that CI
     /// can export the snapshots of its environment, for example to compare them with the goldens.</para>
     /// </remarks>
@@ -107,11 +107,15 @@ namespace KRT.VRCQuestTools.Models
                 var goldenPath = $"{GoldenFolder}/{caseName}.json";
                 if (!File.Exists(goldenPath))
                 {
-                    // An inconclusive result makes a batch mode run exit as failed, so runs which cannot review a new golden
-                    // (CI on a build target without goldens) skip the comparison instead of recording one.
+                    // Runs in batch mode (CI) cannot review a new golden. A build target without any golden is skipped, but a
+                    // missing golden on a build target with goldens fails, so that a case does not go unchecked unnoticed.
                     if (Application.isBatchMode)
                     {
-                        Assert.Ignore($"No golden for {EditorUserBuildSettings.activeBuildTarget}: {goldenPath}");
+                        if (!Directory.Exists(GoldenFolder))
+                        {
+                            Assert.Ignore($"No goldens for {EditorUserBuildSettings.activeBuildTarget}.");
+                        }
+                        Assert.Fail($"No golden for {EditorUserBuildSettings.activeBuildTarget}: {goldenPath}. Record it in the editor.");
                         return;
                     }
 
@@ -260,9 +264,9 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_LightDataAOStrengthR", 0.8f);
             material.SetFloat("_LightingMinLightBrightness", 0.05f);
 
-            // A smooth emission map: the bake downsamples it, and thin details such as text would sample differently by GPU.
+            // A smooth emission map: the bake downsamples it, and thin details such as text sampled differently on the CI.
             material.SetFloat("_EnableEmission", 1);
-            material.SetTexture("_EmissionMap", gradation);
+            material.SetTexture("_EmissionMap", LoadTexture("smooth_emission.png"));
             material.SetColor("_EmissionColor", new Color(1.0f, 0.5f, 0.2f, 1.0f));
             material.SetFloat("_EmissionStrength", 2.0f);
 
