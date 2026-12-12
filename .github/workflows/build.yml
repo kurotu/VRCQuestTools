@@ -198,9 +198,9 @@ jobs:
           customImage: unityci/editor:ubuntu-${{ matrix.sdk.unityVersion }}-windows-mono-3
           customParameters: -buildTarget StandaloneWindows64 -vqtCharacterizationOutput artifacts/characterization
 
-      - name: Report skipped tests
+      - name: Report failed and skipped tests
         if: always() && hashFiles('artifacts/*.xml') != ''
-        run: python3 scripts/report-skipped-tests.py artifacts/*.xml
+        run: python3 scripts/report-test-results.py artifacts/*.xml
 
       # Includes the characterization snapshots of this environment, to compare with the goldens when they differ.
       - uses: actions/upload-artifact@v6
