@@ -85,5 +85,45 @@ namespace KRT.VRCQuestTools.ViewModels
                 Assert.AreEqual(1.0f, Mathf.Min(left.a, right.a), 0.01f, "Without a smoothness map, smoothness (A) should be 1.");
             }
         }
+
+        /// <summary>
+        /// The detail of the larger map is kept when the other map is smaller.
+        /// </summary>
+        [Test]
+        public void GenerateMetallicSmoothness_KeepsDetailOfLargerMap()
+        {
+            // Stripes one pixel wide vanish if the map is rendered at a smaller size and scaled up.
+            const int size = 512;
+            using (var stripes = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, false)))
+            {
+                var pixels = new Color32[size * size];
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = (i % size) % 2 == 0 ? new Color32(0, 0, 0, 255) : new Color32(255, 255, 255, 255);
+                }
+                stripes.Object.SetPixels32(pixels);
+                stripes.Object.Apply();
+                File.WriteAllBytes($"{tempFolder}/stripes.png", stripes.Object.EncodeToPNG());
+            }
+            AssetDatabase.ImportAsset($"{tempFolder}/stripes.png");
+
+            var gradation = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            var model = new MSMapGenViewModel
+            {
+                metallicMap = gradation,
+                smoothnessMap = AssetDatabase.LoadAssetAtPath<Texture2D>($"{tempFolder}/stripes.png"),
+            };
+            Assert.Less(gradation.width, size, "The fixture needs a metallic map smaller than the smoothness map.");
+            var dest = $"{tempFolder}/MetallicSmoothness.png";
+
+            model.GenerateMetallicSmoothness(dest);
+
+            using var generated = DisposableObject.New(new Texture2D(4, 4));
+            generated.Object.LoadImage(File.ReadAllBytes(dest));
+            Assert.AreEqual(size, generated.Object.width, "The map should have the size of the larger source.");
+            var even = generated.Object.GetPixel(size / 2, size / 2).a;
+            var odd = generated.Object.GetPixel((size / 2) + 1, size / 2).a;
+            Assert.Greater(Mathf.Abs(odd - even), 0.5f, "Smoothness (A) should keep the stripes of the smoothness map.");
+        }
     }
 }
