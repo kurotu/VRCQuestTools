@@ -156,6 +156,8 @@ jobs:
 
       - run: vrc-get info project
 
+      # Tests run with the Windows build target, as VRChat users do on any editor platform. Its build support is not in the
+      # default image.
       # unity-test-runner runs the game-ci CLI, which activates Unity with the account
       # (the .ulf file's machine binding doesn't match the runner, so UNITY_LICENSE is not used).
       # cliVersion is pinned because resolving "latest" calls the GitHub API and hits 403 (rate limit) in matrix jobs.
@@ -170,6 +172,8 @@ jobs:
           unityVersion: ${{ matrix.sdk.unityVersion }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Test Results: ${{matrix.sdk.unityVersion}}, sdk-${{matrix.sdk.name}}, deps-${{matrix.dependencies.name}}"
+          customImage: unityci/editor:ubuntu-${{ matrix.sdk.unityVersion }}-windows-mono-3
+          customParameters: -buildTarget StandaloneWindows64 -vqtCharacterizationOutput artifacts/characterization
 
       # Unity may reject simultaneous account activations from matrix jobs.
       # Retry only when the first run failed before producing test results.
@@ -191,6 +195,20 @@ jobs:
           unityVersion: ${{ matrix.sdk.unityVersion }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Test Results: ${{matrix.sdk.unityVersion}}, sdk-${{matrix.sdk.name}}, deps-${{matrix.dependencies.name}}"
+          customImage: unityci/editor:ubuntu-${{ matrix.sdk.unityVersion }}-windows-mono-3
+          customParameters: -buildTarget StandaloneWindows64 -vqtCharacterizationOutput artifacts/characterization
+
+      - name: Report skipped tests
+        if: always() && hashFiles('artifacts/*.xml') != ''
+        run: python3 scripts/report-skipped-tests.py artifacts/*.xml
+
+      # Includes the characterization snapshots of this environment, to compare with the goldens when they differ.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-results-sdk-${{matrix.sdk.name}}-deps-${{matrix.dependencies.name}}
+          path: artifacts/
+          if-no-files-found: ignore
 
       - name: Fail if tests failed
         if: steps.test.outcome == 'failure' && steps.test-retry.outcome != 'success'

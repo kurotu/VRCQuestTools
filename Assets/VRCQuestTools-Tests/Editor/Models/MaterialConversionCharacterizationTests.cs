@@ -29,6 +29,8 @@ namespace KRT.VRCQuestTools.Models
     /// <para>Goldens are stored per build target because texture compression depends on it. When a golden is missing, the case
     /// records it and reports Inconclusive (in batch mode, such as CI, the case is ignored instead). To accept an intended output
     /// change, delete the golden and run the case again.</para>
+    /// <para>The command line option <c>-vqtCharacterizationOutput &lt;folder&gt;</c> writes every snapshot to the folder, so that CI
+    /// can export the snapshots of its environment, for example to compare them with the goldens.</para>
     /// </remarks>
     public class MaterialConversionCharacterizationTests
     {
@@ -39,6 +41,10 @@ namespace KRT.VRCQuestTools.Models
         private const int SampleGrid = 4;
         private const int SampleResolution = 64;
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
+
+        // Command line option which writes every snapshot to the given folder (relative to the project folder), under a
+        // subfolder for the active build target. CI uses it to export the snapshots of its environment.
+        private const string SnapshotOutputOption = "-vqtCharacterizationOutput";
 
         // Colorful inputs, so that the samples of the converted textures are far above the sample tolerance.
         private const string AlbedoTexture = "showcase_albedo.png";
@@ -93,6 +99,7 @@ namespace KRT.VRCQuestTools.Models
                 CollectGenerated(output, disposables);
 
                 var actual = TakeSnapshot(output);
+                WriteSnapshotOutput(caseName, actual);
                 var goldenPath = $"{GoldenFolder}/{caseName}.json";
                 if (!File.Exists(goldenPath))
                 {
@@ -294,6 +301,26 @@ namespace KRT.VRCQuestTools.Models
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TestUtils.TexturesFolder}/{file}");
             Assert.IsNotNull(texture, $"Fixture texture {file} should exist.");
             return texture;
+        }
+
+        private static string GetCommandLineOption(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            var index = Array.IndexOf(args, name);
+            return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+        }
+
+        private static void WriteSnapshotOutput(string caseName, MaterialSnapshot snapshot)
+        {
+            var folder = GetCommandLineOption(SnapshotOutputOption);
+            if (folder == null)
+            {
+                return;
+            }
+
+            folder = Path.Combine(folder, EditorUserBuildSettings.activeBuildTarget.ToString());
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, $"{caseName}.json"), JsonUtility.ToJson(snapshot, true));
         }
 
         private static void IgnoreIfUnavailable(SourceRequirement requirement)
