@@ -92,28 +92,21 @@ namespace KRT.VRCQuestTools.ViewModels
         [Test]
         public void GenerateMetallicSmoothness_KeepsDetailOfLargerMap()
         {
-            // Stripes one pixel wide vanish if the map is rendered at a smaller size and scaled up.
+            // Stripes 8 pixels wide on the smoothness map vanish if the bake renders at the size of a 16 pixel metallic map
+            // and scales up. Reading the centers of the stripes keeps the check away from half-texel differences between
+            // graphics APIs.
             const int size = 512;
-            using (var stripes = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, false)))
-            {
-                var pixels = new Color32[size * size];
-                for (var i = 0; i < pixels.Length; i++)
-                {
-                    pixels[i] = (i % size) % 2 == 0 ? new Color32(0, 0, 0, 255) : new Color32(255, 255, 255, 255);
-                }
-                stripes.Object.SetPixels32(pixels);
-                stripes.Object.Apply();
-                File.WriteAllBytes($"{tempFolder}/stripes.png", stripes.Object.EncodeToPNG());
-            }
-            AssetDatabase.ImportAsset($"{tempFolder}/stripes.png");
+            const int stripe = 8;
+            var smoothnessPath = $"{tempFolder}/stripes.png";
+            var metallicPath = $"{tempFolder}/small_metallic.png";
+            WriteTexture(smoothnessPath, size, x => (x / stripe) % 2 == 0 ? (byte)0 : (byte)255);
+            WriteTexture(metallicPath, 16, _ => 128);
 
-            var gradation = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
             var model = new MSMapGenViewModel
             {
-                metallicMap = gradation,
-                smoothnessMap = AssetDatabase.LoadAssetAtPath<Texture2D>($"{tempFolder}/stripes.png"),
+                metallicMap = AssetDatabase.LoadAssetAtPath<Texture2D>(metallicPath),
+                smoothnessMap = AssetDatabase.LoadAssetAtPath<Texture2D>(smoothnessPath),
             };
-            Assert.Less(gradation.width, size, "The fixture needs a metallic map smaller than the smoothness map.");
             var dest = $"{tempFolder}/MetallicSmoothness.png";
 
             model.GenerateMetallicSmoothness(dest);
@@ -121,9 +114,26 @@ namespace KRT.VRCQuestTools.ViewModels
             using var generated = DisposableObject.New(new Texture2D(4, 4));
             generated.Object.LoadImage(File.ReadAllBytes(dest));
             Assert.AreEqual(size, generated.Object.width, "The map should have the size of the larger source.");
-            var even = generated.Object.GetPixel(size / 2, size / 2).a;
-            var odd = generated.Object.GetPixel((size / 2) + 1, size / 2).a;
-            Assert.Greater(Mathf.Abs(odd - even), 0.5f, "Smoothness (A) should keep the stripes of the smoothness map.");
+            var dark = generated.Object.GetPixel((size / 2) + (stripe / 2), size / 2).a;
+            var bright = generated.Object.GetPixel((size / 2) + stripe + (stripe / 2), size / 2).a;
+            Assert.Greater(bright - dark, 0.5f, "Smoothness (A) should keep the stripes of the smoothness map.");
+        }
+
+        private static void WriteTexture(string path, int size, System.Func<int, byte> valueAtX)
+        {
+            using (var texture = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, false)))
+            {
+                var pixels = new Color32[size * size];
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    var value = valueAtX(i % size);
+                    pixels[i] = new Color32(value, value, value, 255);
+                }
+                texture.Object.SetPixels32(pixels);
+                texture.Object.Apply();
+                File.WriteAllBytes(path, texture.Object.EncodeToPNG());
+            }
+            AssetDatabase.ImportAsset(path);
         }
     }
 }
