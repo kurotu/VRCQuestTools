@@ -7,7 +7,6 @@ using System;
 using System.Collections;
 using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -75,18 +74,18 @@ namespace KRT.VRCQuestTools.Models
                     (completion) => new ResultRequest<Texture2D>(CreateBakedTexture(32), completion),
                     (tex) => generated = tex,
                     (MaxTextureSize: 0, Format: TextureFormat.ASTC_4x4),
-                    forEditorPreview: true)
+                    forEditorPreview: true,
+                    buildTarget: UnityEditor.BuildTarget.Android)
                     .WaitForCompletion();
 
                 Assert.IsNotNull(generated);
                 Assert.AreEqual(pendingBefore, PreviewTextureCompressionQueue.PendingCountForTesting,
                     "No progressive compression should be queued when astcenc is unavailable.");
 
-                // Not asserting a specific compressed format: TextureUtility.ResolveEffectiveCompressionFormat
-                // only honors the ASTC platform override when the active build target is Android/iOS, falling
-                // back to DXT5 otherwise -- which this test must remain correct under either way. What matters
-                // here is that *some* synchronous compression happened rather than being deferred to the queue.
-                Assert.AreNotEqual((int)TextureFormat.RGBA32, (int)generated.format,
+                // The build target is passed explicitly, so the ASTC override is honored regardless of the active
+                // build target, and UnityTextureCompressor compresses color textures to the requested format on any
+                // active build target.
+                Assert.AreEqual((int)TextureFormat.ASTC_4x4, (int)generated.format,
                     "The texture must already be synchronously compressed, not left in the uncompressed placeholder format.");
             }
             finally
@@ -113,16 +112,6 @@ namespace KRT.VRCQuestTools.Models
                 Assert.Ignore("No usable astcenc executable is available in this environment.");
             }
 
-            // TextureUtility.ResolveEffectiveCompressionFormat only resolves an ASTC format (as opposed to
-            // DXT5) for color textures when the active build target is Android/iOS, regardless of the platform
-            // override passed below -- so progressive compression cannot engage at all otherwise. Unlike astcenc
-            // availability, this can't be faked through a test seam (it would require actually switching the
-            // active build target, which is slow and not guaranteed to have the platform module installed).
-            if (EditorUserBuildSettings.activeBuildTarget != UnityEditor.BuildTarget.Android && EditorUserBuildSettings.activeBuildTarget != UnityEditor.BuildTarget.iOS)
-            {
-                Assert.Ignore($"Progressive preview compression requires an Android/iOS active build target; current target is {EditorUserBuildSettings.activeBuildTarget}.");
-            }
-
             // Drain any backlog left by earlier tests in this batch (PreviewTextureCompressionQueue is a
             // process-wide static queue, processed one item at a time) using whatever replacer is currently
             // registered, so this test's own enqueue below is guaranteed to be the only -- and therefore the
@@ -147,8 +136,8 @@ namespace KRT.VRCQuestTools.Models
 
             // Baseline rather than an absolute count: PreviewTextureCompressionQueue is a process-wide static
             // queue, and other EditMode tests running earlier in the same batch may have enqueued (but not yet
-            // drained -- one item processes at a time) items of their own in this environment (Android + astcenc
-            // available), since they also exercise MaterialGeneratorUtility with forEditorPreview: true.
+            // drained -- one item processes at a time) items of their own in this environment (Android active build
+            // target + astcenc available), since they also exercise MaterialGeneratorUtility with forEditorPreview: true.
             var pendingBefore = PreviewTextureCompressionQueue.PendingCountForTesting;
             try
             {
@@ -161,7 +150,8 @@ namespace KRT.VRCQuestTools.Models
                     (completion) => new ResultRequest<Texture2D>(CreateBakedTexture(32), completion),
                     (tex) => generated = tex,
                     (MaxTextureSize: 0, Format: TextureFormat.ASTC_4x4),
-                    forEditorPreview: true)
+                    forEditorPreview: true,
+                    buildTarget: UnityEditor.BuildTarget.Android)
                     .WaitForCompletion();
 
                 Assert.IsNotNull(generated);

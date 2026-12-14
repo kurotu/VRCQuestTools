@@ -38,10 +38,11 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="completion">Completion callback.</param>
         /// <param name="platformOverride">Optional platform override settings (MaxTextureSize and Format) from source textures.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview, which enables progressive background compression so the preview updates immediately instead of stalling the main thread.</param>
+        /// <param name="buildTarget">Build target to generate the texture for. Null means the active build target.</param>
         /// <returns>Async callback request.</returns>
-        internal static AsyncCallbackRequest GenerateTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview = false)
+        internal static AsyncCallbackRequest GenerateTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview = false, UnityEditor.BuildTarget? buildTarget = null)
         {
-            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.SRGB, requestGenerateImageFunc, completion, platformOverride, forEditorPreview);
+            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.SRGB, requestGenerateImageFunc, completion, platformOverride, forEditorPreview, buildTarget);
         }
 
         /// <summary>
@@ -56,10 +57,11 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="completion">Completion callback.</param>
         /// <param name="platformOverride">Optional platform override settings (MaxTextureSize and Format) from source textures.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview, which enables progressive background compression so the preview updates immediately instead of stalling the main thread.</param>
+        /// <param name="buildTarget">Build target to generate the texture for. Null means the active build target.</param>
         /// <returns>Async callback request.</returns>
-        internal static AsyncCallbackRequest GenerateParameterTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview = false)
+        internal static AsyncCallbackRequest GenerateParameterTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview = false, UnityEditor.BuildTarget? buildTarget = null)
         {
-            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.Parameter, requestGenerateImageFunc, completion, platformOverride, forEditorPreview);
+            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.Parameter, requestGenerateImageFunc, completion, platformOverride, forEditorPreview, buildTarget);
         }
 
         /// <summary>
@@ -74,14 +76,16 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="completion">Completion callback.</param>
         /// <param name="platformOverride">Optional platform override settings (MaxTextureSize and Format) from source textures.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview; re-uploads the generated normal map so it displays.</param>
+        /// <param name="buildTarget">Build target to generate the texture for. Null means the active build target.</param>
         /// <returns>Async callback request.</returns>
-        internal static AsyncCallbackRequest GenerateNormalMap(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview)
+        internal static AsyncCallbackRequest GenerateNormalMap(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview, UnityEditor.BuildTarget? buildTarget = null)
         {
-            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.NormalMap, requestGenerateImageFunc, completion, platformOverride, forEditorPreview);
+            return GenerateTexture(material, settings, textureType, saveAsPng, texturesPath, TextureConfig.NormalMap, requestGenerateImageFunc, completion, platformOverride, forEditorPreview, buildTarget);
         }
 
-        private static AsyncCallbackRequest GenerateTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, TextureConfig config, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview)
+        private static AsyncCallbackRequest GenerateTexture(Material material, IMaterialConvertSettings settings, string textureType, bool saveAsPng, string texturesPath, TextureConfig config, Func<Action<Texture2D>, AsyncCallbackRequest> requestGenerateImageFunc, Action<Texture2D> completion, (int MaxTextureSize, TextureFormat Format)? platformOverride, bool forEditorPreview, UnityEditor.BuildTarget? buildTarget)
         {
+            var target = buildTarget ?? EditorUserBuildSettings.activeBuildTarget;
             var assetHash = Hash128.Compute(CacheUtility.GetContentCacheKey(material) + settings.GetCacheKey());
 
             // Only the in-code compression path (saveAsPng == false) actually invokes an ITextureCompressor;
@@ -106,14 +110,14 @@ namespace KRT.VRCQuestTools.Models
                 // Mirrors the format resolution actually used by the compression path (TextureUtility.CompressTextureForBuildTarget
                 // / CompressNormalMap via ResolveEffectiveCompressionFormat) so the cache key never diverges from what gets compressed.
                 var mobileFormat = platformOverride?.Format ?? TextureUtility.GetCompressionFormat(settings.MobileTextureFormat);
-                compressionFormat = TextureUtility.ResolveEffectiveCompressionFormat(EditorUserBuildSettings.activeBuildTarget, mobileFormat, config.isNormalMap);
+                compressionFormat = TextureUtility.ResolveEffectiveCompressionFormat(target, mobileFormat, config.isNormalMap);
                 compressorKeyComponent = "_" + TextureCompressorProvider.GetCompressor(compressionFormat).CacheKeyComponent;
             }
 
             // The entry stores how the texture is decoded (sRGB, linear or normal map), so textures generated with a different
             // config must not share an entry even when the other inputs are identical.
             var configKeyComponent = config.isNormalMap ? "normal" : (config.isSRGB ? "srgb" : "linear");
-            var cacheFile = $"texture_{VRCQuestTools.Version}_{settings.GetType()}_{textureType}_{configKeyComponent}_{EditorUserBuildSettings.activeBuildTarget}{compressorKeyComponent}_{assetHash}" + (saveAsPng ? ".png" : ".bin");
+            var cacheFile = $"texture_{VRCQuestTools.Version}_{settings.GetType()}_{textureType}_{configKeyComponent}_{target}{compressorKeyComponent}_{assetHash}" + (saveAsPng ? ".png" : ".bin");
             var texName = $"{material.name}_{textureType}";
             string outFile = null;
             if (saveAsPng)
@@ -152,13 +156,13 @@ namespace KRT.VRCQuestTools.Models
                     // format, or when the queue cannot take ownership at all (NDMF not installed, so nothing
                     // would ever swap the result in; or an assembly reload about to discard the queue). A large
                     // backlog is deliberately not one of those cases -- see PreviewTextureCompressionQueue.MaxPendingBytes.
-                    if (!saveAsPng && forEditorPreview && TryEnqueueProgressiveCompression(compressionFormat, config, cacheFile, platformOverride, ref texToWrite))
+                    if (!saveAsPng && forEditorPreview && TryEnqueueProgressiveCompression(compressionFormat, config, cacheFile, platformOverride, target, ref texToWrite))
                     {
                         completion?.Invoke(texToWrite);
                         return;
                     }
 
-                    texToWrite = SaveTexture(settings.MobileTextureFormat, saveAsPng, texturesPath, config, texToWrite, cacheFile, outFile, platformOverride);
+                    texToWrite = SaveTexture(settings.MobileTextureFormat, saveAsPng, texturesPath, config, texToWrite, cacheFile, outFile, platformOverride, target);
 
                     // A freshly generated normal map is not uploaded to the GPU by TextureGenerator; re-upload it
                     // for the NDMF preview (preview only) so it renders. See TextureUtility.ReuploadForEditorDisplay.
@@ -188,9 +192,10 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="config">Texture config (isNormalMap/isSRGB) for the texture being generated.</param>
         /// <param name="cacheFile">Disk cache file name the compressed result should eventually be saved under.</param>
         /// <param name="platformOverride">Optional platform override; only its MaxTextureSize is used here (its Format already went into <paramref name="compressionFormat"/>).</param>
+        /// <param name="buildTarget">Build target <paramref name="compressionFormat"/> and <paramref name="cacheFile"/> were resolved for.</param>
         /// <param name="texToWrite">The freshly baked, uncompressed texture. For color textures with a maxTextureSize override, replaced in place with a resized instance (mirroring <see cref="TextureUtility.CompressTextureForBuildTarget"/>'s own maxTextureSize handling) before being enqueued as the placeholder; normal maps are left untouched here since <see cref="AstcencTextureCompressor.CompressNormalMapAsync"/> applies its own maxTextureSize shrink internally, mirroring <see cref="TextureUtility.CompressNormalMap"/>.</param>
         /// <returns>True when the texture was successfully enqueued for background compression (the caller must treat <paramref name="texToWrite"/> as the new placeholder and do nothing further to it). False when astcenc is unavailable for <paramref name="compressionFormat"/>, or the queue declined to take ownership of the placeholder, in which case the caller must fall back to synchronous compression.</returns>
-        private static bool TryEnqueueProgressiveCompression(TextureFormat? compressionFormat, TextureConfig config, string cacheFile, (int MaxTextureSize, TextureFormat Format)? platformOverride, ref Texture2D texToWrite)
+        private static bool TryEnqueueProgressiveCompression(TextureFormat? compressionFormat, TextureConfig config, string cacheFile, (int MaxTextureSize, TextureFormat Format)? platformOverride, UnityEditor.BuildTarget buildTarget, ref Texture2D texToWrite)
         {
             bool enqueued;
             string skippedReason;
@@ -223,7 +228,7 @@ namespace KRT.VRCQuestTools.Models
                     }
                 }
 
-                enqueued = PreviewTextureCompressionQueue.TryEnqueue(texToWrite, compressor, compressionFormat, config.isNormalMap, readable: false, overrideMaxTextureSize, cacheFile, config.isSRGB);
+                enqueued = PreviewTextureCompressionQueue.TryEnqueue(texToWrite, compressor, compressionFormat, config.isNormalMap, readable: false, overrideMaxTextureSize, cacheFile, config.isSRGB, buildTarget);
                 skippedReason = "the compression queue declined the item";
             }
 
@@ -279,7 +284,7 @@ namespace KRT.VRCQuestTools.Models
             return null;
         }
 
-        private static Texture2D SaveTexture(MobileTextureFormat mobileTextureFormat, bool saveAsPng, string texturesPath, TextureConfig config, Texture2D texToWrite, string cacheFile, string outFile, (int MaxTextureSize, TextureFormat Format)? platformOverride)
+        private static Texture2D SaveTexture(MobileTextureFormat mobileTextureFormat, bool saveAsPng, string texturesPath, TextureConfig config, Texture2D texToWrite, string cacheFile, string outFile, (int MaxTextureSize, TextureFormat Format)? platformOverride, UnityEditor.BuildTarget buildTarget)
         {
             // Convert MobileTextureFormat to TextureFormat?, handling NoOverride case
             // Use platform override format if provided, otherwise fall back to settings
@@ -310,18 +315,18 @@ namespace KRT.VRCQuestTools.Models
             {
                 if (config.isNormalMap)
                 {
-                    texToWrite = TextureUtility.CompressNormalMap(texToWrite, EditorUserBuildSettings.activeBuildTarget, mobileTextureFormatForCompression, maxTextureSize: overrideMaxTextureSize);
+                    texToWrite = TextureUtility.CompressNormalMap(texToWrite, buildTarget, mobileTextureFormatForCompression, maxTextureSize: overrideMaxTextureSize);
                 }
                 else
                 {
-                    texToWrite = TextureUtility.CompressTextureForBuildTarget(texToWrite, EditorUserBuildSettings.activeBuildTarget, mobileTextureFormatForCompression, overrideMaxTextureSize);
+                    texToWrite = TextureUtility.CompressTextureForBuildTarget(texToWrite, buildTarget, mobileTextureFormatForCompression, overrideMaxTextureSize);
                 }
 
                 // Must run after compression, not before: compression backends may replace texToWrite with a new
                 // instance (e.g. the astcenc path always returns a new Texture2D on success), which would silently
                 // drop a flag set on the pre-compression instance.
                 TextureUtility.SetStreamingMipMaps(texToWrite, true);
-                var cache = new CacheUtility.TextureCache(texToWrite, !config.isSRGB, config.isNormalMap, EditorUserBuildSettings.activeBuildTarget);
+                var cache = new CacheUtility.TextureCache(texToWrite, !config.isSRGB, config.isNormalMap, buildTarget);
                 CacheManager.Texture.SaveBinary(cacheFile, cache.WriteTo);
             }
 
