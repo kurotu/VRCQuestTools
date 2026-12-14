@@ -510,23 +510,29 @@ namespace KRT.VRCQuestTools.Models.VRChat
         }
 
         /// <summary>
-        /// Gets the set of materials used by particle-like renderers (ParticleSystemRenderer,
+        /// Gets the set of materials used only by particle-like renderers (ParticleSystemRenderer,
         /// TrailRenderer, LineRenderer) in the avatar. These renderers share the same VFX rendering
         /// model (dynamically generated mesh, vertex color, additive/transparent blending), so their
         /// non-particle-shader materials need the same Additive bake conversion as ParticleSystems.
+        /// A material that is also used by another renderer (MeshRenderer, SkinnedMeshRenderer, etc.) is
+        /// excluded: a material is converted only once for the whole avatar, so converting it for the
+        /// particle-like renderer would also give the mesh a particle shader, which typically hides it.
         /// </summary>
         /// <param name="avatarRoot">Avatar root object, or null.</param>
-        /// <returns>Materials used by particle-like renderers.</returns>
+        /// <returns>Materials used only by particle-like renderers.</returns>
         private static HashSet<Material> GetParticleLikeMaterials(GameObject avatarRoot)
         {
-            var materials = new HashSet<Material>();
+            var particleLikeMaterials = new HashSet<Material>();
             if (avatarRoot == null)
             {
-                return materials;
+                return particleLikeMaterials;
             }
 
-            void AddMaterials(Renderer renderer)
+            var otherMaterials = new HashSet<Material>();
+            foreach (var renderer in avatarRoot.GetComponentsInChildren<Renderer>(true))
             {
+                var isParticleLike = renderer is ParticleSystemRenderer || renderer is TrailRenderer || renderer is LineRenderer;
+                var materials = isParticleLike ? particleLikeMaterials : otherMaterials;
                 foreach (var material in renderer.sharedMaterials)
                 {
                     if (material != null)
@@ -536,19 +542,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 }
             }
 
-            foreach (var renderer in avatarRoot.GetComponentsInChildren<ParticleSystemRenderer>(true))
-            {
-                AddMaterials(renderer);
-            }
-            foreach (var renderer in avatarRoot.GetComponentsInChildren<TrailRenderer>(true))
-            {
-                AddMaterials(renderer);
-            }
-            foreach (var renderer in avatarRoot.GetComponentsInChildren<LineRenderer>(true))
-            {
-                AddMaterials(renderer);
-            }
-            return materials;
+            particleLikeMaterials.ExceptWith(otherMaterials);
+            return particleLikeMaterials;
         }
 
         /// <summary>
