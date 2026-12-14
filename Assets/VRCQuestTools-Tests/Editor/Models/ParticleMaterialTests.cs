@@ -506,6 +506,30 @@ namespace KRT.VRCQuestTools
             }
         }
 
+        /// <summary>
+        /// A material shared by a ParticleSystem and a SkinnedMeshRenderer follows the normal conversion even
+        /// when its rendered appearance is semi-transparent, so the mesh does not get a particle shader.
+        /// </summary>
+        [Test]
+        public void MaterialSharedByParticleSystemAndSkinnedMeshConvertsToToonLit()
+        {
+            AssertSharedMaterialConvertsToToonLit(
+                avatarRoot => AddRenderer(avatarRoot, "Particle", go => go.AddComponent<ParticleSystem>().GetComponent<ParticleSystemRenderer>()),
+                avatarRoot => AddRenderer(avatarRoot, "Mesh", go => go.AddComponent<SkinnedMeshRenderer>()));
+        }
+
+        /// <summary>
+        /// A material shared by a TrailRenderer and a MeshRenderer follows the normal conversion even when its
+        /// rendered appearance is semi-transparent.
+        /// </summary>
+        [Test]
+        public void MaterialSharedByTrailRendererAndMeshRendererConvertsToToonLit()
+        {
+            AssertSharedMaterialConvertsToToonLit(
+                avatarRoot => AddRenderer(avatarRoot, "Effect", go => go.AddComponent<TrailRenderer>()),
+                avatarRoot => AddRenderer(avatarRoot, "Mesh", go => go.AddComponent<MeshRenderer>()));
+        }
+
         // A semi-transparent texture used to make the rendered appearance need transparent rendering.
         private Texture2D TransparentTexture()
         {
@@ -536,6 +560,37 @@ namespace KRT.VRCQuestTools
             {
                 Object.DestroyImmediate(avatarRoot);
             }
+        }
+
+        private void AssertSharedMaterialConvertsToToonLit(params System.Func<GameObject, Renderer>[] addRenderers)
+        {
+            TestUtils.AssertIgnoreOnMissingShader("Unlit/Transparent");
+            var avatarRoot = new GameObject("TestAvatar");
+            try
+            {
+                using (var mat = DisposableObject.New(new Material(Shader.Find("Unlit/Transparent"))))
+                {
+                    mat.Object.mainTexture = TransparentTexture();
+                    foreach (var addRenderer in addRenderers)
+                    {
+                        addRenderer(avatarRoot).sharedMaterial = mat.Object;
+                    }
+
+                    var converted = ConvertViaAvatarRoot(mat.Object, avatarRoot);
+                    Assert.AreEqual(ToonLit, converted.shader.name);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(avatarRoot);
+            }
+        }
+
+        private Renderer AddRenderer(GameObject avatarRoot, string name, System.Func<GameObject, Renderer> addComponent)
+        {
+            var rendererObject = new GameObject(name);
+            rendererObject.transform.SetParent(avatarRoot.transform);
+            return addComponent(rendererObject);
         }
 
         private Material ConvertViaAvatarRoot(Material material, GameObject avatarRoot)
