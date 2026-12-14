@@ -450,9 +450,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimWidth => GetFloatProperty(RimProp("Width"));
 
         /// <summary>
-        /// Gets rim sharpness (style 0 only, Range 0-1).
+        /// Gets rim sharpness (style 0 only, Range 0-1). Poiyomi 10 replaced it with <see cref="RimBlur"/>.
         /// </summary>
         internal float RimSharpness => GetFloatProperty(RimProp("Sharpness"));
+
+        /// <summary>
+        /// Gets whether the material has <see cref="RimSharpness"/>, that is, Poiyomi 9 or earlier.
+        /// </summary>
+        internal bool HasRimSharpness => Material.HasProperty(RimProp("Sharpness"));
 
         // ---- Style 1 (UTS2) ----
 
@@ -484,7 +489,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimBorder => GetFloatProperty(RimProp("Border"));
 
         /// <summary>
-        /// Gets rim blur/softness (style 2 only, Range 0-1).
+        /// Gets rim blur/softness (style 2, and style 0 since Poiyomi 10, Range 0-1).
         /// </summary>
         internal float RimBlur => GetFloatProperty(RimProp("Blur"));
 

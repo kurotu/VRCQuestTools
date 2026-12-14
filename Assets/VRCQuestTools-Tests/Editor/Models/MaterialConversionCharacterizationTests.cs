@@ -42,10 +42,6 @@ namespace KRT.VRCQuestTools.Models
         private const int SampleResolution = 64;
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
 
-        // Major version of Poiyomi which the Poiyomi goldens were recorded with. Poiyomi 10 changes the conversion output
-        // (e.g. _RimSharpness was replaced by _RimBlur), so other major versions are not compared.
-        private const int GoldenPoiyomiMajorVersion = 9;
-
         // Command line option which writes every snapshot to the given folder (relative to the project folder), under a
         // subfolder for the active build target. CI uses it to export the snapshots of its environment.
         private const string SnapshotOutputOption = "-vqtCharacterizationOutput";
@@ -279,6 +275,18 @@ namespace KRT.VRCQuestTools.Models
             material.SetTexture("_Matcap", LoadTexture(MatcapTexture));
 
             material.SetFloat("_EnableRimLighting", 1);
+
+            // The rim softness comes from _RimSharpness in Poiyomi 9 and from _RimBlur in Poiyomi 10, whose defaults differ.
+            // Set the values of both versions that give the same softness, so that one golden fits both.
+            material.SetFloat("_RimWidth", 0.8f);
+            if (material.HasProperty("_RimSharpness"))
+            {
+                material.SetFloat("_RimSharpness", 0.25f);
+            }
+            else
+            {
+                material.SetFloat("_RimBlur", 0.54f);
+            }
             return material;
         }
 
@@ -344,16 +352,9 @@ namespace KRT.VRCQuestTools.Models
                     }
                     break;
                 case SourceRequirement.Poiyomi:
-                    var shader = Shader.Find(PoiyomiShaderName);
-                    if (!AssetUtility.IsPoiyomiImported() || shader == null)
+                    if (!AssetUtility.IsPoiyomiImported() || Shader.Find(PoiyomiShaderName) == null)
                     {
                         Assert.Ignore("Poiyomi is not installed.");
-                    }
-                    var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(AssetDatabase.GetAssetPath(shader));
-                    var poiyomiVersion = package != null ? new SemVer(package.version) : null;
-                    if (poiyomiVersion == null || poiyomiVersion < new SemVer(GoldenPoiyomiMajorVersion, 0, 0) || poiyomiVersion >= new SemVer(GoldenPoiyomiMajorVersion + 1, 0, 0))
-                    {
-                        Assert.Ignore($"The Poiyomi goldens are for Poiyomi {GoldenPoiyomiMajorVersion}, but Poiyomi {package?.version ?? "of unknown version"} is installed.");
                     }
                     break;
             }

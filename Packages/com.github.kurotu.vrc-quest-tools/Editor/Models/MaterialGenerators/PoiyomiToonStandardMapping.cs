@@ -769,8 +769,13 @@ namespace KRT.VRCQuestTools.Models
                     // LilToon style: _RimBlur maps directly to softness.
                     return poiyomiMaterial.RimBlur;
                 default:
-                    // Poiyomi style 0: invert sharpness → softness.
-                    return 1.0f - poiyomiMaterial.RimSharpness;
+                    // Poiyomi style 0: invert the lower edge of the rim → softness. Poiyomi 9 sets the lower edge with
+                    // _RimSharpness. Poiyomi 10 replaced it with _RimBlur, which its shader subtracts from the rim width:
+                    // saturate(lerp(-0.05, 1, _RimWidth) - _RimBlur).
+                    var lowerEdge = poiyomiMaterial.HasRimSharpness
+                        ? poiyomiMaterial.RimSharpness
+                        : Mathf.Clamp01(Mathf.Lerp(-0.05f, 1.0f, poiyomiMaterial.RimWidth) - poiyomiMaterial.RimBlur);
+                    return 1.0f - lowerEdge;
             }
         }
 
