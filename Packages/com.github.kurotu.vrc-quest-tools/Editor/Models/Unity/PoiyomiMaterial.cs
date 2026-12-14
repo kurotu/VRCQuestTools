@@ -457,6 +457,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <summary>
         /// Gets whether the material has <see cref="RimSharpness"/>, that is, Poiyomi 9 or earlier.
         /// </summary>
+        /// <remarks>
+        /// The version is told by the shader of the material, not by the installed Poiyomi package: Poiyomi 10 still ships
+        /// the 9.3 shaders as "Old Versions", a locked shader keeps the version it was locked with, and Poiyomi imported
+        /// from a unitypackage has no package version. A locked shader keeps the value properties of an enabled rim.
+        /// </remarks>
         internal bool HasRimSharpness => Material.HasProperty(RimProp("Sharpness"));
 
         // ---- Style 1 (UTS2) ----
