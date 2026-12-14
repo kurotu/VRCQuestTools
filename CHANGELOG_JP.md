@@ -4,6 +4,11 @@
 
 このフォーマットは [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) に基づいており、このプロジェクトは [Semantic Versioning](https://semver.org/spec/v2.0.0.html) に準拠しています。
 
+## [Unreleased]
+
+### 修正
+- パーティクルシステム、Trail Renderer、Line Renderer とメッシュで同じマテリアルを使うと、メッシュにもパーティクル用のシェーダーが使われ、表示されなくなることがある問題を修正。このようなマテリアルは、パーティクル用ではなく通常のマテリアルとして変換します。
+
 ## [3.0.5] - 2026-12-06
 
 ### 変更

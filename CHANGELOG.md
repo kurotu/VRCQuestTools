@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Fixed meshes disappearing when they share a material with a particle system, Trail Renderer, or Line Renderer, because the meshes also got a particle shader. Such a material is now converted as a regular material instead of a particle material.
+
 ## [3.0.5] - 2026-12-06
 
 ### Changed
