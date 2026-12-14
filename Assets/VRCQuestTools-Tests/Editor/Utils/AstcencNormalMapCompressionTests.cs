@@ -80,28 +80,20 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Verifies that astcenc's normal map quality is in the same order as Unity's ASTC normal map encoder
+        /// Verifies that astcenc's normal map quality is in the same order as Unity's ASTC encoder
         /// for a real fixture normal map, and that the compression actually took the astcenc path.
         /// </summary>
         /// <remarks>
-        /// The reference side (UnityTextureCompressor.CompressNormalMap) requests ASTC_6x6, but its actual
-        /// output format depends on TextureGenerator.GenerateTexture: the request is only honored when
-        /// EditorUserBuildSettings.activeBuildTarget is Android/iOS, otherwise TextureGenerator silently
-        /// substitutes a different format (e.g. DXT5 for a standalone active build target, as in CI). Unlike
-        /// the orientation test, this comparison cares about mip-chain-aware quality, not just a single
-        /// mip0 decode, so switching the reference to EditorUtility.CompressTexture (which has no mip-chain
-        /// analog for normal maps) isn't a like-for-like substitute. So the test is skipped outside a mobile
-        /// active build target instead of comparing DXT5 quality against an ASTC request.
+        /// The reference side uses <see cref="EditorUtility.CompressTexture(Texture2D, TextureFormat, TextureCompressionQuality)"/>
+        /// for the same reason as the orientation test: UnityTextureCompressor.CompressNormalMap goes through
+        /// TextureGenerator.GenerateTexture, which only honors the requested ASTC format when
+        /// EditorUserBuildSettings.activeBuildTarget is Android/iOS (setting platformSettings.name doesn't change
+        /// that), so it can't produce an ASTC reference elsewhere. Only mip 0 is decoded and compared, so the
+        /// reference doesn't need a mip chain.
         /// </remarks>
         [Test]
         public void CompressNormalMap_Quality_SimilarToUnityCompressor()
         {
-            var activeBuildTarget = EditorUserBuildSettings.activeBuildTarget;
-            if (activeBuildTarget != BuildTarget.Android && activeBuildTarget != BuildTarget.iOS)
-            {
-                Assert.Ignore("The Unity reference compressor only honors the requested ASTC format on a mobile active build target.");
-            }
-
             var compressor = TestUtils.CreateAstcencCompressorOrIgnore();
             var sourceNormalMap = AssetDatabase.LoadAssetAtPath<Texture2D>(
                 "Assets/VRCQuestTools-Tests/Fixtures/Textures/NormalMapSample01.png");
@@ -113,14 +105,8 @@ namespace KRT.VRCQuestTools.Utils
             var astcSource = TextureUtility.DownscaleNormalMap(sourceNormalMap, true, sourceNormalMap.width, sourceNormalMap.height);
             LogAssert.ignoreFailingMessages = false;
 
-            Texture2D unityResult = null;
-            new UnityTextureCompressor().CompressNormalMap(unitySource, TextureFormat.ASTC_6x6, true, null, t => unityResult = t).WaitForCompletion();
-            Assert.IsNotNull(unityResult);
-
-            // TextureGenerator's output is not uploaded to the GPU; re-upload before Blit-based decoding below,
-            // the same way NormalMapPreviewRenderingTests does for production preview code (see also the
-            // orientation test's remarks in this file).
-            var unityUploaded = TextureUtility.ReuploadForEditorDisplay(unityResult);
+            EditorUtility.CompressTexture(unitySource, TextureFormat.ASTC_6x6, TextureCompressionQuality.Best);
+            Assert.AreEqual((int)TextureFormat.ASTC_6x6, (int)unitySource.format);
 
             var countBefore = AstcencTextureCompressor.SuccessfulCompressionCount;
             Texture2D astcResult = null;
@@ -129,14 +115,14 @@ namespace KRT.VRCQuestTools.Utils
             Assert.AreEqual(countBefore + 1, AstcencTextureCompressor.SuccessfulCompressionCount, "The compression must take the astcenc path, not the Unity fallback.");
 
             var referenceDecoded = TestUtils.DecodeToRGBA32(referenceSource, referenceSource.width, referenceSource.height);
-            var unityDecoded = TestUtils.DecodeToRGBA32(unityUploaded, unityUploaded.width, unityUploaded.height);
+            var unityDecoded = TestUtils.DecodeToRGBA32(unitySource, unitySource.width, unitySource.height);
             var astcDecoded = TestUtils.DecodeToRGBA32(astcResult, astcResult.width, astcResult.height);
 
             var diffUnity = TestUtils.Difference(referenceDecoded, unityDecoded);
             var diffAstc = TestUtils.Difference(referenceDecoded, astcDecoded);
 
             Assert.Less(diffAstc, (diffUnity * 2f) + 0.001f,
-                $"astcenc normal map quality (diff={diffAstc:F5}) should be within roughly 2x of Unity's normal map encoder quality (diff={diffUnity:F5}).");
+                $"astcenc normal map quality (diff={diffAstc:F5}) should be within roughly 2x of Unity's ASTC encoder quality (diff={diffUnity:F5}).");
         }
 
         /// <summary>

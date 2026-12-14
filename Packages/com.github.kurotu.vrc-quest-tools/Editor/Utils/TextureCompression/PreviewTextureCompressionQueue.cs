@@ -166,8 +166,9 @@ namespace KRT.VRCQuestTools.Utils
         /// <param name="maxTextureSize">Normal map only: optional max texture size override.</param>
         /// <param name="cacheFile">Disk cache file name to save the compressed result under once ready, matching what the synchronous path would have used.</param>
         /// <param name="isSRGB">Whether the texture is sRGB data; recorded into the disk cache entry as <c>!isSRGB</c> (linear), matching <see cref="Models.MaterialGeneratorUtility"/>'s synchronous save.</param>
+        /// <param name="buildTarget">Build target the caller resolved <paramref name="format"/> and <paramref name="cacheFile"/> for. Null means the active build target.</param>
         /// <returns>True when the texture was enqueued (the caller must not touch <paramref name="placeholder"/> or fall back to synchronous compression); false when the queue cannot take ownership at all -- no material-texture-replacer is registered (e.g. NDMF is not installed), so nothing would ever swap the compressed result in, or an assembly reload is in progress, which is about to discard the queue -- in which case the caller must fall back to synchronous compression itself and <paramref name="placeholder"/> remains entirely the caller's responsibility. A large backlog is no longer a refusal reason; see <see cref="MaxPendingBytes"/>.</returns>
-        internal static bool TryEnqueue(Texture2D placeholder, AstcencTextureCompressor compressor, TextureFormat? format, bool isNormalMap, bool readable, int? maxTextureSize, string cacheFile, bool isSRGB)
+        internal static bool TryEnqueue(Texture2D placeholder, AstcencTextureCompressor compressor, TextureFormat? format, bool isNormalMap, bool readable, int? maxTextureSize, string cacheFile, bool isSRGB, BuildTarget? buildTarget = null)
         {
             if (assemblyReloading)
             {
@@ -201,7 +202,7 @@ namespace KRT.VRCQuestTools.Utils
                 // compute cacheFile) from its contents, and so a synchronous fallback compression (see
                 // ProcessItemAsync) reproduces the exact format this item was enqueued for instead of whatever
                 // the active build target resolves to by the time the fallback runs.
-                BuildTarget = EditorUserBuildSettings.activeBuildTarget,
+                BuildTarget = buildTarget ?? EditorUserBuildSettings.activeBuildTarget,
             });
             pendingBytes += estimatedBytes;
             EnsureUpdateHooked();
