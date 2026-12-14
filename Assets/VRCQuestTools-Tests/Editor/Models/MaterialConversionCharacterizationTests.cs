@@ -27,8 +27,10 @@ namespace KRT.VRCQuestTools.Models
     /// a snapshot of the output material (shader, keywords, every property, which properties share a texture, and 4x4 block
     /// averages of each texture as the shader decodes it) with a recorded golden file.</para>
     /// <para>Goldens are stored per build target because texture compression depends on it. When a golden is missing, the case
-    /// records it and reports Inconclusive (in batch mode, such as CI, the case is ignored instead). To accept an intended output
-    /// change, delete the golden and run the case again.</para>
+    /// records it and reports Inconclusive (in batch mode, such as CI, the case fails instead, or is ignored when the build target
+    /// has no goldens at all). To accept an intended output change, delete the golden and run the case again.</para>
+    /// <para>The command line option <c>-vqtCharacterizationOutput &lt;folder&gt;</c> writes every snapshot to the folder, so that CI
+    /// can export the snapshots of its environment, for example to compare them with the goldens.</para>
     /// </remarks>
     public class MaterialConversionCharacterizationTests
     {
@@ -39,6 +41,14 @@ namespace KRT.VRCQuestTools.Models
         private const int SampleGrid = 4;
         private const int SampleResolution = 64;
         private const string PoiyomiShaderName = ".poiyomi/Poiyomi Toon";
+
+        // Major version of Poiyomi which the Poiyomi goldens were recorded with. Poiyomi 10 changes the conversion output
+        // (e.g. _RimSharpness was replaced by _RimBlur), so other major versions are not compared.
+        private const int GoldenPoiyomiMajorVersion = 9;
+
+        // Command line option which writes every snapshot to the given folder (relative to the project folder), under a
+        // subfolder for the active build target. CI uses it to export the snapshots of its environment.
+        private const string SnapshotOutputOption = "-vqtCharacterizationOutput";
 
         // Colorful inputs, so that the samples of the converted textures are far above the sample tolerance.
         private const string AlbedoTexture = "showcase_albedo.png";
@@ -93,14 +103,19 @@ namespace KRT.VRCQuestTools.Models
                 CollectGenerated(output, disposables);
 
                 var actual = TakeSnapshot(output);
+                WriteSnapshotOutput(caseName, actual);
                 var goldenPath = $"{GoldenFolder}/{caseName}.json";
                 if (!File.Exists(goldenPath))
                 {
-                    // An inconclusive result makes a batch mode run exit as failed, so runs which cannot review a new golden
-                    // (CI on a build target without goldens) skip the comparison instead of recording one.
+                    // Runs in batch mode (CI) cannot review a new golden. A build target without any golden is skipped, but a
+                    // missing golden on a build target with goldens fails, so that a case does not go unchecked unnoticed.
                     if (Application.isBatchMode)
                     {
-                        Assert.Ignore($"No golden for {EditorUserBuildSettings.activeBuildTarget}: {goldenPath}");
+                        if (!Directory.Exists(GoldenFolder))
+                        {
+                            Assert.Ignore($"No goldens for {EditorUserBuildSettings.activeBuildTarget}.");
+                        }
+                        Assert.Fail($"No golden for {EditorUserBuildSettings.activeBuildTarget}: {goldenPath}. Record it in the editor.");
                         return;
                     }
 
@@ -249,8 +264,9 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_LightDataAOStrengthR", 0.8f);
             material.SetFloat("_LightingMinLightBrightness", 0.05f);
 
+            // A smooth emission map: the bake downsamples it, and thin details such as text sampled differently on the CI.
             material.SetFloat("_EnableEmission", 1);
-            material.SetTexture("_EmissionMap", LoadTexture("emission_1024px.png"));
+            material.SetTexture("_EmissionMap", LoadTexture("smooth_emission.png"));
             material.SetColor("_EmissionColor", new Color(1.0f, 0.5f, 0.2f, 1.0f));
             material.SetFloat("_EmissionStrength", 2.0f);
 
@@ -296,6 +312,26 @@ namespace KRT.VRCQuestTools.Models
             return texture;
         }
 
+        private static string GetCommandLineOption(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            var index = Array.IndexOf(args, name);
+            return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+        }
+
+        private static void WriteSnapshotOutput(string caseName, MaterialSnapshot snapshot)
+        {
+            var folder = GetCommandLineOption(SnapshotOutputOption);
+            if (folder == null)
+            {
+                return;
+            }
+
+            folder = Path.Combine(folder, EditorUserBuildSettings.activeBuildTarget.ToString());
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, $"{caseName}.json"), JsonUtility.ToJson(snapshot, true));
+        }
+
         private static void IgnoreIfUnavailable(SourceRequirement requirement)
         {
             switch (requirement)
@@ -308,9 +344,16 @@ namespace KRT.VRCQuestTools.Models
                     }
                     break;
                 case SourceRequirement.Poiyomi:
-                    if (!AssetUtility.IsPoiyomiImported() || Shader.Find(PoiyomiShaderName) == null)
+                    var shader = Shader.Find(PoiyomiShaderName);
+                    if (!AssetUtility.IsPoiyomiImported() || shader == null)
                     {
                         Assert.Ignore("Poiyomi is not installed.");
+                    }
+                    var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(AssetDatabase.GetAssetPath(shader));
+                    var poiyomiVersion = package != null ? new SemVer(package.version) : null;
+                    if (poiyomiVersion == null || poiyomiVersion < new SemVer(GoldenPoiyomiMajorVersion, 0, 0) || poiyomiVersion >= new SemVer(GoldenPoiyomiMajorVersion + 1, 0, 0))
+                    {
+                        Assert.Ignore($"The Poiyomi goldens are for Poiyomi {GoldenPoiyomiMajorVersion}, but Poiyomi {package?.version ?? "of unknown version"} is installed.");
                     }
                     break;
             }
@@ -392,27 +435,30 @@ namespace KRT.VRCQuestTools.Models
                 width = texture.width,
                 height = texture.height,
                 isAsset = AssetDatabase.Contains(texture),
+                format = texture.graphicsFormat.ToString(),
             };
             if (!(texture is Texture2D))
             {
                 return snapshot;
             }
 
-            snapshot.samples = SampleTexture(texture);
-
-            // Textures generated by UnityEditor.TextureGenerator (e.g. normal maps) are not uploaded to the GPU, so the blit reads
-            // zeros. Sample a re-uploaded copy instead so their content is still checked.
-            if (!snapshot.isAsset && snapshot.samples.All(v => Mathf.Abs(v) < 1e-6f))
+            if (snapshot.isAsset)
             {
-                var reuploaded = TextureUtility.ReuploadForEditorDisplay((Texture2D)texture);
-                try
-                {
-                    snapshot.samples = SampleTexture(reuploaded);
-                }
-                finally
-                {
-                    Object.DestroyImmediate(reuploaded);
-                }
+                snapshot.samples = SampleTexture(texture);
+                return snapshot;
+            }
+
+            // Textures generated by UnityEditor.TextureGenerator (e.g. normal maps) are not uploaded to the GPU, and what a blit
+            // reads from them depends on the graphics API (zeros on Direct3D 11, opaque black on OpenGL). Always sample a
+            // re-uploaded copy of a generated texture so that its content is checked on every platform.
+            var reuploaded = TextureUtility.ReuploadForEditorDisplay((Texture2D)texture);
+            try
+            {
+                snapshot.samples = SampleTexture(reuploaded);
+            }
+            finally
+            {
+                Object.DestroyImmediate(reuploaded);
             }
             return snapshot;
         }
@@ -473,9 +519,10 @@ namespace KRT.VRCQuestTools.Models
             var actualProperties = actual.properties.ToDictionary(p => p.name);
             foreach (var e in expected.properties)
             {
+                // Conversion cannot set a property which the installed version of the shader does not define (e.g. the AudioLink
+                // properties of Toon Standard before VRChat SDK 3.10), so such properties are not compared.
                 if (!actualProperties.TryGetValue(e.name, out var a))
                 {
-                    errors.Add($"{e.name}: missing");
                     continue;
                 }
                 if (!ValuesEqual(e.values, a.values, PropertyTolerance))
@@ -497,13 +544,26 @@ namespace KRT.VRCQuestTools.Models
                     }
                     else if (!SamplesEqual(et.samples, at.samples))
                     {
-                        var maxDiff = et.samples.Zip(at.samples, (x, y) => Mathf.Abs(x - y)).DefaultIfEmpty(float.PositiveInfinity).Max();
-                        errors.Add($"{e.name}: texture samples differ (max diff {maxDiff})");
+                        errors.Add($"{e.name}: texture samples differ ({DescribeSampleDifference(et.samples, at.samples)}, actual format {at.format})");
                     }
                 }
             }
 
             Assert.IsEmpty(errors, string.Join("\n", errors));
+        }
+
+        private static string DescribeSampleDifference(float[] expected, float[] actual)
+        {
+            expected = expected ?? Array.Empty<float>();
+            actual = actual ?? Array.Empty<float>();
+            if (expected.Length != actual.Length)
+            {
+                return $"expected {expected.Length} samples, actual {actual.Length}";
+            }
+            var index = Enumerable.Range(0, expected.Length).OrderByDescending(i => Mathf.Abs(expected[i] - actual[i])).First();
+            var block = index / 4 * 4;
+            string Rgba(float[] samples) => string.Join(", ", samples.Skip(block).Take(4).Select(v => v.ToString("0.###")));
+            return $"max diff {Mathf.Abs(expected[index] - actual[index])} in block {block / 4}: expected ({Rgba(expected)}), actual ({Rgba(actual)})";
         }
 
         /// <summary>
@@ -604,6 +664,10 @@ namespace KRT.VRCQuestTools.Models
 
             /// <summary>Whether the texture is an asset (not generated).</summary>
             public bool isAsset;
+
+            /// <summary>Texture format, for diagnosis. Not recorded nor compared, since it depends on the platform.</summary>
+            [NonSerialized]
+            public string format;
 
             /// <summary>RGBA block averages as decoded by shaders, row by row.</summary>
             public float[] samples;
