@@ -27,7 +27,7 @@ namespace KRT.VRCQuestTools
         /// <summary>
         /// VRCQuestTools version (semver).
         /// </summary>
-        public const string Version = "3.0.5";
+        public const string Version = "3.0.6";
 
         /// <summary>
         /// GitHub repository (username/reponame).
