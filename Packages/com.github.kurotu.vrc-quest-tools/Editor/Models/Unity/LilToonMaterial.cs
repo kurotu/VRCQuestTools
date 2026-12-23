@@ -14,7 +14,7 @@ namespace KRT.VRCQuestTools.Models.Unity
     /// <summary>
     /// lilToon material.
     /// </summary>
-    internal class LilToonMaterial : MaterialBase, IToonStandardConvertable
+    internal partial class LilToonMaterial : MaterialBase
     {
         /// <summary>
         /// Package display name.
@@ -89,7 +89,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float MinimumBrightness => Material.GetFloat("_LightMinLimit");
 
         /// <inheritdoc/>
-        internal override Shader ToonLitBakeShader => Shader.Find("Hidden/VRCQuestTools/lilToon");
+        internal override Shader AlbedoBakeShader => Shader.Find("Hidden/VRCQuestTools/lilToon");
 
         /// <summary>
         /// Gets a value indicating whether to use shadow.
@@ -245,9 +245,29 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture EmissionBlendMask => Material.GetTexture("_EmissionBlendMask");
 
         /// <summary>
-        /// Gets the emission blend mask texture scale.
+        /// Gets the emission blend mask texture scale, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 EmissionBlendMaskTextureScale => Material.GetTextureScale("_EmissionBlendMask");
+
+        /// <summary>
+        /// Gets the emission blend mask texture offset, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 EmissionBlendMaskTextureOffset => Material.GetTextureOffset("_EmissionBlendMask");
+
+        /// <summary>
+        /// Gets the emission blend, by which the emission is applied.
         /// </summary>
         internal float EmissionBlend => Material.GetFloat("_EmissionBlend");
+
+        /// <summary>
+        /// Gets the UV set of the emission map (0: UV0, 1: UV1, 2: UV2, 3: UV3, 4: rim).
+        /// </summary>
+        internal int EmissionMapUVMode => Mathf.RoundToInt(Material.GetFloat("_EmissionMap_UVMode"));
+
+        /// <summary>
+        /// Gets how much the emission is multiplied by the main color (0-1).
+        /// </summary>
+        internal float EmissionMainStrength => Material.GetFloat("_EmissionMainStrength");
 
         /// <summary>
         /// Gets or sets a value indicating whether to use 2nd emission.
@@ -264,6 +284,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture Emission2ndMap => Material.GetTexture("_Emission2ndMap");
 
         /// <summary>
+        /// Gets the 2nd emission map texture scale.
+        /// </summary>
+        internal Vector2 Emission2ndMapTextureScale => Material.GetTextureScale("_Emission2ndMap");
+
+        /// <summary>
+        /// Gets the 2nd emission map texture offset.
+        /// </summary>
+        internal Vector2 Emission2ndMapTextureOffset => Material.GetTextureOffset("_Emission2ndMap");
+
+        /// <summary>
         /// Gets or sets the 2nd emission color.
         /// </summary>
         internal Color Emission2ndColor
@@ -278,14 +308,44 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture Emission2ndBlendMask => Material.GetTexture("_Emission2ndBlendMask");
 
         /// <summary>
-        /// Gets the 2nd emission blend mask texture scale.
+        /// Gets the 2nd emission blend mask texture scale, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 Emission2ndBlendMaskTextureScale => Material.GetTextureScale("_Emission2ndBlendMask");
+
+        /// <summary>
+        /// Gets the 2nd emission blend mask texture offset, applied to the main texture UV.
+        /// </summary>
+        internal Vector2 Emission2ndBlendMaskTextureOffset => Material.GetTextureOffset("_Emission2ndBlendMask");
+
+        /// <summary>
+        /// Gets the 2nd emission blend, by which the emission is applied.
         /// </summary>
         internal float Emission2ndBlend => Material.GetFloat("_Emission2ndBlend");
+
+        /// <summary>
+        /// Gets the UV set of the 2nd emission map (0: UV0, 1: UV1, 2: UV2, 3: UV3, 4: rim).
+        /// </summary>
+        internal int Emission2ndMapUVMode => Mathf.RoundToInt(Material.GetFloat("_Emission2ndMap_UVMode"));
+
+        /// <summary>
+        /// Gets how much the 2nd emission is multiplied by the main color (0-1).
+        /// </summary>
+        internal float Emission2ndMainStrength => Material.GetFloat("_Emission2ndMainStrength");
 
         /// <summary>
         /// Gets a value indicating whether to use reflection.
         /// </summary>
         internal bool UseReflection => Material.GetFloat("_UseReflection") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the reflection applies direct light specular highlights.
+        /// </summary>
+        internal bool ApplySpecular => Material.GetFloat("_ApplySpecular") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the reflection applies environment reflections.
+        /// </summary>
+        internal bool ApplyReflection => Material.GetFloat("_ApplyReflection") > 0.5f;
 
         /// <summary>
         /// Gets the metallic map.
@@ -423,9 +483,10 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimLightBlur => Material.GetFloat("_RimBlur");
 
         /// <inheritdoc/>
-        internal override (int MaxTextureSize, TextureFormat Format)? GetToonLitPlatformOverride()
+        internal override (int MaxTextureSize, TextureFormat Format)? GetAlbedoPlatformOverride(AlbedoBakeRequest request)
         {
-            // Use main textures and emission textures, but only if features are actually enabled
+            // Use main textures and emission textures, but only if features are actually enabled.
+            // Emission textures matter only when emission is folded into the albedo.
             var textures = new List<Texture>(5);
 
             // Always include main texture if it exists
@@ -447,14 +508,17 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             // Include emission textures if enabled
-            if (UseEmission && EmissionMap != null)
+            if (request.FoldEmission)
             {
-                textures.Add(EmissionMap);
-            }
+                if (UseEmission && EmissionMap != null)
+                {
+                    textures.Add(EmissionMap);
+                }
 
-            if (UseEmission2nd && Emission2ndMap != null)
-            {
-                textures.Add(Emission2ndMap);
+                if (UseEmission2nd && Emission2ndMap != null)
+                {
+                    textures.Add(Emission2ndMap);
+                }
             }
 
             if (textures.Count > 0)
@@ -463,17 +527,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             return null;
-        }
-
-        /// <inheritdoc/>
-        internal override AsyncCallbackRequest GenerateToonLitImage(IToonLitConvertSettings settings, System.Action<Texture2D> completion)
-        {
-            var main = DisposableObject.New(MainBake(Material, 0));
-            return EmissionBake(main.Object, Material, settings, (texture) =>
-            {
-                main.Dispose();
-                completion?.Invoke(texture);
-            });
         }
 
         /// <summary>
@@ -528,12 +581,24 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
         }
 
-        private static void DestroyNonAssetTexture(Texture texture)
+        /// <summary>
+        /// Destroys a texture made for a bake. A texture of the source material is kept: the loader returns non-asset textures
+        /// (e.g. textures generated by other tools at build time) as they are, so they are not copies to destroy.
+        /// </summary>
+        private static void DestroyBakeTexture(Texture texture, Material source)
         {
-            if (texture != null && string.IsNullOrEmpty(AssetDatabase.GetAssetPath(texture)))
+            if (texture == null || !string.IsNullOrEmpty(AssetDatabase.GetAssetPath(texture)))
             {
-                Object.DestroyImmediate(texture);
+                return;
             }
+            foreach (var name in source.GetTexturePropertyNames())
+            {
+                if (source.GetTexture(name) == texture)
+                {
+                    return;
+                }
+            }
+            Object.DestroyImmediate(texture);
         }
 
         private static void AdjustEmissionTextureST(Material baker, string texName, Material source)
@@ -785,11 +850,11 @@ namespace KRT.VRCQuestTools.Models.Unity
                 {
                     RenderTexture.active = activeRT;
                     Object.DestroyImmediate(hsvgMaterial);
-                    DestroyNonAssetTexture(srcTexture);
-                    DestroyNonAssetTexture(srcMain2);
-                    DestroyNonAssetTexture(srcMain3);
-                    DestroyNonAssetTexture(srcMask2);
-                    DestroyNonAssetTexture(srcMask3);
+                    DestroyBakeTexture(srcTexture, material);
+                    DestroyBakeTexture(srcMain2, material);
+                    DestroyBakeTexture(srcMain3, material);
+                    DestroyBakeTexture(srcMask2, material);
+                    DestroyBakeTexture(srcMask3, material);
                 }
             }
         }
@@ -799,7 +864,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// </summary>
         /// <param name="main">Baked main texture.</param>
         /// <param name="material">Material to bake.</param>
-        private AsyncCallbackRequest EmissionBake(RenderTexture main, Material material, IToonLitConvertSettings settings, System.Action<Texture2D> completion)
+        /// <param name="request">Albedo bake request.</param>
+        /// <param name="completion">Completion action.</param>
+        private AsyncCallbackRequest EmissionBake(RenderTexture main, Material material, AlbedoBakeRequest request, System.Action<Texture2D> completion)
         {
             var mats = new[] { material };
             var emissionMap = MaterialEditor.GetMaterialProperty(mats, "_EmissionMap");
@@ -809,16 +876,37 @@ namespace KRT.VRCQuestTools.Models.Unity
             var emission2ndBlendMask = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndBlendMask");
             var emission2ndGradTex = MaterialEditor.GetMaterialProperty(mats, "_Emission2ndGradTex");
 
-            // Check platform override settings from source textures used in baking
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(
-                emissionMap.textureValue,
-                emissionBlendMask.textureValue,
-                emissionGradTex.textureValue,
-                emission2ndMap.textureValue,
-                emission2ndBlendMask.textureValue,
-                emission2ndGradTex.textureValue);
+            // Check platform override settings from source textures used in baking: the main textures, whose overrides
+            // also size the albedo without emission, and the textures of enabled emission layers. Textures of disabled
+            // emission layers (e.g. emission excluded from the albedo) are not baked.
+            var bakedTextures = new List<Texture>(9);
+            if (Material.mainTexture != null)
+            {
+                bakedTextures.Add(Material.mainTexture);
+            }
+            if (UseMain2ndTex && Main2ndTex != null)
+            {
+                bakedTextures.Add(Main2ndTex);
+            }
+            if (UseMain3rdTex && Main3rdTex != null)
+            {
+                bakedTextures.Add(Main3rdTex);
+            }
+            if (UseEmission)
+            {
+                bakedTextures.Add(emissionMap.textureValue);
+                bakedTextures.Add(emissionBlendMask.textureValue);
+                bakedTextures.Add(emissionGradTex.textureValue);
+            }
+            if (UseEmission2nd)
+            {
+                bakedTextures.Add(emission2ndMap.textureValue);
+                bakedTextures.Add(emission2ndBlendMask.textureValue);
+                bakedTextures.Add(emission2ndGradTex.textureValue);
+            }
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(bakedTextures.ToArray());
 
-            var maxTextureSize = platformOverride?.MaxTextureSize ?? (int)settings.MaxTextureSize;
+            var maxTextureSize = platformOverride?.MaxTextureSize ?? (int)request.MaxTextureSize;
             var width = main.width;
             var height = main.height;
             if (maxTextureSize > 0)
@@ -827,30 +915,43 @@ namespace KRT.VRCQuestTools.Models.Unity
                 height = System.Math.Min(maxTextureSize, height);
             }
 
+            using (var loadedTextures = new CompositeDisposable())
             using (var baker = DisposableObject.New(Object.Instantiate(material)))
-            using (var srcEmissionMap = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emissionMap.textureValue)))
-            using (var srcEmissionBlendMask = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emissionBlendMask.textureValue)))
-            using (var srcEmissionGradTex = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emissionGradTex.textureValue)))
-            using (var srcEmission2ndMap = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emission2ndMap.textureValue)))
-            using (var srcEmission2ndBlendMask = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emission2ndBlendMask.textureValue)))
-            using (var srcEmission2ndGradTex = DisposableObject.New(TextureUtility.LoadUncompressedTexture(emission2ndGradTex.textureValue)))
             {
+                // The loader returns non-asset textures as they are, so dispose only the copies it makes.
+                Texture LoadForBake(Texture texture)
+                {
+                    var loaded = TextureUtility.LoadUncompressedTexture(texture);
+                    if (loaded != texture)
+                    {
+                        loadedTextures.Add(DisposableObject.New(loaded));
+                    }
+                    return loaded;
+                }
+
+                var srcEmissionMap = LoadForBake(emissionMap.textureValue);
+                var srcEmissionBlendMask = LoadForBake(emissionBlendMask.textureValue);
+                var srcEmissionGradTex = LoadForBake(emissionGradTex.textureValue);
+                var srcEmission2ndMap = LoadForBake(emission2ndMap.textureValue);
+                var srcEmission2ndBlendMask = LoadForBake(emission2ndBlendMask.textureValue);
+                var srcEmission2ndGradTex = LoadForBake(emission2ndGradTex.textureValue);
+
                 var lilBaker = Shader.Find("Hidden/VRCQuestTools/lilToon");
                 baker.Object.parent = null;
                 baker.Object.shader = lilBaker;
-                baker.Object.SetFloat("_VQT_MainTexBrightness", settings.MainTextureBrightness);
-                baker.Object.SetFloat("_VQT_GenerateShadow", settings.GenerateShadowFromNormalMap ? 1 : 0);
+                baker.Object.SetFloat("_VQT_MainTexBrightness", request.Brightness);
+                baker.Object.SetFloat("_VQT_GenerateShadow", request.ShadeFromNormalMap ? 1 : 0);
                 baker.Object.mainTexture = main;
                 baker.Object.mainTextureOffset = new Vector2(0.0f, 0.0f);
                 baker.Object.mainTextureScale = new Vector2(1.0f, 1.0f);
                 baker.Object.color = Color.white;
 
-                baker.Object.SetTexture(emissionMap.name, srcEmissionMap.Object);
-                baker.Object.SetTexture(emissionBlendMask.name, srcEmissionBlendMask.Object);
-                baker.Object.SetTexture(emissionGradTex.name, srcEmissionGradTex.Object);
-                baker.Object.SetTexture(emission2ndMap.name, srcEmission2ndMap.Object);
-                baker.Object.SetTexture(emission2ndBlendMask.name, srcEmission2ndBlendMask.Object);
-                baker.Object.SetTexture(emission2ndGradTex.name, srcEmission2ndGradTex.Object);
+                baker.Object.SetTexture(emissionMap.name, srcEmissionMap);
+                baker.Object.SetTexture(emissionBlendMask.name, srcEmissionBlendMask);
+                baker.Object.SetTexture(emissionGradTex.name, srcEmissionGradTex);
+                baker.Object.SetTexture(emission2ndMap.name, srcEmission2ndMap);
+                baker.Object.SetTexture(emission2ndBlendMask.name, srcEmission2ndBlendMask);
+                baker.Object.SetTexture(emission2ndGradTex.name, srcEmission2ndGradTex);
 
                 // Adjust emission UV tiling relative to main UV tiling.
                 // The baked texture is rendered at runtime by Toon Lit using the original

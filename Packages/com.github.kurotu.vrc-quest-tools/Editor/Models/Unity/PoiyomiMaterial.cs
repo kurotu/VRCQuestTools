@@ -11,7 +11,7 @@ namespace KRT.VRCQuestTools.Models.Unity
     /// <summary>
     /// Represents Poiyomi shader material.
     /// </summary>
-    internal class PoiyomiMaterial : StandardMaterial, IToonStandardConvertable
+    internal partial class PoiyomiMaterial : StandardMaterial
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="PoiyomiMaterial"/> class.
@@ -23,7 +23,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
-        internal override Shader ToonLitBakeShader => Shader.Find("Hidden/VRCQuestTools/Poiyomi");
+        internal override Shader AlbedoBakeShader => Shader.Find("Hidden/VRCQuestTools/Poiyomi");
 
         /// <inheritdoc/>
         internal override Vector2 MainTextureScale
@@ -450,9 +450,19 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimWidth => GetFloatProperty(RimProp("Width"));
 
         /// <summary>
-        /// Gets rim sharpness (style 0 only, Range 0-1).
+        /// Gets rim sharpness (style 0 only, Range 0-1). Poiyomi 10 replaced it with <see cref="RimBlur"/>.
         /// </summary>
         internal float RimSharpness => GetFloatProperty(RimProp("Sharpness"));
+
+        /// <summary>
+        /// Gets whether the material has <see cref="RimSharpness"/>, that is, Poiyomi 9 or earlier.
+        /// </summary>
+        /// <remarks>
+        /// The version is told by the shader of the material, not by the installed Poiyomi package: Poiyomi 10 still ships
+        /// the 9.3 shaders as "Old Versions", a locked shader keeps the version it was locked with, and Poiyomi imported
+        /// from a unitypackage has no package version. A locked shader keeps the value properties of an enabled rim.
+        /// </remarks>
+        internal bool HasRimSharpness => Material.HasProperty(RimProp("Sharpness"));
 
         // ---- Style 1 (UTS2) ----
 
@@ -484,7 +494,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimBorder => GetFloatProperty(RimProp("Border"));
 
         /// <summary>
-        /// Gets rim blur/softness (style 2 only, Range 0-1).
+        /// Gets rim blur/softness (style 2, and style 0 since Poiyomi 10, Range 0-1).
         /// </summary>
         internal float RimBlur => GetFloatProperty(RimProp("Blur"));
 
@@ -665,6 +675,26 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets roughness source channel index.
         /// </summary>
         internal float MetallicMapsRoughnessChannel => GetFloatProperty("_MochieMetallicMapsRoughnessChannel");
+
+        /// <summary>
+        /// Gets a value indicating whether the Mochie metallic is inverted after the map is multiplied.
+        /// </summary>
+        internal bool MetallicMapInvert => GetFloatProperty("_MochieMetallicMapInvert") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the Mochie smoothness is inverted after the map is multiplied.
+        /// </summary>
+        internal bool RoughnessMapInvert => GetFloatProperty("_MochieRoughnessMapInvert") > 0.5f;
+
+        /// <summary>
+        /// Gets the Mochie reflection visibility.
+        /// </summary>
+        internal float MochieReflectionStrength => GetFloatProperty("_MochieReflectionStrength", 1.0f);
+
+        /// <summary>
+        /// Gets the Mochie specular visibility.
+        /// </summary>
+        internal float MochieSpecularStrength => GetFloatProperty("_MochieSpecularStrength", 1.0f);
 
         /// <summary>
         /// Gets the AO (Ambient Occlusion) packed texture.

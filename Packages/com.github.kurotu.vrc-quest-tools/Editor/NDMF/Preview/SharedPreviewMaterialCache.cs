@@ -104,7 +104,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 }
             }
 
-            var generatedMaterialsToDestroy = new List<Material>();
+            var generatedMaterialsToDestroy = new List<(Material Material, HashSet<Texture> SourceTextures)>();
             try
             {
                 if (materialsToConvert.Count > 0)
@@ -129,7 +129,7 @@ namespace KRT.VRCQuestTools.Ndmf
 
                                 if (convertedMaterials.TryGetValue(representativeMaterial, out var generatedMaterial) && generatedMaterial != null && generatedMaterial != existingEntry.Material)
                                 {
-                                    generatedMaterialsToDestroy.Add(generatedMaterial);
+                                    generatedMaterialsToDestroy.Add((generatedMaterial, CollectTextures(representativeMaterial)));
                                 }
 
                                 continue;
@@ -140,7 +140,7 @@ namespace KRT.VRCQuestTools.Ndmf
                                 continue;
                             }
 
-                            var entry = new CacheEntry(convertedMaterial);
+                            var entry = new CacheEntry(convertedMaterial, CollectTextures(representativeMaterial));
                             Entries[key] = entry;
                             acquiredEntries[key] = entry;
                             foreach (var original in groupedOriginalMaterials[key])
@@ -158,9 +158,9 @@ namespace KRT.VRCQuestTools.Ndmf
             }
             finally
             {
-                foreach (var material in generatedMaterialsToDestroy)
+                foreach (var (material, sourceTextures) in generatedMaterialsToDestroy)
                 {
-                    DestroyConvertedMaterial(material);
+                    DestroyConvertedMaterial(material, sourceTextures);
                 }
             }
 
@@ -181,7 +181,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 return;
             }
 
-            var materialsToDestroy = new List<Material>();
+            var entriesToDestroy = new List<CacheEntry>();
             lock (SyncRoot)
             {
                 foreach (var (key, entry) in acquiredEntries)
@@ -196,7 +196,7 @@ namespace KRT.VRCQuestTools.Ndmf
                         {
                             Entries.Remove(key);
                         }
-                        materialsToDestroy.Add(entry.Material);
+                        entriesToDestroy.Add(entry);
                         var materialName = entry.Material != null ? entry.Material.name : "<null>";
                         var materialId = entry.Material != null ? ObjectIdentity.GetId(entry.Material).ToString() : "<null>";
                         Logger.LogDebug($"Cache entry released for converted material: {materialName} (id:{materialId}). Reference count reached zero; scheduled for destruction.");
@@ -204,13 +204,14 @@ namespace KRT.VRCQuestTools.Ndmf
                 }
             }
 
-            foreach (var material in materialsToDestroy)
+            foreach (var entry in entriesToDestroy)
             {
+                var material = entry.Material;
                 var matName = material != null ? material.name : "<null>";
                 var matId = material != null ? ObjectIdentity.GetId(material).ToString() : "<null>";
                 var assetPath = material != null ? AssetDatabase.GetAssetPath(material) : string.Empty;
                 Logger.LogDebug($"Destroying converted material: {matName} (id:{matId}). AssetPath: {assetPath}");
-                DestroyConvertedMaterial(material);
+                DestroyConvertedMaterial(material, entry.SourceTextures);
                 Logger.LogDebug($"Destroyed cached converted material: {matName} (id:{matId})");
             }
 
@@ -308,10 +309,34 @@ namespace KRT.VRCQuestTools.Ndmf
         }
 
         /// <summary>
+        /// Collects the textures of a source material, which a conversion may assign to its output as they are.
+        /// </summary>
+        private static HashSet<Texture> CollectTextures(Material material)
+        {
+            var textures = new HashSet<Texture>();
+            if (material == null)
+            {
+                return textures;
+            }
+
+            foreach (var propertyName in material.GetTexturePropertyNames())
+            {
+                var texture = material.GetTexture(propertyName);
+                if (texture != null)
+                {
+                    textures.Add(texture);
+                }
+            }
+            return textures;
+        }
+
+        /// <summary>
         /// Destroy an in-memory converted material and its non-asset textures.
         /// Only destroys objects that are not referenced by assets on disk (AssetDatabase.GetAssetPath returns empty).
+        /// Textures of the source material are borrowed, not owned: conversion without texture generation assigns them
+        /// as they are, and they may be generated by other tools, so they are never destroyed here.
         /// </summary>
-        private static void DestroyConvertedMaterial(Material material)
+        private static void DestroyConvertedMaterial(Material material, ICollection<Texture> sourceTextures)
         {
             if (material == null)
             {
@@ -350,7 +375,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     continue;
                 }
 
-                if (IsTextureReferencedInCache(texture))
+                if (sourceTextures.Contains(texture) || IsTextureReferencedInCache(texture))
                 {
                     continue;
                 }
@@ -375,9 +400,11 @@ namespace KRT.VRCQuestTools.Ndmf
             /// Reference count starts at 1 for a newly created entry.
             /// </summary>
             /// <param name="material">Converted material instance.</param>
-            public CacheEntry(Material material)
+            /// <param name="sourceTextures">Textures of the source material, which the cache does not own.</param>
+            public CacheEntry(Material material, HashSet<Texture> sourceTextures)
             {
                 Material = material;
+                SourceTextures = sourceTextures;
                 ReferenceCount = 1;
             }
 
@@ -385,6 +412,12 @@ namespace KRT.VRCQuestTools.Ndmf
             /// Gets the converted (shared) material instance.
             /// </summary>
             public Material Material { get; private set; }
+
+            /// <summary>
+            /// Gets the textures of the source material at conversion time, which must not be destroyed with the
+            /// converted material.
+            /// </summary>
+            public HashSet<Texture> SourceTextures { get; private set; }
 
             /// <summary>
             /// Gets or sets the number of active leases holding this converted material.
