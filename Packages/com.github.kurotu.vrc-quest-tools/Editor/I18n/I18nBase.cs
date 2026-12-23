@@ -272,6 +272,10 @@ namespace KRT.VRCQuestTools.I18n
         internal string PlatformComponentRemoverEditorComponentSettingsTooltip => GetText("PlatformComponentRemoverEditorComponentSettingsTooltip");
         internal string PlatformComponentRemoverEditorCheckboxPCTooltip => GetText("PlatformComponentRemoverEditorCheckboxPCTooltip");
         internal string PlatformComponentRemoverEditorCheckboxMobileTooltip => GetText("PlatformComponentRemoverEditorCheckboxMobileTooltip");
+        internal string PlatformComponentEnablerEditorDescription => GetText("PlatformComponentEnablerEditorDescription");
+        internal string PlatformComponentEnablerEditorComponentSettingsLabel => GetText("PlatformComponentEnablerEditorComponentSettingsLabel");
+        internal string PlatformComponentEnablerEditorComponentSettingsTooltip => GetText("PlatformComponentEnablerEditorComponentSettingsTooltip");
+        internal string PlatformComponentEnablerEditorCheckboxMobileTooltip => GetText("PlatformComponentEnablerEditorCheckboxMobileTooltip");
         internal string ComponentLabel => GetText("ComponentLabel");
 
         // Avatar Dynamics Migration
