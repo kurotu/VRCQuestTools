@@ -1,4 +1,4 @@
-// <copyright file="VrcFuryMaterialCloningPatch.cs" company="kurotu">
+// <copyright file="VRCFuryMaterialCloningPatch.cs" company="kurotu">
 // Copyright (c) kurotu.
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
@@ -17,7 +17,7 @@ namespace KRT.VRCQuestTools.Ndmf
     /// VRCFury does not register these copies in NDMF's ObjectRegistry, so per-material conversion
     /// settings and material swaps would otherwise fail to match the build-time materials.
     /// </summary>
-    internal static class VrcFuryMaterialCloningPatch
+    internal static class VRCFuryMaterialCloningPatch
     {
         private const string HarmonyId = "com.github.kurotu.vrc-quest-tools.vrcfury-material-cloning";
         private const string TargetTypeName = "VF.Utils.ObjectExtensions";
@@ -68,6 +68,14 @@ namespace KRT.VRCQuestTools.Ndmf
             return material;
         }
 
+        /// <summary>
+        /// Clears clone provenance after the Optimizing conversion pass.
+        /// </summary>
+        internal static void ClearSources()
+        {
+            Sources.Clear();
+        }
+
         [InitializeOnLoadMethod]
         private static void Initialize()
         {
@@ -88,7 +96,7 @@ namespace KRT.VRCQuestTools.Ndmf
 
                 // The non-generic provenance hook is called when VRCFury registers a cloned asset.
                 var harmony = new Harmony(HarmonyId);
-                harmony.Patch(method, postfix: new HarmonyMethod(typeof(VrcFuryMaterialCloningPatch), nameof(MarkClonedFromPostfix)));
+                harmony.Patch(method, postfix: new HarmonyMethod(typeof(VRCFuryMaterialCloningPatch), nameof(MarkClonedFromPostfix)));
                 AssemblyReloadEvents.beforeAssemblyReload += () => harmony.UnpatchAll(HarmonyId);
                 EditorApplication.update += PruneDestroyedMaterials;
             }

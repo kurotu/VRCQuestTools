@@ -32,6 +32,7 @@ namespace KRT.VRCQuestTools.Ndmf
         [TearDown]
         public void TearDown()
         {
+            VRCFuryMaterialCloningPatch.ClearSources();
             builder?.Destroy();
             builder = null;
             foreach (var obj in objects)
@@ -53,8 +54,8 @@ namespace KRT.VRCQuestTools.Ndmf
             var clone = CreateMaterial();
             var anotherClone = CreateMaterial();
             var unrelated = CreateMaterial();
-            VrcFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
-            VrcFuryMaterialCloningPatch.MarkClonedFromPostfix(anotherClone, clone);
+            VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
+            VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(anotherClone, clone);
             var mesh = new Mesh();
             objects.Add(mesh);
             var renderer = builder.AddSkinnedMeshRenderer("Body", mesh, clone, anotherClone, unrelated);
@@ -107,7 +108,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 originalMaterial = source,
                 replacementMaterial = replacement,
             });
-            VrcFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, intermediate);
+            VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, intermediate);
             using (new ObjectRegistryScope(new ObjectRegistry(builder.Root.transform)))
             {
                 ObjectRegistry.RegisterReplacedObject(source, intermediate);
@@ -115,6 +116,67 @@ namespace KRT.VRCQuestTools.Ndmf
             }
 
             Assert.AreSame(replacement, swap.materialMappings.Single(m => m.originalMaterial == clone).replacementMaterial);
+        }
+
+        /// <summary>Settings survive a registered NDMF replacement of a VRCFury clone.</summary>
+        [Test]
+        public void SettingsFollowNdmfReplacementOfVrcFuryClone()
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var clone = CreateMaterial();
+            var replaced = CreateMaterial();
+            var mesh = new Mesh();
+            objects.Add(mesh);
+            builder.AddSkinnedMeshRenderer("Body", mesh, replaced);
+            var settings = builder.Root.AddComponent<AvatarConverterSettings>();
+            settings.defaultMaterialConvertSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max256x256 };
+            var customSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max1024x1024 };
+            settings.additionalMaterialConvertSettings = new[]
+            {
+                new AdditionalMaterialConvertSettings
+                {
+                    targetMaterial = source,
+                    materialConvertSettings = customSettings,
+                },
+            };
+
+            VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
+            using (new ObjectRegistryScope(new ObjectRegistry(builder.Root.transform)))
+            {
+                ObjectRegistry.RegisterReplacedObject(clone, replaced);
+                AvatarConverterPassUtility.TrackObjectRegistryForMaterialConversion(builder.AvatarDescriptor);
+            }
+
+            var converter = new AvatarConverter(new MaterialWrapperBuilder());
+            var map = converter.CreateMaterialConvertSettingsMap(builder.Root, new[] { replaced });
+            Assert.AreSame(customSettings, map[replaced]);
+        }
+
+        /// <summary>Clone records are cleared even when the Optimizing pass skips conversion.</summary>
+        /// <param name="hasSettings">Whether to skip because conversion is assigned to Transforming.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SkippedOptimizingPassClearsCloneProvenance(bool hasSettings)
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var clone = CreateMaterial();
+            if (hasSettings)
+            {
+                var settings = builder.Root.AddComponent<AvatarConverterSettings>();
+                settings.ndmfPhase = AvatarConverterNdmfPhase.Transforming;
+            }
+
+            VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
+            Assert.AreEqual(source, VRCFuryMaterialCloningPatch.GetOriginalMaterial(clone));
+
+            var context = new BuildContext(builder.Root, null);
+            using (new ObjectRegistryScope(context.ObjectRegistry))
+            {
+                AvatarConverterOptimizingPass.Instance.RunForTest(context);
+                Assert.AreEqual(clone, VRCFuryMaterialCloningPatch.GetOriginalMaterial(clone));
+            }
         }
 
         /// <summary>Validates the real optional Harmony hook when VRCFury is installed.</summary>
@@ -141,7 +203,7 @@ namespace KRT.VRCQuestTools.Ndmf
             var clone = (Material)cloneMethod.MakeGenericMethod(typeof(Material)).Invoke(null, new object[] { source, true });
             objects.Add(clone);
             Assert.AreNotSame(source, clone);
-            Assert.AreSame(source, VrcFuryMaterialCloningPatch.GetOriginalMaterial(clone));
+            Assert.AreSame(source, VRCFuryMaterialCloningPatch.GetOriginalMaterial(clone));
         }
 
         /// <summary>Preserves the source when a cloned material is saved as a controller sub-asset and imported.</summary>
@@ -154,13 +216,13 @@ namespace KRT.VRCQuestTools.Ndmf
             {
                 var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
                 var clone = new Material(source) { name = "GeneratedMaterial" };
-                VrcFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
+                VRCFuryMaterialCloningPatch.MarkClonedFromPostfix(clone, source);
                 AssetDatabase.AddObjectToAsset(clone, controller);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 var saved = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Single();
                 Assert.AreEqual(clone, saved);
-                Assert.AreEqual(source, VrcFuryMaterialCloningPatch.GetOriginalMaterial(saved));
+                Assert.AreEqual(source, VRCFuryMaterialCloningPatch.GetOriginalMaterial(saved));
             }
             finally
             {

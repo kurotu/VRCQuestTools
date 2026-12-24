@@ -121,7 +121,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 var newAdditionalMappings = new List<AdditionalMaterialConvertSettings>();
                 foreach (var material in currentMaterials)
                 {
-                    var original = VrcFuryMaterialCloningPatch.GetOriginalMaterial(material);
+                    var original = VRCFuryMaterialCloningPatch.GetOriginalMaterial(material);
                     if (material == original)
                     {
                         continue;
@@ -158,7 +158,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 var newMappings = new List<MaterialSwap.MaterialMapping>();
                 foreach (var material in currentMaterials)
                 {
-                    var original = VrcFuryMaterialCloningPatch.GetOriginalMaterial(material);
+                    var original = VRCFuryMaterialCloningPatch.GetOriginalMaterial(material);
                     if (material == original)
                     {
                         continue;
