@@ -108,7 +108,8 @@ namespace KRT.VRCQuestTools.Ndmf
         /// <summary>
         /// Track object registry then add as new settings.
         /// </summary>
-        private static void TrackObjectRegistryForMaterialConversion(VRCAvatarDescriptor avatarDescriptor)
+        /// <param name="avatarDescriptor">The avatar descriptor.</param>
+        internal static void TrackObjectRegistryForMaterialConversion(VRCAvatarDescriptor avatarDescriptor)
         {
             var avatar = new VRChatAvatar(avatarDescriptor);
             var currentMaterials = avatar.Materials;
@@ -120,7 +121,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 var newAdditionalMappings = new List<AdditionalMaterialConvertSettings>();
                 foreach (var material in currentMaterials)
                 {
-                    var original = (Material)NdmfObjectRegistry.GetReference(material).Object;
+                    var original = VRCFuryMaterialCloningPatch.GetOriginalMaterial(material);
                     if (material == original)
                     {
                         continue;
@@ -142,7 +143,11 @@ namespace KRT.VRCQuestTools.Ndmf
             }
         }
 
-        private static void TrackObjectRegistryForMaterialSwaps(VRCAvatarDescriptor avatarDescriptor)
+        /// <summary>
+        /// Tracks source material references for VQT material swaps.
+        /// </summary>
+        /// <param name="avatarDescriptor">The avatar descriptor.</param>
+        internal static void TrackObjectRegistryForMaterialSwaps(VRCAvatarDescriptor avatarDescriptor)
         {
             var avatar = new VRChatAvatar(avatarDescriptor);
             var currentMaterials = avatar.Materials;
@@ -153,7 +158,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 var newMappings = new List<MaterialSwap.MaterialMapping>();
                 foreach (var material in currentMaterials)
                 {
-                    var original = (Material)NdmfObjectRegistry.GetReference(material).Object;
+                    var original = VRCFuryMaterialCloningPatch.GetOriginalMaterial(material);
                     if (material == original)
                     {
                         continue;

@@ -22,14 +22,21 @@ namespace KRT.VRCQuestTools.Ndmf
         /// <inheritdoc/>
         protected override void Execute(BuildContext context)
         {
-            if (!AvatarConverterPassUtility.HasMaterialOperatorComponents(context.AvatarRootObject))
+            try
             {
-                return;
-            }
+                if (!AvatarConverterPassUtility.HasMaterialOperatorComponents(context.AvatarRootObject))
+                {
+                    return;
+                }
 
-            if (AvatarConverterPassUtility.ResolveAvatarConverterNdmfPhase(context.AvatarRootObject) == Models.AvatarConverterNdmfPhase.Optimizing)
+                if (AvatarConverterPassUtility.ResolveAvatarConverterNdmfPhase(context.AvatarRootObject) == Models.AvatarConverterNdmfPhase.Optimizing)
+                {
+                    AvatarConverterPassUtility.ConvertAvatarInPass(context);
+                }
+            }
+            finally
             {
-                AvatarConverterPassUtility.ConvertAvatarInPass(context);
+                VRCFuryMaterialCloningPatch.ClearSources();
             }
         }
     }
