@@ -36,7 +36,7 @@ namespace KRT.VRCQuestTools.Ndmf
             }
             finally
             {
-                VRCFuryMaterialCloningPatch.ClearSources();
+                MaterialOriginTracker.Clear();
             }
         }
     }

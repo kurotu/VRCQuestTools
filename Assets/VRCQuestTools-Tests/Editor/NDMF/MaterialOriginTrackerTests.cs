@@ -1,0 +1,211 @@
+// <copyright file="MaterialOriginTrackerTests.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
+using System.Collections.Generic;
+using System.Linq;
+using KRT.VRCQuestTools.Components;
+using KRT.VRCQuestTools.Models;
+using KRT.VRCQuestTools.Models.Unity;
+using KRT.VRCQuestTools.Models.VRChat;
+using nadena.dev.ndmf;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace KRT.VRCQuestTools.Ndmf
+{
+    /// <summary>
+    /// Tests for <see cref="MaterialOriginTracker"/> and the conversion settings which follow it.
+    /// </summary>
+    public class MaterialOriginTrackerTests
+    {
+        private readonly List<Object> objects = new List<Object>();
+        private NdmfTestAvatarBuilder builder;
+
+        /// <summary>Destroys the temporary test assets.</summary>
+        [TearDown]
+        public void TearDown()
+        {
+            MaterialOriginTracker.Clear();
+            builder?.Destroy();
+            builder = null;
+            foreach (var obj in objects)
+            {
+                Object.DestroyImmediate(obj);
+            }
+
+            objects.Clear();
+        }
+
+        /// <summary>Per-material settings survive cloning; unrelated materials keep the default.</summary>
+        /// <param name="onRoot">Whether the additional settings are attached to the root.</param>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SettingsFollowClones(bool onRoot)
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var clone = CreateMaterial();
+            var anotherClone = CreateMaterial();
+            var unrelated = CreateMaterial();
+            MaterialOriginTracker.RegisterClone(clone, source);
+            MaterialOriginTracker.RegisterClone(anotherClone, clone);
+            var mesh = new Mesh();
+            objects.Add(mesh);
+            var renderer = builder.AddSkinnedMeshRenderer("Body", mesh, clone, anotherClone, unrelated);
+            var settings = builder.Root.AddComponent<AvatarConverterSettings>();
+            var defaultSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max256x256 };
+            settings.defaultMaterialConvertSettings = defaultSettings;
+            var customSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max1024x1024 };
+            var additional = new AdditionalMaterialConvertSettings
+            {
+                targetMaterial = source,
+                materialConvertSettings = customSettings,
+            };
+            if (onRoot)
+            {
+                settings.additionalMaterialConvertSettings = new[] { additional };
+            }
+            else
+            {
+                var childSettings = renderer.gameObject.AddComponent<MaterialConversionSettings>();
+                childSettings.additionalMaterialConvertSettings = new[] { additional };
+            }
+
+            using (new ObjectRegistryScope(new ObjectRegistry(builder.Root.transform)))
+            {
+                AvatarConverterPassUtility.TrackObjectRegistryForMaterialConversion(builder.AvatarDescriptor);
+            }
+
+            var converter = new AvatarConverter(new MaterialWrapperBuilder());
+            var map = converter.CreateMaterialConvertSettingsMap(builder.Root, new[] { clone, anotherClone, unrelated });
+            Assert.AreSame(customSettings, map[clone]);
+            Assert.AreSame(customSettings, map[anotherClone]);
+            Assert.AreSame(defaultSettings, map[unrelated]);
+        }
+
+        /// <summary>Preserves replacement settings across both NDMF replacements and registered clones.</summary>
+        [Test]
+        public void MaterialSwapFollowsNdmfReplacementAndClone()
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var intermediate = CreateMaterial();
+            var clone = CreateMaterial();
+            var mesh = new Mesh();
+            objects.Add(mesh);
+            builder.AddSkinnedMeshRenderer("Body", mesh, clone);
+            var replacement = CreateMaterial();
+            var swap = builder.Root.AddComponent<MaterialSwap>();
+            swap.materialMappings.Add(new MaterialSwap.MaterialMapping
+            {
+                originalMaterial = source,
+                replacementMaterial = replacement,
+            });
+            MaterialOriginTracker.RegisterClone(clone, intermediate);
+            using (new ObjectRegistryScope(new ObjectRegistry(builder.Root.transform)))
+            {
+                ObjectRegistry.RegisterReplacedObject(source, intermediate);
+                AvatarConverterPassUtility.TrackObjectRegistryForMaterialSwaps(builder.AvatarDescriptor);
+            }
+
+            Assert.AreSame(replacement, swap.materialMappings.Single(m => m.originalMaterial == clone).replacementMaterial);
+        }
+
+        /// <summary>Settings survive a registered NDMF replacement of a clone.</summary>
+        [Test]
+        public void SettingsFollowNdmfReplacementOfClone()
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var clone = CreateMaterial();
+            var replaced = CreateMaterial();
+            var mesh = new Mesh();
+            objects.Add(mesh);
+            builder.AddSkinnedMeshRenderer("Body", mesh, replaced);
+            var settings = builder.Root.AddComponent<AvatarConverterSettings>();
+            settings.defaultMaterialConvertSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max256x256 };
+            var customSettings = new ToonStandardConvertSettings { maxTextureSize = TextureSizeLimit.Max1024x1024 };
+            settings.additionalMaterialConvertSettings = new[]
+            {
+                new AdditionalMaterialConvertSettings
+                {
+                    targetMaterial = source,
+                    materialConvertSettings = customSettings,
+                },
+            };
+
+            MaterialOriginTracker.RegisterClone(clone, source);
+            using (new ObjectRegistryScope(new ObjectRegistry(builder.Root.transform)))
+            {
+                ObjectRegistry.RegisterReplacedObject(clone, replaced);
+                AvatarConverterPassUtility.TrackObjectRegistryForMaterialConversion(builder.AvatarDescriptor);
+            }
+
+            var converter = new AvatarConverter(new MaterialWrapperBuilder());
+            var map = converter.CreateMaterialConvertSettingsMap(builder.Root, new[] { replaced });
+            Assert.AreSame(customSettings, map[replaced]);
+        }
+
+        /// <summary>Clone records are cleared even when the Optimizing pass skips conversion.</summary>
+        /// <param name="hasSettings">Whether to skip because conversion is assigned to Transforming.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SkippedOptimizingPassClearsCloneProvenance(bool hasSettings)
+        {
+            builder = new NdmfTestAvatarBuilder();
+            var source = CreateMaterial();
+            var clone = CreateMaterial();
+            if (hasSettings)
+            {
+                var settings = builder.Root.AddComponent<AvatarConverterSettings>();
+                settings.ndmfPhase = AvatarConverterNdmfPhase.Transforming;
+            }
+
+            MaterialOriginTracker.RegisterClone(clone, source);
+            Assert.AreEqual(source, MaterialOriginTracker.GetOriginalMaterial(clone));
+
+            var context = new BuildContext(builder.Root, null);
+            using (new ObjectRegistryScope(context.ObjectRegistry))
+            {
+                AvatarConverterOptimizingPass.Instance.RunForTest(context);
+                Assert.AreEqual(clone, MaterialOriginTracker.GetOriginalMaterial(clone));
+            }
+        }
+
+        /// <summary>Preserves the source when a cloned material is saved as a controller sub-asset and imported.</summary>
+        [Test]
+        public void CloneProvenanceSurvivesControllerSubAssetImport()
+        {
+            var path = $"Assets/test_tmp_{GUID.Generate()}.controller";
+            var source = CreateMaterial();
+            try
+            {
+                var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
+                var clone = new Material(source) { name = "GeneratedMaterial" };
+                MaterialOriginTracker.RegisterClone(clone, source);
+                AssetDatabase.AddObjectToAsset(clone, controller);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var saved = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Single();
+                Assert.AreEqual(clone, saved);
+                Assert.AreEqual(source, MaterialOriginTracker.GetOriginalMaterial(saved));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        private Material CreateMaterial()
+        {
+            var material = new Material(Shader.Find("Standard")) { name = "SameName" };
+            objects.Add(material);
+            return material;
+        }
+    }
+}
