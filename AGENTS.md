@@ -12,6 +12,21 @@ In a freshly created worktree or clone, run the `worktree-setup` skill (VPM pack
 
 Note: When you need to execute `npm` and `npx`, use `pnpm` and `pnpm dlx` instead.
 
+### Cloud / headless Linux (no local Unity Editor)
+
+The `uloop-*` skills need a running editor. In Claude Code cloud environments, use the Docker-based script instead. It installs what is missing (Unity image, Android/iOS Build Support, vrc-get, VPM packages, astcenc) by itself.
+
+| Command | Description |
+|---------|-------------|
+| `scripts/unity-docker.sh test` | Run all EditMode tests with the Windows build target |
+| `scripts/unity-docker.sh test --target android` | Same with the Android build target (`ios` for iOS) |
+| `scripts/unity-docker.sh test -testFilter <regex>` | Run matching tests only |
+| `scripts/unity-docker.sh run [--target <target>] -executeMethod <method> -quit` | Run any batch mode command |
+
+- `UNITY_EMAIL` and `UNITY_PASSWORD` must be set in the environment.
+- The first run takes about 4 minutes, so run it with a timeout of 10 minutes. Results are in `Artifacts/editmode-results.xml`, the Editor log in `Logs/unity-docker.log`.
+- Tests for NDMF, lilToon, etc. are skipped unless the packages are installed. To run them, add the VPM repositories and packages in the same way as the `test` job of `.github/workflows/build.yml` (`vrc-get repo add`, `scripts/vrc-get-install.sh`), preferably in a copy of the project. Do not commit the resulting `Packages/*.json` changes.
+
 ### Lint
 
 | Command | Description |
@@ -19,7 +34,7 @@ Note: When you need to execute `npm` and `npx`, use `pnpm` and `pnpm dlx` instea
 | `pwsh scripts/lint.ps1` | Lint on Windows (builds .sln then checks VRCQuestTools*.csproj) |
 | `bash scripts/lint.sh` | Lint on Linux CI |
 
-### Fallback (no Unity Editor)
+### Fallback (no Unity Editor and no Docker)
 
 > `dotnet build VRCQuestTools.sln` — build only; requires Unity-generated .sln/.csproj files (Unity 2022.3.22f1). Tests are not runnable without Unity; CI uses `game-ci/unity-test-runner`.
 
