@@ -257,15 +257,17 @@ namespace KRT.VRCQuestTools.Models
                 return;
             }
 
-            // Left half 0, right half 1.
-            using var metallicMap = DisposableObject.New(new Texture2D(16, 16, TextureFormat.RGBA32, false, true));
-            var pixels = new Color[16 * 16];
-            for (var y = 0; y < 16; y++)
+            // Left half 0, right half 1. The halves are wide enough to sample pixels whose filter footprint and compression
+            // block do not reach the edges, because anisotropic filtering at the edges depends on the graphics driver.
+            const int size = 64;
+            using var metallicMap = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, false, true));
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
             {
-                for (var x = 0; x < 16; x++)
+                for (var x = 0; x < size; x++)
                 {
-                    var v = x < 8 ? 0.0f : 1.0f;
-                    pixels[(y * 16) + x] = new Color(v, v, v, v);
+                    var v = x < size / 2 ? 0.0f : 1.0f;
+                    pixels[(y * size) + x] = new Color(v, v, v, v);
                 }
             }
             metallicMap.Object.SetPixels(pixels);
@@ -284,11 +286,11 @@ namespace KRT.VRCQuestTools.Models
             Assert.IsNotNull(wrapper.MetallicSmoothnessMap);
             Assert.AreEqual(Vector2.one, wrapper.AlbedoTextureScale);
             var packed = (Texture2D)wrapper.MetallicSmoothnessMap;
-            Assert.AreEqual(16, packed.width);
+            Assert.AreEqual(size, packed.width);
 
             // lilToon samples the map at u * 2, so the half at u = 0.25-0.5 reads the right half of the map.
-            Assert.AreEqual(1.0f, SamplePixel(packed, 6, 8).r, 0.05f);
-            Assert.AreEqual(0.0f, SamplePixel(packed, 10, 8).r, 0.05f);
+            Assert.AreEqual(1.0f, SamplePixel(packed, size * 3 / 8, size / 2).r, 0.05f);
+            Assert.AreEqual(0.0f, SamplePixel(packed, size * 5 / 8, size / 2).r, 0.05f);
         }
 
         /// <summary>
