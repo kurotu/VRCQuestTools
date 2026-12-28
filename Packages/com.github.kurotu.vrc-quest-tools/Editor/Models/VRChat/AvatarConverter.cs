@@ -367,6 +367,16 @@ namespace KRT.VRCQuestTools.Models.VRChat
                                     request = new ResultRequest(Completion);
                                 }
                                 break;
+                            case StandardLiteConvertSettings standardLiteConvertSettings:
+                                if (standardLiteConvertSettings.generateQuestTextures)
+                                {
+                                    request = new StandardLiteGenerator(standardLiteConvertSettings, forEditorPreview: false).GenerateTextures(wrapper, buildTarget, saveAsPng, saveDirectory, Completion);
+                                }
+                                else
+                                {
+                                    request = new ResultRequest(Completion);
+                                }
+                                break;
                             case MaterialReplaceSettings materialReplaceSettings:
                                 request = new ResultRequest(Completion);
                                 break;
@@ -895,6 +905,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     return new MatCapLitGenerator(matCapSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case ToonStandardConvertSettings toonStandardSettings:
                     return new ToonStandardGenerator(toonStandardSettings, sharedBlackTexture, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                case StandardLiteConvertSettings standardLiteSettings:
+                    return new StandardLiteGenerator(standardLiteSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case MaterialReplaceSettings replaceSettings:
                     if (replaceSettings.material == null)
                     {

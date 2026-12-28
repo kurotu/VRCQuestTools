@@ -172,6 +172,7 @@ namespace KRT.VRCQuestTools.I18n
         internal string MaterialConvertTypePopupLabelToonLit => GetText("MaterialConvertTypePopupLabelToonLit");
         internal string MaterialConvertTypePopupLabelMatCapLit => GetText("MaterialConvertTypePopupLabelMatCapLit");
         internal string MaterialConvertTypePopupLabelToonStandard => GetText("MaterialConvertTypePopupLabelToonStandard");
+        internal string MaterialConvertTypePopupLabelStandardLite => GetText("MaterialConvertTypePopupLabelStandardLite");
         internal string MaterialConvertTypePopupLabelMaterialReplace => GetText("MaterialConvertTypePopupLabelMaterialReplace");
         internal string MaterialReplaceSettingsMaterialLabel => GetText("MaterialReplaceSettingsMaterialLabel");
         internal string MaterialReplaceSettingsMaterialTooltip => GetText("MaterialReplaceSettingsMaterialTooltip");

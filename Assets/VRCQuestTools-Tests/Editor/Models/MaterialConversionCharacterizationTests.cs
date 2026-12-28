@@ -19,7 +19,7 @@ using Object = UnityEngine.Object;
 namespace KRT.VRCQuestTools.Models
 {
     /// <summary>
-    /// Characterization tests which pin the current output of material conversion (Toon Lit, MatCap Lit and Toon Standard)
+    /// Characterization tests which pin the current output of material conversion (Toon Lit, MatCap Lit, Toon Standard and Standard Lite)
     /// to guard refactoring of the conversion pipeline.
     /// </summary>
     /// <remarks>
@@ -154,6 +154,13 @@ namespace KRT.VRCQuestTools.Models
                 return settings;
             }
 
+            StandardLiteConvertSettings StandardLite(bool generateQuestTextures = true) => new StandardLiteConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+                maskMaxTextureSize = TextureSizeLimit.Max256x256,
+            };
+
             // Toon Lit for every source shader which has a dedicated bake.
             foreach (var file in new[] { "Standard_Emission", "Standard_NoEmission", "Sunao", "UTS2", "arktoon", "arktoon_EmissiveFreak" })
             {
@@ -184,6 +191,14 @@ namespace KRT.VRCQuestTools.Models
             yield return new CharacterizationCase("ToonStandard_Poiyomi_Full", SourceRequirement.Poiyomi, CreatePoiyomiFull, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_Poiyomi_Stylized", SourceRequirement.Poiyomi, CreatePoiyomiStylized, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_Poiyomi_NoBake", SourceRequirement.Poiyomi, CreatePoiyomiFull, () => ToonStandard(false));
+
+            // Standard Lite.
+            yield return new CharacterizationCase("StandardLite_Standard_Emission", SourceRequirement.None, _ => Object.Instantiate(TestUtils.LoadMaterial("Standard_Emission.mat")), () => StandardLite());
+            yield return new CharacterizationCase("StandardLite_lilToon_Full", SourceRequirement.LilToon, CreateLilToonFull, () => StandardLite());
+            yield return new CharacterizationCase("StandardLite_lilToon_Tiling", SourceRequirement.LilToon, CreateLilToonTiling, () => StandardLite());
+            yield return new CharacterizationCase("StandardLite_lilToon_NoBake", SourceRequirement.LilToon, CreateLilToonFull, () => StandardLite(false));
+            yield return new CharacterizationCase("StandardLite_Poiyomi_Full", SourceRequirement.Poiyomi, CreatePoiyomiFull, () => StandardLite());
+            yield return new CharacterizationCase("StandardLite_Poiyomi_Stylized", SourceRequirement.Poiyomi, CreatePoiyomiStylized, () => StandardLite());
         }
 
         private static Material CreateLilToonBasic(List<Object> disposables)

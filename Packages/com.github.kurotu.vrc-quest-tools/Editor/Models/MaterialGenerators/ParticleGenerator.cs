@@ -96,6 +96,8 @@ namespace KRT.VRCQuestTools.Models
                     return toonLit.GenerateQuestTextures;
                 case ToonStandardConvertSettings toonStandard:
                     return toonStandard.generateQuestTextures;
+                case StandardLiteConvertSettings standardLite:
+                    return standardLite.generateQuestTextures;
                 default:
                     return true;
             }
@@ -113,6 +115,8 @@ namespace KRT.VRCQuestTools.Models
                     return (int)toonLit.MaxTextureSize;
                 case ToonStandardConvertSettings toonStandard:
                     return (int)toonStandard.maxTextureSize;
+                case StandardLiteConvertSettings standardLite:
+                    return (int)standardLite.maxTextureSize;
                 default:
                     return (int)TextureSizeLimit.Max1024x1024;
             }

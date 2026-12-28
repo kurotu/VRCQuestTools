@@ -1,3 +1,8 @@
+// <copyright file="MaterialConvertSettingsTypes.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +22,7 @@ namespace KRT.VRCQuestTools.Models
             typeof(ToonLitConvertSettings),
             typeof(MatCapLitConvertSettings),
             typeof(ToonStandardConvertSettings),
+            typeof(StandardLiteConvertSettings),
             typeof(MaterialReplaceSettings),
         };
 
@@ -49,6 +55,10 @@ namespace KRT.VRCQuestTools.Models
             else if (type == typeof(ToonStandardConvertSettings))
             {
                 return i18n.MaterialConvertTypePopupLabelToonStandard;
+            }
+            else if (type == typeof(StandardLiteConvertSettings))
+            {
+                return i18n.MaterialConvertTypePopupLabelStandardLite;
             }
             else if (type == typeof(MaterialReplaceSettings))
             {

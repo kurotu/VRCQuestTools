@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 追加
+- Standard Lite へのマテリアル変換を追加。lilToon と Poiyomi のマテリアルのノーマルマップ、発光、Occlusion、メタリック、スムースネスを変換します。最低輝度、マットキャップ、リムライト、両面描画、Poiyomi の Stylized Reflections には対応しません。
+
 ### 変更
 - 発光をメインテクスチャに焼き込む Toon Standard への変換で、lilToon の発光テクスチャのプラットフォーム別オーバーライド設定 (圧縮形式と最大テクスチャサイズ) を、Toon Lit への変換と同じように生成後のメインテクスチャへ反映するように変更。
 

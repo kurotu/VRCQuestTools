@@ -344,6 +344,9 @@ msgstr "MatCap Lit"
 msgid "MaterialConvertTypePopupLabelToonStandard"
 msgstr "Toon Standard"
 
+msgid "MaterialConvertTypePopupLabelStandardLite"
+msgstr "Standard Lite"
+
 msgid "MaterialConvertTypePopupLabelMaterialReplace"
 msgstr "マテリアル置換"
 
