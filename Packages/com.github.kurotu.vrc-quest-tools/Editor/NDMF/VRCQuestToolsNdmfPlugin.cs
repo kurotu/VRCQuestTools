@@ -37,6 +37,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 .Then.Run(PlatformGameObjectRemoverPass.Instance)
                 .PreviewingWith(new PlatformGameObjectRemoverFilter())
                 .Then.Run(PlatformComponentRemoverPass.Instance)
+                .Then.Run(PlatformComponentEnablerPass.Instance)
                 .Then.Run(AvatarConverterResolvingPass.Instance);
 
             InPhase(BuildPhase.Generating)

@@ -163,6 +163,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 {
                     // In manual (non-NDMF) conversion, apply platform-specific GameObject removals regardless of dynamics settings.
                     ApplyPlatformGameObjectRemoversForAndroid(questAvatarObject);
+                    ApplyPlatformComponentEnablersForAndroid(questAvatarObject);
                 }
 
                 var contactsToKeep = converterSettings.contactsToKeep
@@ -596,6 +597,27 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
 
             return materials;
+        }
+
+        /// <summary>
+        /// Applies PlatformComponentEnabler settings for Android, enabling selected components.
+        /// This is used during manual (non-NDMF) avatar conversion.
+        /// </summary>
+        /// <param name="avatarObject">Avatar root object.</param>
+        private static void ApplyPlatformComponentEnablersForAndroid(GameObject avatarObject)
+        {
+            var behaviours = avatarObject.GetComponentsInChildren<PlatformComponentEnabler>(true)
+                .SelectMany(e => e.componentSettings)
+                .Where(s => s.component != null && s.enableOnAndroid)
+                .Select(s => s.component)
+                .OfType<Behaviour>();
+
+            foreach (var behaviour in behaviours)
+            {
+                Logger.Log($"Enable {behaviour.GetType().Name} for Android platform", behaviour.gameObject);
+                behaviour.enabled = true;
+                EditorUtility.SetDirty(behaviour);
+            }
         }
 
         /// <summary>

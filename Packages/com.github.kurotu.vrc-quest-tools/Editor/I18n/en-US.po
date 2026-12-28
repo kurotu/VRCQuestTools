@@ -554,6 +554,18 @@ msgstr "Keep the selected components in the PC build."
 msgid "PlatformComponentRemoverEditorCheckboxMobileTooltip"
 msgstr "Keep the selected components in the Mobile build."
 
+msgid "PlatformComponentEnablerEditorDescription"
+msgstr "Selected components will be enabled at build time for mobile build targets."
+
+msgid "PlatformComponentEnablerEditorComponentSettingsLabel"
+msgstr "Components to Enable"
+
+msgid "PlatformComponentEnablerEditorComponentSettingsTooltip"
+msgstr "Select components to enable on mobile."
+
+msgid "PlatformComponentEnablerEditorCheckboxMobileTooltip"
+msgstr "Enable the selected components in the Mobile build."
+
 msgid "ComponentLabel"
 msgstr "Component"
 
