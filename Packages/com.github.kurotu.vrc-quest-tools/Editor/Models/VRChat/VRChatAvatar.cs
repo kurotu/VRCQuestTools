@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models.Unity;
 using KRT.VRCQuestTools.Utils;
 using UnityEditor;
@@ -232,7 +233,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
             bool isMobile = true)
         {
             var stats = VRCSDKUtility.CalculatePerformanceStats(AvatarDescriptor.gameObject, isMobile);
-            var dynaimcsStats = AvatarDynamics.CalculatePerformanceStats(AvatarDescriptor.gameObject, physbones, colliders, contacts);
+            var removedTransforms = GetTransformsRemovedByPlatformGameObjectRemover(isMobile);
+            var dynaimcsStats = AvatarDynamics.CalculatePerformanceStats(AvatarDescriptor.gameObject, physbones, colliders, contacts, removedTransforms);
             stats.physBone = new AvatarPerformanceStats.PhysBoneStats
             {
                 componentCount = dynaimcsStats.PhysBonesCount,
@@ -313,6 +315,14 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 .Select(o => o.runtimeAnimatorController)
                 .Where(c => c != null);
             return overrideBases.Concat(controllers).Distinct().ToArray();
+        }
+
+        private HashSet<Transform> GetTransformsRemovedByPlatformGameObjectRemover(bool isMobile)
+        {
+            var removedTransforms = AvatarDescriptor.GetComponentsInChildren<PlatformGameObjectRemover>(true)
+                .Where(remover => isMobile ? remover.removeOnAndroid : remover.removeOnPC)
+                .SelectMany(remover => remover.GetComponentsInChildren<Transform>(true));
+            return new HashSet<Transform>(removedTransforms);
         }
     }
 }
