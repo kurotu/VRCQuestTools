@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Material conversion to Standard Lite. Normal map, emission, occlusion, metallic and smoothness of lilToon and Poiyomi materials are converted. Minimum brightness, matcap, rim light, double-sided rendering and Poiyomi stylized reflections are not supported.
+
 ### Changed
 - Toon Standard conversion which bakes emission into the main texture now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture, in the same way as Toon Lit conversion.
 
