@@ -305,12 +305,21 @@ namespace KRT.VRCQuestTools.Utils
             var remover = Bone(root, "B").gameObject.AddComponent<PlatformComponentRemover>();
             remover.componentSettings = new[] { new PlatformComponentRemoverItem { component = Bone(root, "B"), removeOnAndroid = true } };
 
-            VRCQuestTools.AvatarConverter.ConvertForQuestInPlace(
+            void Convert() => VRCQuestTools.AvatarConverter.ConvertForQuestInPlace(
                 new VRChatAvatar(settings.AvatarDescriptor),
                 VRCQuestTools.ComponentRemover,
                 true,
                 testFolder,
                 new AvatarConverter.ProgressCallback());
+
+            if (ModularAvatarUtility.IsLegacyVersion())
+            {
+                // The conversion refuses to run with unsupported Modular Avatar.
+                Assert.Throws<LegacyPackageException>(Convert);
+                return;
+            }
+
+            Convert();
 
             Assert.AreEqual(expected, string.Join(",", root.GetComponentsInChildren<VRCPhysBone>(true).Select(p => p.name)));
             Assert.IsEmpty(root.GetComponentsInChildren<VRCPhysBoneCollider>(true));

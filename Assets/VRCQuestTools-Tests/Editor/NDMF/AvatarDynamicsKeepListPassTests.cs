@@ -7,6 +7,7 @@ using System.Linq;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models;
 using KRT.VRCQuestTools.Models.VRChat;
+using KRT.VRCQuestTools.Utils;
 using nadena.dev.ndmf;
 using NUnit.Framework;
 using UnityEngine;
@@ -74,12 +75,21 @@ namespace KRT.VRCQuestTools.Ndmf
             Run();
             AddChild<VRCPhysBone>("Generated");
 
-            VRCQuestTools.AvatarConverter.ConvertForQuestInPlace(
+            void Convert() => VRCQuestTools.AvatarConverter.ConvertForQuestInPlace(
                 new VRChatAvatar(builder.AvatarDescriptor),
                 VRCQuestTools.ComponentRemover,
                 false,
                 null,
                 new AvatarConverter.ProgressCallback());
+
+            if (ModularAvatarUtility.IsLegacyVersion())
+            {
+                // The conversion refuses to run with unsupported Modular Avatar.
+                Assert.Throws<LegacyPackageException>(Convert);
+                return;
+            }
+
+            Convert();
 
             CollectionAssert.AreEquivalent(new[] { "Kept", "LocalContact", "Generated" }, RemainingNames());
         }
