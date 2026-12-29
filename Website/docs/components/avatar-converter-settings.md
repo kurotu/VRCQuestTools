@@ -99,11 +99,38 @@ When you select "Material Replacement", you can also target a material which alr
 
 | Setting | Description |
 |---|---|
-| Remove Avatar Dynamics | Keeps only the selected PhysBones and Contacts, and removes the others during conversion. |
+| Settings Storage | Where to store which components to keep. See [Settings Storage](#avatar-dynamics-storage) for details. |
+| Remove Avatar Dynamics | Keeps only the selected PhysBones and Contacts, and removes the others during conversion. Shown when "Settings Storage" is "Avatar Converter Settings". |
 
 Press the "Avatar Dynamics Settings" button to open the selection window.
 Check the components you want to keep, then press "Apply".
 Because Avatar Dynamics must fit within the Poor performance rank on Mobile, reduce the components while checking the estimated performance rank.
+
+### Settings Storage {#avatar-dynamics-storage}
+
+Your selection is stored in one of the following places.
+The default is "Platform Component Remover".
+
+| Storage | What is stored | Components you haven't selected |
+|---|---|---|
+| Platform Component Remover | Adds [VQT Platform Component Remover](./platform-component-remover.md) to each GameObject which has components to remove, and marks what to remove. | PhysBones and other components you add later are kept until you set them to be removed. |
+| Avatar Converter Settings | Lists what to keep in this component, such as in "PhysBones to Keep". | Everything not in the lists is removed. PhysBones and other components you add later are also removed until you add them to the lists. |
+
+For avatars with many PhysBones or Contacts, "Avatar Converter Settings" keeps the settings in one place without adding a large number of VQT Platform Component Remover components.
+When you change the settings in a Prefab Variant, the Prefab overrides also stay within VQT Avatar Converter Settings.
+
+When you change the storage, a confirmation dialog appears, and the settings are moved while preserving your current selection.
+You can revert the change with Undo.
+If you change the storage of a Prefab, its Prefab Variants inherit the change.
+After the change, make sure that PhysBones of outfits added in the Prefab Variants are not removed unintentionally.
+
+"Avatar Converter Settings" works as follows:
+
+- Contacts which work only for yourself (Local Only) are kept even if they are not in the lists.
+- In builds with NDMF, components not in the lists are removed at the beginning of the build. PhysBones and other components which other tools generate during the build are not removed, and they are not included in the estimated performance rank.
+- The settings of VQT Platform Component Remover are also applied. Even a listed component is removed if VQT Platform Component Remover is set to remove it on Mobile.
+
+Avatars which still have the settings of version 2.x show "Avatar Converter Settings", but until you press "Apply" in the selection window, components not in the lists are removed at the time of conversion in the same way as version 2.x.
 
 ## Advanced Converter Settings
 

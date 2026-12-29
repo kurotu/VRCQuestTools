@@ -34,23 +34,27 @@ namespace KRT.VRCQuestTools.Components
         public bool removeAvatarDynamics = true;
 
         /// <summary>
+        /// Where the Avatar Dynamics settings are stored. Data of version 2.x has entries in the keep lists while
+        /// this field has the default value, so use <see cref="UsesAvatarDynamicsKeepList"/> to get the effective one.
+        /// </summary>
+        [SerializeField]
+        public AvatarDynamicsStorage avatarDynamicsStorage = AvatarDynamicsStorage.PlatformComponentRemover;
+
+        /// <summary>
         /// PhysBones to keep while conversion.
         /// </summary>
-        [System.Obsolete("Use PlatformComponentRemover on the avatar dynamics component's GameObject instead.")]
         [SerializeField]
         public VRCPhysBone[] physBonesToKeep = { };
 
         /// <summary>
         /// PhysBone colliders to keep while conversion.
         /// </summary>
-        [System.Obsolete("Use PlatformComponentRemover on the avatar dynamics component's GameObject instead.")]
         [SerializeField]
         public VRCPhysBoneCollider[] physBoneCollidersToKeep = { };
 
         /// <summary>
         /// Contact senders and receivers to keep while conversion.
         /// </summary>
-        [System.Obsolete("Use PlatformComponentRemover on the avatar dynamics component's GameObject instead.")]
         [SerializeField]
         public ContactBase[] contactsToKeep = { };
 
@@ -165,14 +169,21 @@ namespace KRT.VRCQuestTools.Components
         public bool ForceMaterialPreview => forceMaterialPreview;
 
         /// <summary>
-        /// Gets a value indicating whether any legacy avatar dynamics settings (<see cref="physBonesToKeep"/>, <see cref="physBoneCollidersToKeep"/>, or <see cref="contactsToKeep"/>) contain non-null entries.
+        /// Gets a value indicating whether this component has avatar dynamics settings saved by version 2.x: the storage has never been chosen,
+        /// but <see cref="physBonesToKeep"/>, <see cref="physBoneCollidersToKeep"/>, or <see cref="contactsToKeep"/> contain non-null entries.
         /// </summary>
-#pragma warning disable CS0618
         public bool HasLegacyAvatarDynamicsSettings =>
+            avatarDynamicsStorage != AvatarDynamicsStorage.AvatarConverterSettings && (
             physBonesToKeep.Any(x => x != null) ||
             physBoneCollidersToKeep.Any(x => x != null) ||
-            contactsToKeep.Any(x => x != null);
-#pragma warning restore CS0618
+            contactsToKeep.Any(x => x != null));
+
+        /// <summary>
+        /// Gets a value indicating whether avatar dynamics components are removed unless they are listed in
+        /// <see cref="physBonesToKeep"/>, <see cref="physBoneCollidersToKeep"/>, or <see cref="contactsToKeep"/>.
+        /// </summary>
+        public bool UsesAvatarDynamicsKeepList =>
+            avatarDynamicsStorage == AvatarDynamicsStorage.AvatarConverterSettings || HasLegacyAvatarDynamicsSettings;
 
         /// <summary>
         /// Gets the material convert settings for the specified material.

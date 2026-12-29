@@ -236,6 +236,21 @@ msgstr "Additional Material Conversion Settings"
 msgid "AvatarConverterAvatarDynamicsSettingsLabel"
 msgstr "Avatar Dynamics Settings"
 
+msgid "AvatarDynamicsStorageLabel"
+msgstr "Settings Storage"
+
+msgid "AvatarDynamicsStorageTooltip"
+msgstr "Where to store the Avatar Dynamics settings.\n\nPlatform Component Remover: a component on each GameObject marks what to remove. Everything else is kept.\n\nAvatar Converter Settings: this component lists what to keep. Everything else is removed."
+
+msgid "AvatarDynamicsStorageConfirmationForAvatarConverterSettings"
+msgstr "Store the Avatar Dynamics settings in Avatar Converter Settings?\n\nThe PhysBones, PhysBone Colliders, and Contacts which are currently kept will be listed in this component, and Platform Component Remover components which are no longer needed will be removed.\n\nAll components which are not in the lists will be removed during conversion. This includes PhysBones of outfits you add later, unless you add them to the lists.\n\nIf this is a Prefab, its Prefab Variants inherit this change."
+
+msgid "AvatarDynamicsStorageConfirmationForPlatformComponentRemover"
+msgstr "Store the Avatar Dynamics settings in Platform Component Remover?\n\nPlatform Component Remover will be added to each GameObject which has components to remove, and the lists in this component will be cleared. The components which are currently kept stay the same.\n\nIf this is a Prefab, its Prefab Variants inherit this change."
+
+msgid "AvatarDynamicsKeepListConflictWarning"
+msgstr "Some of the listed components will not remain because Platform Component Remover is set to remove them on Mobile."
+
 msgid "AvatarConverterRemoveAvatarDynamicsLabel"
 msgstr "Remove Avatar Dynamics"
 
@@ -425,6 +440,9 @@ msgstr "Delete Unselected Components"
 msgid "SetPlatformComponentRemoverButtonLabel"
 msgstr "Set Platform Component Remover"
 
+msgid "SaveToAvatarConverterSettingsButtonLabel"
+msgstr "Save to Avatar Converter Settings"
+
 msgid "SelectAllButtonLabel"
 msgstr "Select All"
 
@@ -564,7 +582,7 @@ msgid "MigrateAvatarDynamicsSettingsWindowTitle"
 msgstr "Avatar Dynamics Migration"
 
 msgid "MigrateAvatarDynamicsSettingsDescription"
-msgstr "Avatar Dynamics keep/remove settings are now managed with the Platform Component Remover component. The Avatar Converter Settings listed here still have settings saved in the old format. Migrating replaces them with Platform Component Remover components while preserving which PhysBones, PhysBone Colliders, and Contacts are kept. Select the Prefabs and scene objects to migrate."
+msgstr "The Avatar Converter Settings listed here still have Avatar Dynamics settings saved by version 2.x. Migration is optional because these settings still work. Migrating replaces them with Platform Component Remover components while preserving which PhysBones, PhysBone Colliders, and Contacts are kept. Select the Prefabs and scene objects to migrate."
 
 msgid "MigrateAvatarDynamicsSettingsAssetWarning"
 msgstr "Migrating a Prefab or an unloaded scene file writes the changes directly to the asset file. Undo cannot revert them. Before continuing, back up your project or make sure it is under version control."

@@ -165,27 +165,29 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     ApplyPlatformGameObjectRemoversForAndroid(questAvatarObject);
                 }
 
-                var contactsToKeep = converterSettings.contactsToKeep
-                    .Concat(avatar.GetLocalContactReceivers())
-                    .Concat(avatar.GetLocalContactSenders())
-                    .Distinct()
-                    .ToArray();
-
-                if (converterSettings.removeAvatarDynamics)
+                // For NDMF builds (!saveAssetsAsFile), removal was already handled in NDMF passes except for settings of version 2.x.
+                if (converterSettings.avatarDynamicsStorage == AvatarDynamicsStorage.AvatarConverterSettings)
                 {
-                    bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
-
-                    if (isLegacyMode)
+                    if (saveAssetsAsFile)
                     {
-                        VRCSDKUtility.DeleteAvatarDynamicsComponents(avatar, converterSettings.physBonesToKeep, converterSettings.physBoneCollidersToKeep, contactsToKeep);
+                        // Same order as the NDMF passes.
+                        ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
+                        if (converterSettings.removeAvatarDynamics)
+                        {
+                            AvatarDynamicsSettingsUtility.DeleteComponentsNotInKeepLists(avatar, converterSettings);
+                        }
+                    }
+                }
+                else if (converterSettings.removeAvatarDynamics)
+                {
+                    if (converterSettings.HasLegacyAvatarDynamicsSettings)
+                    {
+                        AvatarDynamicsSettingsUtility.DeleteComponentsNotInKeepLists(avatar, converterSettings);
                     }
                     else if (saveAssetsAsFile)
                     {
-                        // New mode for manual (non-NDMF) conversion: apply platform-specific component removals for Android.
                         ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
                     }
-
-                    // For NDMF builds (!saveAssetsAsFile), removal was already handled in NDMF passes.
                 }
             }
 

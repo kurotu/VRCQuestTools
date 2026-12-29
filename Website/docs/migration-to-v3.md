@@ -35,17 +35,18 @@ What it used to do is replaced by one of the following.
 
 ### Where Avatar Dynamics Settings Are Stored {#avatar-dynamics-storage}
 
-The PhysBone/PhysBone Collider/Contacts settings chosen in the **Avatar Dynamics Selector** are now stored in a **Platform Component Remover** component instead of inside the **Avatar Converter Settings** component.
+The PhysBone/PhysBone Collider/Contacts settings chosen in the **Avatar Dynamics Selector** are now stored in a **Platform Component Remover** component by default instead of inside the **Avatar Converter Settings** component.
+In ["Settings Storage"](./components/avatar-converter-settings.md#avatar-dynamics-storage) of Avatar Converter Settings, you can also choose to store them in Avatar Converter Settings as in version 2.x.
 
 This migration doesn't happen automatically.
 An avatar already set up under version 2.x keeps working from the settings stored in Avatar Converter Settings until you migrate it to the new location.
-So updating the package alone never loses your existing settings.
+So updating the package alone never loses your existing settings, and you can keep using them without migration.
 
 To migrate to the new location, do either of the following.
 Both ways preserve which PhysBones, PhysBone Colliders, and Contacts are kept.
 
 - To migrate all old-format settings in the project at once, run ["Migrate Legacy Avatar Dynamics Settings"](./menu-reference.md#migrate-legacy-avatar-dynamics-settings) from "Tools" → "VRCQuestTools" in the menu bar.
-- To migrate per avatar, press the "Apply" button in the Avatar Dynamics Selector.
+- To migrate per avatar, change "Settings Storage" of Avatar Converter Settings to "Platform Component Remover".
 
 ### How Vertex Color Removal Works
 

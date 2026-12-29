@@ -3,8 +3,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
-#pragma warning disable CS0618
-
 using System.Collections.Generic;
 using System.Linq;
 using KRT.VRCQuestTools.Components;
@@ -471,7 +469,7 @@ namespace KRT.VRCQuestTools.Utils
         // an inherited value that's about to change, and writing an unnecessary/redundant override
         // of its own to "freeze" that soon-to-be-wrong value) or, for the specific legacy-array
         // fields this tool clears, silently drop an unrelated equal-length override (see
-        // AvatarDynamicsSettingsUtility.ClearLegacyArraysInPlace for that mechanism - ordering
+        // AvatarDynamicsSettingsUtility.CreateKeepList for that mechanism - ordering
         // doesn't strictly need it there since arrays are never shrunk, but ordering still avoids
         // the redundant-override case).
         private static string[] OrderPrefabPathsByDependencyDepth(IEnumerable<string> paths)

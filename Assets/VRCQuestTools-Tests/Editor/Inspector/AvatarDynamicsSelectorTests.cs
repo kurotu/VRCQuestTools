@@ -3,9 +3,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
-#pragma warning disable CS0618
-
-using System.Linq;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models;
 using KRT.VRCQuestTools.Models.VRChat;
@@ -20,8 +17,8 @@ namespace KRT.VRCQuestTools.Inspector
 {
     /// <summary>
     /// Tests for AvatarDynamicsSelectorWindow.ApplyDynamicsSettings.
-    /// Verifies that the Apply logic configures PlatformComponentRemover correctly
-    /// instead of writing to legacy physBonesToKeep fields (issue #185).
+    /// Verifies that the Apply logic configures PlatformComponentRemover correctly by default (issue #185),
+    /// and updates the keep lists when the avatar uses them (issue #352).
     /// </summary>
     public class AvatarDynamicsSelectorTests : KRT.VRCQuestTools.TestUtilities.IsolatedEditorSceneTest
     {
@@ -110,10 +107,10 @@ namespace KRT.VRCQuestTools.Inspector
         }
 
         /// <summary>
-        /// After Apply, the legacy physBonesToKeep field should be cleared to empty.
+        /// Settings of version 2.x stay in the keep lists after Apply.
         /// </summary>
         [Test]
-        public void ApplyDynamicsSettings_ClearsLegacyFields()
+        public void ApplyDynamicsSettings_LegacySettings_UpdatesKeepLists()
         {
             converterSettings.physBonesToKeep = new VRCPhysBone[] { physBone };
             converterSettings.physBoneCollidersToKeep = new VRCPhysBoneCollider[] { physBoneCollider };
@@ -122,17 +119,17 @@ namespace KRT.VRCQuestTools.Inspector
             AvatarDynamicsSelectorWindow.ApplyDynamicsSettings(
                 converterSettings,
                 new VRCPhysBoneProviderBase[] { new VRCPhysBoneProvider(physBone) },
-                new VRCPhysBoneCollider[] { physBoneCollider },
+                new VRCPhysBoneCollider[0],
                 new ContactBase[] { contact });
 
             // Elements are nulled in place rather than shrinking the arrays (protects any prefab
             // variant/instance that overrides these same arrays with different, equal-length
-            // content - see AvatarDynamicsSettingsUtility.ClearLegacyArraysInPlace), so "cleared"
-            // means all-null, not necessarily zero-length.
-            Assert.IsTrue(converterSettings.physBonesToKeep.All(p => p == null), "physBonesToKeep should be cleared");
-            Assert.IsTrue(converterSettings.physBoneCollidersToKeep.All(c => c == null), "physBoneCollidersToKeep should be cleared");
-            Assert.IsTrue(converterSettings.contactsToKeep.All(c => c == null), "contactsToKeep should be cleared");
-            Assert.IsFalse(converterSettings.HasLegacyAvatarDynamicsSettings);
+            // content - see AvatarDynamicsSettingsUtility.CreateKeepList).
+            CollectionAssert.AreEqual(new[] { physBone }, converterSettings.physBonesToKeep);
+            CollectionAssert.AreEqual(new VRCPhysBoneCollider[] { null }, converterSettings.physBoneCollidersToKeep);
+            CollectionAssert.AreEqual(new[] { contact }, converterSettings.contactsToKeep);
+            Assert.AreEqual(AvatarDynamicsStorage.AvatarConverterSettings, converterSettings.avatarDynamicsStorage);
+            Assert.IsEmpty(avatarRoot.GetComponentsInChildren<PlatformComponentRemover>(true));
         }
 
         /// <summary>

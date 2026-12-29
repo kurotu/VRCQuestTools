@@ -3,8 +3,6 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
-#pragma warning disable CS0618
-
 using System.Collections;
 using System.Linq;
 using EditorDriver;
@@ -31,7 +29,6 @@ namespace KRT.VRCQuestTools.Inspector
     {
         private Driver driver;
         private GameObject avatarRoot;
-        private VRCAvatarDescriptor descriptor;
         private AvatarConverterSettings converterSettings;
         private GameObject boneObject;
         private VRCPhysBone physBone;
@@ -48,7 +45,7 @@ namespace KRT.VRCQuestTools.Inspector
 
             avatarRoot = new GameObject("TestAvatar");
             avatarRoot.transform.SetParent(TestRoot.transform);
-            descriptor = avatarRoot.AddComponent<VRCAvatarDescriptor>();
+            avatarRoot.AddComponent<VRCAvatarDescriptor>();
             converterSettings = avatarRoot.AddComponent<AvatarConverterSettings>();
 
             boneObject = new GameObject("BoneObject");
@@ -85,7 +82,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var providers = handle.GetFieldValue<VRCPhysBoneProviderBase[]>("physBoneProvidersToKeep");
             Assert.AreEqual(1, providers.Length, "Should have exactly one provider from legacy array");
@@ -107,7 +104,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var collidersToKeep = handle.GetFieldValue<VRCPhysBoneCollider[]>("physBoneCollidersToKeep");
             Assert.AreEqual(1, collidersToKeep.Length, "Should have exactly one collider from legacy array");
@@ -127,7 +124,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var contactsToKeep = handle.GetFieldValue<ContactBase[]>("contactsToKeep");
             Assert.AreEqual(1, contactsToKeep.Length, "Should have exactly one contact from legacy array");
@@ -147,7 +144,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var providers = handle.GetFieldValue<VRCPhysBoneProviderBase[]>("physBoneProvidersToKeep");
             Assert.IsTrue(
@@ -166,7 +163,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var collidersToKeep = handle.GetFieldValue<VRCPhysBoneCollider[]>("physBoneCollidersToKeep");
             Assert.IsTrue(
@@ -194,7 +191,7 @@ namespace KRT.VRCQuestTools.Inspector
             yield return null;
             var window = (AvatarDynamicsSelectorWindow)handle.Window;
 
-            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings, descriptor);
+            AvatarConverterSettingsEditor.InitializeSelectorWindow(window, converterSettings);
 
             var providers = handle.GetFieldValue<VRCPhysBoneProviderBase[]>("physBoneProvidersToKeep");
             Assert.IsFalse(

@@ -134,6 +134,11 @@ namespace KRT.VRCQuestTools.I18n
         internal string AvatarConverterAdditionalMaterialConvertSettingsLabel => GetText("AvatarConverterAdditionalMaterialConvertSettingsLabel");
 
         internal string AvatarConverterAvatarDynamicsSettingsLabel => GetText("AvatarConverterAvatarDynamicsSettingsLabel");
+        internal string AvatarDynamicsStorageLabel => GetText("AvatarDynamicsStorageLabel");
+        internal string AvatarDynamicsStorageTooltip => GetText("AvatarDynamicsStorageTooltip");
+        internal string AvatarDynamicsStorageConfirmationForAvatarConverterSettings => GetText("AvatarDynamicsStorageConfirmationForAvatarConverterSettings");
+        internal string AvatarDynamicsStorageConfirmationForPlatformComponentRemover => GetText("AvatarDynamicsStorageConfirmationForPlatformComponentRemover");
+        internal string AvatarDynamicsKeepListConflictWarning => GetText("AvatarDynamicsKeepListConflictWarning");
         internal string AvatarConverterRemoveAvatarDynamicsLabel => GetText("AvatarConverterRemoveAvatarDynamicsLabel");
         internal string AvatarConverterRemoveAvatarDynamicsTooltip => GetText("AvatarConverterRemoveAvatarDynamicsTooltip");
         internal string AvatarConverterPhysBonesTooltip => GetText("AvatarConverterPhysBonesTooltip");
@@ -207,6 +212,7 @@ namespace KRT.VRCQuestTools.I18n
         internal string EstimatedPerformanceStats => GetText("EstimatedPerformanceStats");
         internal string DeleteUnselectedComponents => GetText("DeleteUnselectedComponents");
         internal string SetPlatformComponentRemoverButtonLabel => GetText("SetPlatformComponentRemoverButtonLabel");
+        internal string SaveToAvatarConverterSettingsButtonLabel => GetText("SaveToAvatarConverterSettingsButtonLabel");
 
         // Avatar Dynamics Selector
         internal string SelectAllButtonLabel => GetText("SelectAllButtonLabel");
