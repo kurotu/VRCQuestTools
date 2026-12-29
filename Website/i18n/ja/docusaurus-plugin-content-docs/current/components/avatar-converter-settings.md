@@ -120,8 +120,6 @@ PhysBone や Contact の多いアバターでは、「Avatar Converter Settings�
 Prefab Variant で設定を変えるときも、プレハブのオーバーライドが VQT Avatar Converter Settings だけに収まります。
 
 保存先を変更すると確認ダイアログが表示され、現在の選択を保ったまま設定が移されます。
-変更は Undo で元に戻せます。
-プレハブの保存先を変更すると、そのプレハブを元にした Prefab Variant にも引き継がれます。
 Prefab Variant 側で追加した衣装の PhysBone などが意図せず削除されないか、変更後に確認してください。
 
 「Avatar Converter Settings」を選んだ場合の動作は次のとおりです。

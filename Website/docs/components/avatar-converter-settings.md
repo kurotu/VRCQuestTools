@@ -120,9 +120,7 @@ For avatars with many PhysBones or Contacts, "Avatar Converter Settings" keeps t
 When you change the settings in a Prefab Variant, the Prefab overrides also stay within VQT Avatar Converter Settings.
 
 When you change the storage, a confirmation dialog appears, and the settings are moved while preserving your current selection.
-You can revert the change with Undo.
-If you change the storage of a Prefab, its Prefab Variants inherit the change.
-After the change, make sure that PhysBones of outfits added in the Prefab Variants are not removed unintentionally.
+After the change, make sure that PhysBones of outfits added in Prefab Variants are not removed unintentionally.
 
 "Avatar Converter Settings" works as follows:
 
