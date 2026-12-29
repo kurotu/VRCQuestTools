@@ -12,6 +12,8 @@
 
 ### 変更
 - バージョン 2 系の Avatar Dynamics の設定が残っているアバターで `Avatar Dynamics Selector` の「適用」ボタンを押したとき、設定を `VQT Platform Component Remover` に移行せず、`VQT Avatar Converter Settings` のリストに保存するように変更。移行するには「設定の保存先」を変更します。
+- [NDMF] バージョン 2 系の Avatar Dynamics の設定が残っているアバターで、リストにないコンポーネントをビルドの最初に削除するように変更。ほかのツールがビルド中に生成する PhysBone や Contact は削除されなくなります。
+- バージョン 2 系の Avatar Dynamics の設定が残っているアバターの手動変換でも、`VQT Platform Component Remover` の設定を適用するように変更。
 - `PhysBones Remover` で、残すコンポーネントを `VQT Avatar Converter Settings` のリストに保存しているアバターを選択したとき、リストの内容を表示し、変更をリストに保存するように変更。
 - 発光をメインテクスチャに焼き込む Toon Standard への変換で、lilToon の発光テクスチャのプラットフォーム別オーバーライド設定 (圧縮形式と最大テクスチャサイズ) を、Toon Lit への変換と同じように生成後のメインテクスチャへ反映するように変更。
 

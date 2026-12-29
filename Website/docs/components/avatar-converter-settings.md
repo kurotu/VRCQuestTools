@@ -130,8 +130,6 @@ After the change, make sure that PhysBones of outfits added in the Prefab Varian
 - In builds with NDMF, components not in the lists are removed at the beginning of the build. PhysBones and other components which other tools generate during the build are not removed, and they are not included in the estimated performance rank.
 - The settings of VQT Platform Component Remover are also applied. Even a listed component is removed if VQT Platform Component Remover is set to remove it on Mobile.
 
-Avatars which still have the settings of version 2.x show "Avatar Converter Settings", but until you press "Apply" in the selection window, components not in the lists are removed at the time of conversion in the same way as version 2.x.
-
 ## Advanced Converter Settings
 
 | Setting | Description |

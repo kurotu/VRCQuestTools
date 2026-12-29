@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The "Apply" button of `Avatar Dynamics Selector` now saves the settings to the lists of `VQT Avatar Converter Settings` instead of migrating them to `VQT Platform Component Remover` when the avatar still has the Avatar Dynamics settings of version 2.x. To migrate them, change "Settings Storage".
+- [NDMF] Components not in the lists are now removed at the beginning of the build when the avatar still has the Avatar Dynamics settings of version 2.x. PhysBones and Contacts which other tools generate during the build are no longer removed.
+- Manual conversion now also applies `VQT Platform Component Remover` when the avatar still has the Avatar Dynamics settings of version 2.x.
 - `PhysBones Remover` now shows and saves the lists of `VQT Avatar Converter Settings` when the selected avatar stores the components to keep there.
 - Toon Standard conversion which bakes emission into the main texture now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture, in the same way as Toon Lit conversion.
 

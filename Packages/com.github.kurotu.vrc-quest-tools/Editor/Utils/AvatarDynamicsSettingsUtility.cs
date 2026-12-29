@@ -37,10 +37,8 @@ namespace KRT.VRCQuestTools.Utils
                 return GetComponentsToKeep(converterSettings.AvatarDescriptor);
             }
 
-            // Settings of version 2.x are applied without PlatformComponentRemover in the manual conversion.
-            var removed = converterSettings.HasLegacyAvatarDynamicsSettings
-                ? new HashSet<Component>()
-                : GetComponentsRemovedByPlatformComponentRemovers(converterSettings.gameObject);
+            // PlatformComponentRemover is applied in addition to the keep lists.
+            var removed = GetComponentsRemovedByPlatformComponentRemovers(converterSettings.gameObject);
             return (
                 converterSettings.physBonesToKeep
                     .Where(p => p != null && !removed.Contains(p))
@@ -72,7 +70,7 @@ namespace KRT.VRCQuestTools.Utils
         /// <returns>true when some of the listed components don't remain.</returns>
         internal static bool HasConflictWithPlatformComponentRemovers(AvatarConverterSettings converterSettings)
         {
-            if (converterSettings.avatarDynamicsStorage != AvatarDynamicsStorage.AvatarConverterSettings)
+            if (!converterSettings.UsesAvatarDynamicsKeepList)
             {
                 return false;
             }

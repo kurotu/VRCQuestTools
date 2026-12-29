@@ -56,10 +56,14 @@ namespace KRT.VRCQuestTools.Ndmf
 
         /// <summary>
         /// Components not in the lists are removed except for local contacts.
+        /// Settings of version 2.x, whose serialized storage is the default value, work in the same way.
         /// </summary>
-        [Test]
-        public void Execute_RemovesUnlistedComponents()
+        /// <param name="storage">Serialized storage.</param>
+        [TestCase(AvatarDynamicsStorage.AvatarConverterSettings)]
+        [TestCase(AvatarDynamicsStorage.PlatformComponentRemover)]
+        public void Execute_RemovesUnlistedComponents(AvatarDynamicsStorage storage)
         {
+            settings.avatarDynamicsStorage = storage;
             Run();
 
             CollectionAssert.AreEquivalent(new[] { "Kept", "LocalContact" }, RemainingNames());
@@ -69,9 +73,12 @@ namespace KRT.VRCQuestTools.Ndmf
         /// <summary>
         /// Components generated after the pass survive the conversion.
         /// </summary>
-        [Test]
-        public void Conversion_KeepsComponentsGeneratedAfterPass()
+        /// <param name="storage">Serialized storage.</param>
+        [TestCase(AvatarDynamicsStorage.AvatarConverterSettings)]
+        [TestCase(AvatarDynamicsStorage.PlatformComponentRemover)]
+        public void Conversion_KeepsComponentsGeneratedAfterPass(AvatarDynamicsStorage storage)
         {
+            settings.avatarDynamicsStorage = storage;
             Run();
             AddChild<VRCPhysBone>("Generated");
 
@@ -117,12 +124,13 @@ namespace KRT.VRCQuestTools.Ndmf
         }
 
         /// <summary>
-        /// Settings of version 2.x are applied by the conversion as before.
+        /// Nothing is removed when the avatar doesn't use the lists.
         /// </summary>
         [Test]
-        public void Execute_DoesNothing_ForLegacySettings()
+        public void Execute_DoesNothing_WithoutKeepList()
         {
             settings.avatarDynamicsStorage = AvatarDynamicsStorage.PlatformComponentRemover;
+            settings.physBonesToKeep = new VRCPhysBone[0];
             Run();
             Assert.AreEqual(5, RemainingNames().Length);
         }

@@ -291,14 +291,13 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// The manual conversion applies both the keep lists and PlatformComponentRemover when the storage is chosen explicitly,
-        /// but only the lists for settings of version 2.x.
+        /// The manual conversion applies both the keep lists and PlatformComponentRemover.
+        /// Settings of version 2.x, whose serialized storage is the default value, work in the same way.
         /// </summary>
         /// <param name="storage">Serialized storage.</param>
-        /// <param name="expected">Name of the PhysBones to remain.</param>
-        [TestCase(AvatarDynamicsStorage.AvatarConverterSettings, "A")]
-        [TestCase(AvatarDynamicsStorage.PlatformComponentRemover, "A,B")]
-        public void ManualConversion_RemovesComponentsNotInKeepList(AvatarDynamicsStorage storage, string expected)
+        [TestCase(AvatarDynamicsStorage.AvatarConverterSettings)]
+        [TestCase(AvatarDynamicsStorage.PlatformComponentRemover)]
+        public void ManualConversion_RemovesComponentsNotInKeepList(AvatarDynamicsStorage storage)
         {
             settings.avatarDynamicsStorage = storage;
             settings.physBonesToKeep = new[] { Bone(root, "A"), Bone(root, "B") };
@@ -321,7 +320,7 @@ namespace KRT.VRCQuestTools.Utils
 
             Convert();
 
-            Assert.AreEqual(expected, string.Join(",", root.GetComponentsInChildren<VRCPhysBone>(true).Select(p => p.name)));
+            CollectionAssert.AreEqual(new[] { "A" }, root.GetComponentsInChildren<VRCPhysBone>(true).Select(p => p.name));
             Assert.IsEmpty(root.GetComponentsInChildren<VRCPhysBoneCollider>(true));
             Assert.IsEmpty(root.GetComponentsInChildren<ContactBase>(true));
         }

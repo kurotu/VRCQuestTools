@@ -41,6 +41,8 @@ In ["Settings Storage"](./components/avatar-converter-settings.md#avatar-dynamic
 This migration doesn't happen automatically.
 An avatar already set up under version 2.x keeps working from the settings stored in Avatar Converter Settings until you migrate it to the new location.
 So updating the package alone never loses your existing settings, and you can keep using them without migration.
+However, in builds with NDMF, components not in the lists are now removed at the beginning of the build instead of during conversion.
+PhysBones and Contacts which other tools generate during the build are no longer removed.
 
 To migrate to the new location, do either of the following.
 Both ways preserve which PhysBones, PhysBone Colliders, and Contacts are kept.
@@ -64,7 +66,7 @@ Note that both avatars remain active in the scene.
 
 Manual conversion now also applies **Platform GameObject Remover** and Platform Component Remover settings for Mobile.
 These settings weren't reflected in manual conversion in version 2.x, so if your avatar specifies removal targets for Mobile, the conversion result differs from version 2.x.
-For avatars whose Avatar Dynamics settings haven't been migrated to Platform Component Remover, components are still removed based on the settings in Avatar Converter Settings, as before.
+For avatars whose Avatar Dynamics settings haven't been migrated to Platform Component Remover, components are also removed based on the settings in Avatar Converter Settings.
 
 ## Migration Checklist
 
