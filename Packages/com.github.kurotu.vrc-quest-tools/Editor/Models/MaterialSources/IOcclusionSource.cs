@@ -38,6 +38,12 @@ namespace KRT.VRCQuestTools.Models
         AsyncCallbackRequest GenerateOcclusionMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures of the occlusion map, the most representative one first.
+        /// </summary>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        Texture[] GetOcclusionMapSourceTextures();
+
+        /// <summary>
         /// Gets the platform override settings of the occlusion map.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>

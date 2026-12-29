@@ -35,16 +35,23 @@ namespace KRT.VRCQuestTools.Models
         private readonly bool forEditorPreview;
 
         /// <summary>
+        /// Callback to report the source of generated textures.
+        /// </summary>
+        private readonly TextureGeneratedCallback textureGenerated;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="ToonStandardGenerator"/> class.
         /// </summary>
         /// <param name="settings">Convert settings.</param>
         /// <param name="sharedBlackTexture">Shared black texture to disable emission.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview.</param>
-        internal ToonStandardGenerator(ToonStandardConvertSettings settings, Texture2D sharedBlackTexture, bool forEditorPreview)
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
+        internal ToonStandardGenerator(ToonStandardConvertSettings settings, Texture2D sharedBlackTexture, bool forEditorPreview, TextureGeneratedCallback textureGenerated = null)
         {
             this.Settings = settings;
             this.sharedBlackTexture = sharedBlackTexture;
             this.forEditorPreview = forEditorPreview;
+            this.textureGenerated = textureGenerated;
         }
 
         /// <summary>
@@ -97,7 +104,7 @@ namespace KRT.VRCQuestTools.Models
                     mainTextureBrightness = 1.0f,
                     generateShadowFromNormalMap = true,
                 };
-                return new ToonLitGenerator(toonLitConvertSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveTextureAsPng, texturesPath, (newMat) =>
+                return new ToonLitGenerator(toonLitConvertSettings, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveTextureAsPng, texturesPath, (newMat) =>
                 {
                     var newMaterial = new ToonStandardMaterialWrapper();
                     newMaterial.Name = material.Material.name;
@@ -125,12 +132,12 @@ namespace KRT.VRCQuestTools.Models
                 if (albedoSource.RequiresAlbedoTexture(albedoRequest))
                 {
                     var mainPlatformOverride = albedoSource.GetAlbedoPlatformOverride(albedoRequest);
-                    MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "main", saveTextureAsPng, texturesPath, (compl) => albedoSource.GenerateAlbedo(albedoRequest, compl), (t) =>
+                    MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "main", saveTextureAsPng, texturesPath, (compl) => albedoSource.GenerateAlbedo(albedoRequest, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, albedoSource.GetAlbedoSourceTextures(albedoRequest), (t) =>
                     {
                         newMaterial.MainTexture = t;
                         newMaterial.MainColor = new Color(1, 1, 1, 1);
                         (newMaterial.MainTextureScale, newMaterial.MainTextureOffset) = albedoSource.MainTextureST;
-                    }, mainPlatformOverride, forEditorPreview).WaitForCompletion();
+                    }), mainPlatformOverride, forEditorPreview).WaitForCompletion();
                 }
                 else
                 {
@@ -143,12 +150,12 @@ namespace KRT.VRCQuestTools.Models
                     var isMobile = buildTarget == UnityEditor.BuildTarget.Android || buildTarget == UnityEditor.BuildTarget.iOS;
                     var outputRGB = saveTextureAsPng || isMobile;
                     var normalPlatformOverride = normalMapSource.GetNormalMapPlatformOverride();
-                    MaterialGeneratorUtility.GenerateNormalMap(material.Material, Settings, "normal", saveTextureAsPng, texturesPath, (compl) => normalMapSource.GenerateNormalMap(outputRGB, Settings.maxTextureSize, compl), (t) =>
+                    MaterialGeneratorUtility.GenerateNormalMap(material.Material, Settings, "normal", saveTextureAsPng, texturesPath, (compl) => normalMapSource.GenerateNormalMap(outputRGB, Settings.maxTextureSize, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, normalMapSource.GetNormalMapSourceTextures(), (t) =>
                     {
                         newMaterial.NormalMap = t;
                         (newMaterial.NormalMapTextureScale, newMaterial.NormalMapTextureOffset) = mapping.GetNormalMapST();
                         newMaterial.NormalMapScale = normalMapSource.NormalMapScale;
-                    }, normalPlatformOverride, forEditorPreview).WaitForCompletion();
+                    }), normalPlatformOverride, forEditorPreview).WaitForCompletion();
                 }
 
                 newMaterial.Culling = mapping.GetCulling();
@@ -183,11 +190,11 @@ namespace KRT.VRCQuestTools.Models
                     if (emissionSource.UseEmissionMap)
                     {
                         var emissionPlatformOverride = emissionSource.GetEmissionMapPlatformOverride();
-                        MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "emission", saveTextureAsPng, texturesPath, (compl) => emissionSource.GenerateEmissionMap(albedoRequest, Settings.maxTextureSize, compl), (t) =>
+                        MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "emission", saveTextureAsPng, texturesPath, (compl) => emissionSource.GenerateEmissionMap(albedoRequest, Settings.maxTextureSize, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, emissionSource.GetEmissionMapSourceTextures(), (t) =>
                         {
                             newMaterial.EmissionMap = t;
                             newMaterial.EmissionColor = new Color(1, 1, 1, 1);
-                        }, emissionPlatformOverride, forEditorPreview).WaitForCompletion();
+                        }), emissionPlatformOverride, forEditorPreview).WaitForCompletion();
                     }
                     else
                     {
@@ -232,10 +239,10 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.UseMatcap = true;
                     var sourceMatcapPlatformOverride = mapping.GetMatcapPlatformOverride();
                     var matcapPlatformOverride = BuildEffectiveMatcapFormatOverride(sourceMatcapPlatformOverride);
-                    MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "matcap", saveTextureAsPng, texturesPath, (compl) => mapping.GenerateMatcap(compl), (t) =>
+                    MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "matcap", saveTextureAsPng, texturesPath, (compl) => mapping.GenerateMatcap(compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, mapping.GetMatcapSourceTextures(), (t) =>
                     {
                         newMaterial.Matcap = t;
-                    }, matcapPlatformOverride, forEditorPreview).WaitForCompletion();
+                    }), matcapPlatformOverride, forEditorPreview).WaitForCompletion();
 
                     if (mapping.GetUseMatcapMask())
                     {
@@ -280,7 +287,7 @@ namespace KRT.VRCQuestTools.Models
                         var sourcePackedMaskPlatformOverride = mapping.GetPackedMaskPlatformOverride(pack);
                         var packedMaskPlatformOverride = BuildEffectiveMaskFormatOverride(sourcePackedMaskPlatformOverride);
                         // Masks hold linear values, so they must not be stored as sRGB textures.
-                        MaterialGeneratorUtility.GenerateParameterTexture(material.Material, Settings, name, saveTextureAsPng, texturesPath, (compl) => mapping.GeneratePackedMask(pack, compl), (t) =>
+                        MaterialGeneratorUtility.GenerateParameterTexture(material.Material, Settings, name, saveTextureAsPng, texturesPath, (compl) => mapping.GeneratePackedMask(pack, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, mapping.GetPackedMaskSourceTextures(pack), (t) =>
                         {
                             foreach (var mask in pack.GetMasks())
                             {
@@ -318,7 +325,7 @@ namespace KRT.VRCQuestTools.Models
                                         throw new InvalidProgramException($"Unhandled mask type: {mask.MaskType}");
                                 }
                             }
-                        }, packedMaskPlatformOverride, forEditorPreview).WaitForCompletion();
+                        }), packedMaskPlatformOverride, forEditorPreview).WaitForCompletion();
                     }
                 }
             }

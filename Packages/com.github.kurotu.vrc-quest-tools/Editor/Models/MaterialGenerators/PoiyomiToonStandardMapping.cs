@@ -211,53 +211,30 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <inheritdoc/>
+        internal override Texture[] GetMatcapSourceTextures()
+        {
+            return poiyomiMaterial.MatcapTexture != null ? new[] { poiyomiMaterial.MatcapTexture } : new Texture[0];
+        }
+
+        /// <inheritdoc/>
+        internal override Texture[] GetPackedMaskSourceTextures(TexturePack pack)
+        {
+            return pack.GetMasks()
+                .Select(mask => GetMaskTexture(mask.MaskType))
+                .Where(texture => texture != null)
+                .ToArray();
+        }
+
+        /// <inheritdoc/>
         internal override (int MaxTextureSize, TextureFormat Format)? GetMatcapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(poiyomiMaterial.MatcapTexture);
+            return TextureUtility.GetBestPlatformOverrideSettings(GetMatcapSourceTextures());
         }
 
         /// <inheritdoc/>
         internal override (int MaxTextureSize, TextureFormat Format)? GetPackedMaskPlatformOverride(TexturePack pack)
         {
-            var textures = new List<Texture>();
-            foreach (var mask in pack.GetMasks())
-            {
-                switch (mask.MaskType)
-                {
-                    case MaskType.MetallicMap:
-                        if (GetSpecularMetallicTexture())
-                        {
-                            textures.Add(GetSpecularMetallicTexture());
-                        }
-
-                        break;
-                    case MaskType.GlossMap:
-                        if (GetSpecularGlossTexture())
-                        {
-                            textures.Add(GetSpecularGlossTexture());
-                        }
-
-                        break;
-                    case MaskType.MatcapMask:
-                        if (poiyomiMaterial.MatcapMask)
-                        {
-                            textures.Add(poiyomiMaterial.MatcapMask);
-                        }
-
-                        break;
-                    case MaskType.OcculusionMap:
-                        if (poiyomiMaterial.AOMap)
-                        {
-                            textures.Add(poiyomiMaterial.AOMap);
-                        }
-
-                        break;
-                }
-            }
-
-            return textures.Count > 0
-                ? TextureUtility.GetBestPlatformOverrideSettings(textures.ToArray())
-                : null;
+            return TextureUtility.GetBestPlatformOverrideSettings(GetPackedMaskSourceTextures(pack));
         }
 
         /// <inheritdoc/>
@@ -405,7 +382,6 @@ namespace KRT.VRCQuestTools.Models
             var swizzleMat = new Material(Shader.Find("Hidden/VRCQuestTools/Swizzle"));
             int maxWidth = 0;
             int maxHeight = 0;
-            var sourceTextures = new List<Texture>();
 
             foreach (var (mask, index) in pack.GetMasks().Select((mask, index) => (mask, index)))
             {
@@ -415,11 +391,6 @@ namespace KRT.VRCQuestTools.Models
                     case MaskType.DetailMask:
                         break;
                     case MaskType.OcculusionMap:
-                        if (poiyomiMaterial.AOMap)
-                        {
-                            sourceTextures.Add(poiyomiMaterial.AOMap);
-                        }
-
                         ((IOcclusionSource)poiyomiMaterial).GenerateOcclusionMap(Settings.maxTextureSize, (tex) =>
                         {
                             if (tex)
@@ -433,11 +404,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.MetallicMap:
-                        if (GetSpecularMetallicTexture())
-                        {
-                            sourceTextures.Add(GetSpecularMetallicTexture());
-                        }
-
                         GenerateMetallicMap((tex) =>
                         {
                             if (tex)
@@ -451,11 +417,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.MatcapMask:
-                        if (poiyomiMaterial.MatcapMask)
-                        {
-                            sourceTextures.Add(poiyomiMaterial.MatcapMask);
-                        }
-
                         GenerateMatcapMask((tex) =>
                         {
                             if (tex)
@@ -469,11 +430,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.GlossMap:
-                        if (GetSpecularGlossTexture())
-                        {
-                            sourceTextures.Add(GetSpecularGlossTexture());
-                        }
-
                         GenerateGlossMap((tex) =>
                         {
                             if (tex)
@@ -489,7 +445,7 @@ namespace KRT.VRCQuestTools.Models
                 }
             }
 
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(sourceTextures.ToArray());
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(GetPackedMaskSourceTextures(pack));
             var sourceMaxSize = TextureUtility.NormalizeMaxTextureSize(platformOverride?.MaxTextureSize);
             var maskMaxSize = TextureUtility.NormalizeMaxTextureSize((int)Settings.maskMaxTextureSize);
             var mainMaxSize = TextureUtility.NormalizeMaxTextureSize((int)Settings.maxTextureSize);
@@ -833,6 +789,28 @@ namespace KRT.VRCQuestTools.Models
         internal override bool GetUseSpecular()
         {
             return poiyomiMaterial.UseSpecular || poiyomiMaterial.UseStylizedReflections;
+        }
+
+        /// <summary>
+        /// Gets the texture which holds the values of the mask.
+        /// </summary>
+        /// <param name="maskType">Mask type.</param>
+        /// <returns>Mask texture, or null if none.</returns>
+        private Texture GetMaskTexture(MaskType maskType)
+        {
+            switch (maskType)
+            {
+                case MaskType.MetallicMap:
+                    return GetSpecularMetallicTexture();
+                case MaskType.GlossMap:
+                    return GetSpecularGlossTexture();
+                case MaskType.MatcapMask:
+                    return poiyomiMaterial.MatcapMask;
+                case MaskType.OcculusionMap:
+                    return poiyomiMaterial.AOMap;
+                default:
+                    return null;
+            }
         }
 
         /// <summary>

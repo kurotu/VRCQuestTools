@@ -50,6 +50,12 @@ namespace KRT.VRCQuestTools.Models
         AsyncCallbackRequest GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures which the emission map is baked from, the most representative one first.
+        /// </summary>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        Texture[] GetEmissionMapSourceTextures();
+
+        /// <summary>
         /// Gets the platform override settings of the emission textures.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>

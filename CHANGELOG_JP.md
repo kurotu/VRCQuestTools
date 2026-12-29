@@ -36,6 +36,7 @@
 - `VQT Platform GameObject Remover` で削除される GameObject とその子にある PhysBone、PhysBone Collider、Contact が、Avatar Dynamics の推定パフォーマンスランクに含まれる問題を修正。
 - [NDMF] テクスチャを生成せずにマテリアルを変換するプレビューで、アセットとして保存されていないテクスチャ (他のツールが生成したテクスチャなど) が破棄される問題を修正。
 - [NDMF] VRCFury をプロジェクトに導入していると、「追加のマテリアル変換設定」と `VQT Material Swap` がビルド時に適用されないことがある問題を修正。 (by @UzkiS)
+- [NDMF] Avatar Compressor (limitex 製) を併用しても、変換で生成されたテクスチャのサイズが減らない問題を修正。Avatar Compressor でテクスチャを除外すると、それを主な元とする生成テクスチャも除外されます。シャドウランプなど、元のテクスチャがない生成テクスチャは引き続き圧縮されません。
 
 ## [3.0.6] - 2026-12-17
 

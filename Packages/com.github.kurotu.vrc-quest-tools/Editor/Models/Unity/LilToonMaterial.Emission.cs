@@ -83,6 +83,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <inheritdoc/>
         TextureUV IEmissionSource.EmissionMapUV => TextureUV.MeshUV0Identity;
 
+        /// <summary>
+        /// Gets a value indicating whether an enabled emission layer multiplies the main color.
+        /// </summary>
+        private bool UseMainColorInEmission => (UseEmission && EmissionMainStrength > 0.0f) || (UseEmission2nd && Emission2ndMainStrength > 0.0f);
+
         /// <inheritdoc/>
         AsyncCallbackRequest IEmissionSource.GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
         {
@@ -138,7 +143,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             // A layer which multiplies the main color samples the baked albedo, so keep its detail.
-            if (main && ((UseEmission && EmissionMainStrength > 0.0f) || (UseEmission2nd && Emission2ndMainStrength > 0.0f)))
+            if (main && UseMainColorInEmission)
             {
                 sourceWidth = Mathf.Max(sourceWidth, main.width);
                 sourceHeight = Mathf.Max(sourceHeight, main.height);
@@ -164,9 +169,42 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        Texture[] IEmissionSource.GetEmissionMapSourceTextures()
+        {
+            // The blend masks and the main texture represent the emission only when no emission map does.
+            var textures = new List<Texture>(GetEmissionColorTextures());
+
+            if (UseEmission && EmissionBlendMask != null)
+            {
+                textures.Add(EmissionBlendMask);
+            }
+
+            if (UseEmission2nd && Emission2ndBlendMask != null)
+            {
+                textures.Add(Emission2ndBlendMask);
+            }
+
+            if (UseMainColorInEmission && Material.mainTexture != null)
+            {
+                textures.Add(Material.mainTexture);
+            }
+
+            return textures.ToArray();
+        }
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IEmissionSource.GetEmissionMapPlatformOverride()
         {
-            // Only use color textures, and only if the feature is actually enabled
+            // Only use color textures
+            return TextureUtility.GetBestPlatformOverrideSettings(GetEmissionColorTextures());
+        }
+
+        /// <summary>
+        /// Gets the emission maps of the enabled emission layers.
+        /// </summary>
+        /// <returns>Emission maps without null.</returns>
+        private Texture[] GetEmissionColorTextures()
+        {
             var textures = new List<Texture>(2);
 
             if (UseEmission && EmissionMap != null)
@@ -179,12 +217,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                 textures.Add(Emission2ndMap);
             }
 
-            if (textures.Count > 0)
-            {
-                return TextureUtility.GetBestPlatformOverrideSettings(textures.ToArray());
-            }
-
-            return null;
+            return textures.ToArray();
         }
     }
 }

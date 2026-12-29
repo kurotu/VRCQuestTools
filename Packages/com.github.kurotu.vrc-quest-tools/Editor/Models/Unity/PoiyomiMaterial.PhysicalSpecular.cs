@@ -105,14 +105,20 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        Texture[] IPhysicalSpecularSource.GetPhysicalSpecularMapSourceTextures()
+        {
+            return MetallicMaps != null ? new[] { MetallicMaps } : new Texture[0];
+        }
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IPhysicalSpecularSource.GetPhysicalSpecularMapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(MetallicMaps);
+            return TextureUtility.GetBestPlatformOverrideSettings(((IPhysicalSpecularSource)this).GetPhysicalSpecularMapSourceTextures());
         }
 
         private int GetPhysicalSpecularMaxTextureSize(TextureSizeLimit maxTextureSize)
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(MetallicMaps)?.MaxTextureSize ?? (int)maxTextureSize;
+            return ((IPhysicalSpecularSource)this).GetPhysicalSpecularMapPlatformOverride()?.MaxTextureSize ?? (int)maxTextureSize;
         }
     }
 }

@@ -66,12 +66,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
-        (int MaxTextureSize, TextureFormat Format)? IPhysicalSpecularSource.GetPhysicalSpecularMapPlatformOverride()
-        {
-            return GetPhysicalSpecularMapPlatformOverride();
-        }
-
-        private (int MaxTextureSize, TextureFormat Format)? GetPhysicalSpecularMapPlatformOverride()
+        Texture[] IPhysicalSpecularSource.GetPhysicalSpecularMapSourceTextures()
         {
             var textures = new List<Texture>();
             if (UsePhysicalMetallicMap)
@@ -82,12 +77,18 @@ namespace KRT.VRCQuestTools.Models.Unity
             {
                 textures.Add(SmoothnessTex);
             }
-            return TextureUtility.GetBestPlatformOverrideSettings(textures.ToArray());
+            return textures.ToArray();
+        }
+
+        /// <inheritdoc/>
+        (int MaxTextureSize, TextureFormat Format)? IPhysicalSpecularSource.GetPhysicalSpecularMapPlatformOverride()
+        {
+            return TextureUtility.GetBestPlatformOverrideSettings(((IPhysicalSpecularSource)this).GetPhysicalSpecularMapSourceTextures());
         }
 
         private int GetPhysicalSpecularMaxTextureSize(TextureSizeLimit maxTextureSize)
         {
-            return GetPhysicalSpecularMapPlatformOverride()?.MaxTextureSize ?? (int)maxTextureSize;
+            return ((IPhysicalSpecularSource)this).GetPhysicalSpecularMapPlatformOverride()?.MaxTextureSize ?? (int)maxTextureSize;
         }
     }
 }

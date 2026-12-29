@@ -81,6 +81,12 @@ namespace KRT.VRCQuestTools.Models
         AsyncCallbackRequest GeneratePhysicalSmoothnessMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures of the physical specular maps, the most representative one first.
+        /// </summary>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        Texture[] GetPhysicalSpecularMapSourceTextures();
+
+        /// <summary>
         /// Gets the platform override settings for the physical specular maps.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>

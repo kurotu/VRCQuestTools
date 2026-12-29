@@ -33,16 +33,19 @@ namespace KRT.VRCQuestTools.Models
 
         private readonly StandardLiteConvertSettings settings;
         private readonly bool forEditorPreview;
+        private readonly TextureGeneratedCallback textureGenerated;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="StandardLiteGenerator"/> class.
         /// </summary>
         /// <param name="settings">Convert settings.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview.</param>
-        internal StandardLiteGenerator(StandardLiteConvertSettings settings, bool forEditorPreview = false)
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
+        internal StandardLiteGenerator(StandardLiteConvertSettings settings, bool forEditorPreview = false, TextureGeneratedCallback textureGenerated = null)
         {
             this.settings = settings;
             this.forEditorPreview = forEditorPreview;
+            this.textureGenerated = textureGenerated;
         }
 
         /// <inheritdoc/>
@@ -97,6 +100,18 @@ namespace KRT.VRCQuestTools.Models
         {
             // Assumption: Unity linearizes [Gamma] float properties in linear color space projects.
             return QualitySettings.activeColorSpace == ColorSpace.Linear ? Mathf.LinearToGammaSpace(linear) : linear;
+        }
+
+        /// <summary>
+        /// Gets the source textures of the packed metallic/occlusion/smoothness texture, the most representative one first.
+        /// </summary>
+        /// <param name="occlusionSource">Occlusion source when occlusion is packed, otherwise null.</param>
+        /// <param name="specularSource">Specular source when its maps are packed, otherwise null.</param>
+        private static Texture[] GetPackedMapSourceTextures(IOcclusionSource occlusionSource, IPhysicalSpecularSource specularSource)
+        {
+            var occlusionTextures = occlusionSource?.GetOcclusionMapSourceTextures() ?? new Texture[0];
+            var specularTextures = specularSource?.GetPhysicalSpecularMapSourceTextures() ?? new Texture[0];
+            return occlusionTextures.Concat(specularTextures).ToArray();
         }
 
         /// <summary>
@@ -211,7 +226,8 @@ namespace KRT.VRCQuestTools.Models
             if (albedoSource.RequiresAlbedoTexture(albedoRequest))
             {
                 Func<Action<Texture2D>, AsyncCallbackRequest> bakeAlbedo = (compl) => albedoSource.GenerateAlbedo(albedoRequest, compl);
-                MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "main", saveTextureAsPng, texturesPath, bakeAlbedo, (t) => mainTexture = t, albedoSource.GetAlbedoPlatformOverride(albedoRequest), forEditorPreview).WaitForCompletion();
+                var applyAlbedo = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, albedoSource.GetAlbedoSourceTextures(albedoRequest), (t) => mainTexture = t);
+                MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "main", saveTextureAsPng, texturesPath, bakeAlbedo, applyAlbedo, albedoSource.GetAlbedoPlatformOverride(albedoRequest), forEditorPreview).WaitForCompletion();
             }
             else
             {
@@ -226,11 +242,11 @@ namespace KRT.VRCQuestTools.Models
                 var isMobile = buildTarget == UnityEditor.BuildTarget.Android || buildTarget == UnityEditor.BuildTarget.iOS;
                 var outputRGB = saveTextureAsPng || isMobile;
                 Func<Action<Texture2D>, AsyncCallbackRequest> bakeNormalMap = (compl) => BakeInMainTextureSpace((c) => normalMapSource.GenerateNormalMap(outputRGB, settings.maxTextureSize, c), normalMapSource.NormalMapUV, mainST, true, compl);
-                Action<Texture2D> applyNormalMap = (t) =>
+                var applyNormalMap = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, normalMapSource.GetNormalMapSourceTextures(), (t) =>
                 {
                     newMaterial.NormalMap = t;
                     newMaterial.NormalMapScale = normalMapSource.NormalMapScale;
-                };
+                });
                 MaterialGeneratorUtility.GenerateNormalMap(material.Material, settings, "normal", saveTextureAsPng, texturesPath, bakeNormalMap, applyNormalMap, normalMapSource.GetNormalMapPlatformOverride(), forEditorPreview).WaitForCompletion();
             }
 
@@ -256,7 +272,8 @@ namespace KRT.VRCQuestTools.Models
                 if (emissionSource.UseEmissionMap)
                 {
                     Func<Action<Texture2D>, AsyncCallbackRequest> bakeEmission = (compl) => BakeInMainTextureSpace((c) => emissionSource.GenerateEmissionMap(albedoRequest, settings.maxTextureSize, c), emissionSource.EmissionMapUV, mainST, false, compl);
-                    MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "emission", saveTextureAsPng, texturesPath, bakeEmission, (t) => newMaterial.EmissionMap = t, emissionSource.GetEmissionMapPlatformOverride(), forEditorPreview).WaitForCompletion();
+                    var applyEmission = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, emissionSource.GetEmissionMapSourceTextures(), (t) => newMaterial.EmissionMap = t);
+                    MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "emission", saveTextureAsPng, texturesPath, bakeEmission, applyEmission, emissionSource.GetEmissionMapPlatformOverride(), forEditorPreview).WaitForCompletion();
                     newMaterial.EmissionColor = Color.white;
                 }
                 else
@@ -272,9 +289,11 @@ namespace KRT.VRCQuestTools.Models
 
             if (useOcclusion || useMetallicMap || useSmoothnessMap)
             {
-                var platformOverride = GetPackedMapPlatformOverride(useOcclusion ? occlusionSource : null, useMetallicMap || useSmoothnessMap ? specularSource : null);
+                var packedOcclusionSource = useOcclusion ? occlusionSource : null;
+                var packedSpecularSource = useMetallicMap || useSmoothnessMap ? specularSource : null;
+                var platformOverride = GetPackedMapPlatformOverride(packedOcclusionSource, packedSpecularSource);
                 Func<Action<Texture2D>, AsyncCallbackRequest> bakePackedMap = (compl) => GeneratePackedMap(useMetallicMap ? specularSource : null, useOcclusion ? occlusionSource : null, useSmoothnessMap ? specularSource : null, mainST, platformOverride, compl);
-                Action<Texture2D> applyPackedMap = (t) =>
+                var applyPackedMap = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, GetPackedMapSourceTextures(packedOcclusionSource, packedSpecularSource), (t) =>
                 {
                     if (useMetallicMap || useSmoothnessMap)
                     {
@@ -284,7 +303,7 @@ namespace KRT.VRCQuestTools.Models
                     {
                         newMaterial.OcclusionMap = t;
                     }
-                };
+                });
                 MaterialGeneratorUtility.GenerateParameterTexture(material.Material, settings, "metallicOcclusionSmoothness", saveTextureAsPng, texturesPath, bakePackedMap, applyPackedMap, platformOverride, forEditorPreview).WaitForCompletion();
             }
 

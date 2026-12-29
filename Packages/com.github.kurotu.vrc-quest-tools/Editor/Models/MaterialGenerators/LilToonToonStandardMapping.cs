@@ -188,13 +188,40 @@ namespace KRT.VRCQuestTools.Models
             return newMaterial;
         }
 
+        /// <inheritdoc/>
+        internal override Texture[] GetMatcapSourceTextures()
+        {
+            return lilMaterial.MatCapTex != null ? new[] { lilMaterial.MatCapTex } : new Texture[0];
+        }
+
+        /// <inheritdoc/>
+        internal override Texture[] GetPackedMaskSourceTextures(TexturePack pack)
+        {
+            var textures = new List<Texture>();
+            foreach (var mask in pack.GetMasks())
+            {
+                var texture = GetMaskTexture(mask.MaskType);
+                if (texture != null)
+                {
+                    textures.Add(texture);
+                }
+
+                // The reflection color is multiplied to metallic and gloss.
+                if ((mask.MaskType == MaskType.MetallicMap || mask.MaskType == MaskType.GlossMap) && lilMaterial.ReflectionColorTex != null)
+                {
+                    textures.Add(lilMaterial.ReflectionColorTex);
+                }
+            }
+            return textures.ToArray();
+        }
+
         /// <summary>
         /// Gets the platform override settings for matcap textures.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>
         internal override (int MaxTextureSize, TextureFormat Format)? GetMatcapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(lilMaterial.MatCapTex);
+            return TextureUtility.GetBestPlatformOverrideSettings(GetMatcapSourceTextures());
         }
 
         /// <summary>
@@ -204,33 +231,8 @@ namespace KRT.VRCQuestTools.Models
         /// <returns>Platform override settings, or null if none.</returns>
         internal override (int MaxTextureSize, TextureFormat Format)? GetPackedMaskPlatformOverride(TexturePack pack)
         {
-            var sourceTextures = new List<Texture>();
-            foreach (var mask in pack.GetMasks())
-            {
-                Texture tex = null;
-                switch (mask.MaskType)
-                {
-                    case MaskType.DetailMask:
-                        break; // lilToon doesn't have detail mask
-                    case MaskType.MetallicMap:
-                        tex = lilMaterial.MetallicMap;
-                        break;
-                    case MaskType.MatcapMask:
-                        tex = lilMaterial.MatCapMask;
-                        break;
-                    case MaskType.OcculusionMap:
-                        tex = lilMaterial.AOMap;
-                        break;
-                    case MaskType.GlossMap:
-                        tex = lilMaterial.SmoothnessTex;
-                        break;
-                }
-                if (tex != null)
-                {
-                    sourceTextures.Add(tex);
-                }
-            }
-            return TextureUtility.GetBestPlatformOverrideSettings(sourceTextures.ToArray());
+            // Only use the mask textures. The reflection color texture is a color texture.
+            return TextureUtility.GetBestPlatformOverrideSettings(pack.GetMasks().Select(mask => GetMaskTexture(mask.MaskType)).ToArray());
         }
 
         /// <inheritdoc/>
@@ -427,7 +429,6 @@ namespace KRT.VRCQuestTools.Models
 
             int maxWidth = 0;
             int maxHeight = 0;
-            var sourceTextures = new System.Collections.Generic.List<Texture>();
 
             foreach (var (mask, index) in pack.GetMasks().Select((mask, index) => (mask, index)))
             {
@@ -438,16 +439,6 @@ namespace KRT.VRCQuestTools.Models
                     case MaskType.DetailMask:
                         break;
                     case MaskType.MetallicMap:
-                        // Collect source textures for platform override
-                        if (lilMaterial.MetallicMap)
-                        {
-                            sourceTextures.Add(lilMaterial.MetallicMap);
-                        }
-                        if (lilMaterial.ReflectionColorTex)
-                        {
-                            sourceTextures.Add(lilMaterial.ReflectionColorTex);
-                        }
-
                         GenerateMetallicMap((tex) =>
                         {
                             if (tex)
@@ -461,12 +452,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.MatcapMask:
-                        // Collect source textures for platform override
-                        if (lilMaterial.MatCapMask)
-                        {
-                            sourceTextures.Add(lilMaterial.MatCapMask);
-                        }
-
                         GenerateMatcapMask((tex) =>
                         {
                             if (tex)
@@ -480,12 +465,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.OcculusionMap:
-                        // Collect source textures for platform override
-                        if (lilMaterial.AOMap)
-                        {
-                            sourceTextures.Add(lilMaterial.AOMap);
-                        }
-
                         ((IOcclusionSource)lilMaterial).GenerateOcclusionMap(Settings.maxTextureSize, (tex) =>
                         {
                             if (tex)
@@ -499,16 +478,6 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.GlossMap:
-                        // Collect source textures for platform override
-                        if (lilMaterial.SmoothnessTex)
-                        {
-                            sourceTextures.Add(lilMaterial.SmoothnessTex);
-                        }
-                        if (lilMaterial.ReflectionColorTex)
-                        {
-                            sourceTextures.Add(lilMaterial.ReflectionColorTex);
-                        }
-
                         GenerateGlossMap((tex) =>
                         {
                             if (tex)
@@ -525,7 +494,7 @@ namespace KRT.VRCQuestTools.Models
             }
 
             // Check platform override settings from source textures
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(sourceTextures.ToArray());
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(GetPackedMaskSourceTextures(pack));
             var sourceMaxSize = TextureUtility.NormalizeMaxTextureSize(platformOverride?.MaxTextureSize);
             var maskMaxSize = TextureUtility.NormalizeMaxTextureSize((int)Settings.maskMaxTextureSize);
             var mainMaxSize = TextureUtility.NormalizeMaxTextureSize((int)Settings.maxTextureSize);
@@ -769,6 +738,29 @@ namespace KRT.VRCQuestTools.Models
         internal override bool GetUseSpecular()
         {
             return lilMaterial.UseReflection;
+        }
+
+        /// <summary>
+        /// Gets the texture which holds the values of the mask.
+        /// </summary>
+        /// <param name="maskType">Mask type.</param>
+        /// <returns>Mask texture, or null if none.</returns>
+        private Texture GetMaskTexture(MaskType maskType)
+        {
+            switch (maskType)
+            {
+                case MaskType.MetallicMap:
+                    return lilMaterial.MetallicMap;
+                case MaskType.MatcapMask:
+                    return lilMaterial.MatCapMask;
+                case MaskType.OcculusionMap:
+                    return lilMaterial.AOMap;
+                case MaskType.GlossMap:
+                    return lilMaterial.SmoothnessTex;
+                default:
+                    // lilToon doesn't have detail mask
+                    return null;
+            }
         }
     }
 }

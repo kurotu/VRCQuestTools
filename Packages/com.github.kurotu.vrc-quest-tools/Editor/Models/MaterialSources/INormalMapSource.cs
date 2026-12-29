@@ -44,6 +44,12 @@ namespace KRT.VRCQuestTools.Models
         AsyncCallbackRequest GenerateNormalMap(bool outputRGB, TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures of the normal map, the most representative one first.
+        /// </summary>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        Texture[] GetNormalMapSourceTextures();
+
+        /// <summary>
         /// Gets the platform override settings of the normal map.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>
