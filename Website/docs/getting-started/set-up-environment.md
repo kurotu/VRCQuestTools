@@ -94,7 +94,8 @@ This window also shows whether Android Build Support and iOS Build Support are i
 
 - **Android Texture Compression**: Using ASTC improves texture quality for Android in exchange for longer compression time.
 
-Press "Apply All Settings" to apply the recommended settings at once.
+If the recommended setting is not applied, the "Set texture compression to ASTC" button is shown.
+Press the button to apply it.
 
 ## Next Step
 
