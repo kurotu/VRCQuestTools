@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models;
+using KRT.VRCQuestTools.Utils;
 using nadena.dev.ndmf;
 using NUnit.Framework;
 using UnityEngine;
@@ -43,6 +44,11 @@ namespace KRT.VRCQuestTools.Ndmf
         [Test]
         public void Convert_RegistersGeneratedTextures()
         {
+            if (ModularAvatarUtility.IsLegacyVersion() || ModularAvatarUtility.IsBreakingVersion())
+            {
+                Assert.Ignore("Avatars are not converted with unsupported Modular Avatar.");
+            }
+
             builder = new NdmfTestAvatarBuilder();
             builder.Root.AddComponent<PlatformTargetSettings>().buildTarget = Models.BuildTarget.Android;
             var settings = builder.Root.AddComponent<AvatarConverterSettings>();
