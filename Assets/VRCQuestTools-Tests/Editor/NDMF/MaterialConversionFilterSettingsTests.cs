@@ -200,17 +200,6 @@ namespace KRT.VRCQuestTools.Ndmf
             var previewed = proxy.sharedMaterials;
             var previewedNames = previewed.Select(Describe).ToArray();
 
-            if (isUpstream)
-            {
-                original.sharedMaterials = new[] { upstream };
-            }
-            Build(isUpstream);
-            foreach (var m in original.sharedMaterials)
-            {
-                TrackIfGenerated(m);
-            }
-
-            CollectionAssert.AreEqual(original.sharedMaterials.Select(Describe).ToArray(), previewedNames);
             switch (expected)
             {
                 case "replacementA":
@@ -224,6 +213,18 @@ namespace KRT.VRCQuestTools.Ndmf
                     Assert.AreNotSame(replacementA, previewed[0]);
                     break;
             }
+
+            if (isUpstream)
+            {
+                original.sharedMaterials = new[] { upstream };
+            }
+            Build(isUpstream);
+            foreach (var m in original.sharedMaterials)
+            {
+                TrackIfGenerated(m);
+            }
+
+            CollectionAssert.AreEqual(original.sharedMaterials.Select(Describe).ToArray(), previewedNames);
         }
 
         /// <summary>
@@ -413,6 +414,11 @@ namespace KRT.VRCQuestTools.Ndmf
 
         private List<ErrorContext> Build(bool isUpstream)
         {
+            if (ModularAvatarUtility.IsLegacyVersion() || ModularAvatarUtility.IsBreakingVersion())
+            {
+                Assert.Ignore("The build does not convert avatars with unsupported versions of Modular Avatar.");
+            }
+
             var context = new BuildContext(builder.Root, null);
             using (new ObjectRegistryScope(context.ObjectRegistry))
             {
