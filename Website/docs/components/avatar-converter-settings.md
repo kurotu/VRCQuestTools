@@ -27,6 +27,7 @@ The default is "Toon Standard".
 | Toon Lit | Converts to the VRChat/Mobile/Toon Lit shader. The most lightweight, but the expression is simple. |
 | MatCap Lit | Converts to the VRChat/Mobile/MatCap Lit shader. Adds MatCap expression on top of Toon Lit. |
 | Toon Standard | Converts to the VRChat/Mobile/Toon Standard shader. Supports expressions closer to PC shaders, such as shading and rim lighting. |
+| Standard Lite | Converts to the VRChat/Mobile/Standard Lite shader. Shows metallic and glossy surfaces according to the surrounding light and reflections. Toon-style shading is not available. |
 | Material Replacement | Replaces the material with a specified one instead of converting. |
 
 The settings of each conversion are as follows.
@@ -63,6 +64,24 @@ In addition to the same settings as Toon Lit:
 The "Mode" of the features decides how new features added in the future are handled.
 With opt-in, new features stay disabled; with opt-out, they are automatically enabled.
 The default is opt-out with all features enabled.
+
+#### Standard Lite
+
+| Setting | Description |
+|---|---|
+| Generate Textures for Mobile | Generates textures using the material's parameters to make the avatar closer to the PC appearance. When disabled, emission, occlusion, and specular textures are not converted. |
+| Main Texture Settings | Max size and compression format of the main texture. They also apply to the emission and normal map textures. |
+| Mask Texture Settings | Max size and compression format of the texture which combines occlusion and specular. |
+| Feature Settings | Selects whether to include normal map, emission, occlusion, and specular in the conversion. |
+
+The features are converted from lilToon and Poiyomi materials.
+For materials using other shaders, only the main texture is converted.
+
+Conversion to Standard Lite has the following limitations:
+
+- MatCap, rim lighting, double-sided rendering, and Poiyomi's Stylized Reflections are not reproduced.
+- There is no minimum brightness, so the avatar may look darker than the PC version in dark worlds.
+- All textures are displayed with the same tiling as the main texture. In materials which repeat the main texture, emission and other features may not be displayed in the correct position.
 
 #### Material Replacement
 

@@ -17,6 +17,11 @@ Mobile 用シェーダーはライティングの仕組みが PC 用シェーダ
 Toon Lit で変換している場合は、マテリアル変換設定の「明るさ」で調整できます。
 Toon Lit シェーダーは環境光で明るく表示されるため、初期値は 0.83 に設定されています。
 
+Standard Lite で変換している場合は、暗いワールドで PC 版より暗く見えることがあります。
+Standard Lite シェーダーでは、明るさの下限を設定できないためです。
+暗い場所でも見えるようにしたいマテリアルは、Toon Standard で変換してください。
+lilToon と Poiyomi のマテリアルでは、元のマテリアルの設定をもとに明るさの下限が設定されます。
+
 ### 透過を使った表現（頬染めなど）がおかしくなる {#transparency}
 
 Mobile 用シェーダーではテクスチャの透過が反映されません。
@@ -74,11 +79,11 @@ VRCQuestTools はこの方法を推奨しておらず、アバターのマテリ
 
 ### スカートの裏側などが見えなくなる {#backface}
 
-Toon Lit ではポリゴンの裏面が描画されません。
+Toon Lit と Standard Lite ではポリゴンの裏面が描画されません。
 Toon Standard は裏面を描画できますが、変換で両面表示になるのは lilToon と Poiyomi のマテリアルから変換した場合だけです。
 このとき、元のマテリアルの両面表示の設定を引き継ぎます。
 
-それ以外のシェーダーから変換した場合や、Toon Lit で変換した場合は、[VQT Mesh Flipper](./components/mesh-flipper.md) でメッシュを両面化すると表示できます。
+それ以外のシェーダーから変換した場合や、Toon Lit または Standard Lite で変換した場合は、[VQT Mesh Flipper](./components/mesh-flipper.md) でメッシュを両面化すると表示できます。
 
 ### 生成されたテクスチャの内容が古い、またはおかしい {#texture-cache}
 

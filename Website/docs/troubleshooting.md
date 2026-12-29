@@ -17,6 +17,11 @@ Mobile shaders have different lighting from PC shaders, so the impression of bri
 When converting with Toon Lit, you can adjust it with "Brightness" in the material conversion settings.
 Because the Toon Lit shader is brightened by ambient light, the default is 0.83.
 
+When converting with Standard Lite, the avatar may look darker than the PC version in dark worlds.
+This is because the Standard Lite shader has no minimum brightness.
+Convert materials which should stay visible in dark places with Toon Standard.
+For lilToon and Poiyomi materials, the minimum brightness is set based on the original material.
+
 ### Expressions using transparency (blushing etc.) look wrong {#transparency}
 
 Mobile shaders don't reproduce texture transparency.
@@ -74,11 +79,11 @@ In that case, try the following:
 
 ### The inside of skirts and similar parts becomes invisible {#backface}
 
-Toon Lit doesn't render the backfaces of polygons.
+Toon Lit and Standard Lite don't render the backfaces of polygons.
 Toon Standard can render them, but the conversion makes the material double-sided only when converting from lilToon or Poiyomi materials.
 In that case, the double-sided setting of the original material is kept.
 
-For other shaders, and when you convert with Toon Lit, you can display them by making the mesh double-sided with [VQT Mesh Flipper](./components/mesh-flipper.md).
+For other shaders, and when you convert with Toon Lit or Standard Lite, you can display them by making the mesh double-sided with [VQT Mesh Flipper](./components/mesh-flipper.md).
 
 ### Generated textures are outdated or wrong {#texture-cache}
 
