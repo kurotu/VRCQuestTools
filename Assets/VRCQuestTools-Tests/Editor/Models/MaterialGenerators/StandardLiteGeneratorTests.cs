@@ -106,8 +106,8 @@ namespace KRT.VRCQuestTools.Models
             var wrapper = new StandardLiteMaterialWrapper(result.Object);
 
             Assert.IsTrue(wrapper.Emission, "Constant color emission should be kept.");
-            Assert.AreEqual(emissionColor.r, wrapper.EmissionColor.r, 1e-3f);
-            Assert.AreEqual(emissionColor.g, wrapper.EmissionColor.g, 1e-3f);
+            Assert.AreEqual(emissionColor.r, wrapper.EmissionColor.linear.r, 1e-3f);
+            Assert.AreEqual(emissionColor.g, wrapper.EmissionColor.linear.g, 1e-3f);
             Assert.AreEqual(sourceMaterial.Object.color, wrapper.AlbedoColor);
         }
 

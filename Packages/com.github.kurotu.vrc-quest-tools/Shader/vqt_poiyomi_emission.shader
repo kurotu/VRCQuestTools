@@ -3,6 +3,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
     Properties
     {
         _VQT_AlbedoTex("Albedo Texture", 2D) = "black" {}
+        _VQT_WhiteIntensity("White Intensity", Float) = 1
 
         [ToggleUI]_EnableEmission("Enable Emission", Float) = 0
         _EmissionMap("Emission 0", 2D) = "white" {}
@@ -67,6 +68,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
 
             sampler2D _VQT_AlbedoTex;
             float4 _VQT_AlbedoTex_ST;
+            float _VQT_WhiteIntensity;
 
             float _EnableEmission;
             sampler2D _EmissionMap;
@@ -172,7 +174,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
                 col += applyEmission(_EnableEmission2, _EmissionMap2, TRANSFORM_TEX(i.uv, _EmissionMap2), _EmissionColor2, _EmissionMask2, TRANSFORM_TEX(i.uv, _EmissionMask2), _EmissionMaskChannel2, _EmissionStrength2, _EmissionBaseColorAsMap2, albedo);
                 col += applyEmission(_EnableEmission3, _EmissionMap3, TRANSFORM_TEX(i.uv, _EmissionMap3), _EmissionColor3, _EmissionMask3, TRANSFORM_TEX(i.uv, _EmissionMask3), _EmissionMaskChannel3, _EmissionStrength3, _EmissionBaseColorAsMap3, albedo);
 
-                return fixed4(saturate(col), 1);
+                return fixed4(vqt_encodeEmission(col, _VQT_WhiteIntensity), 1);
             }
             ENDCG
         }

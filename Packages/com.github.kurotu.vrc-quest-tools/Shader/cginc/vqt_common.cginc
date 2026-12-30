@@ -29,6 +29,14 @@ float4 vqt_phong(half3 normal)
     return finalColor;
 }
 
+// Converts linear HDR emission to the value of an emission map whose white represents whiteIntensity.
+// Brighter emission is darkened to white, keeping the hue.
+float3 vqt_encodeEmission(float3 emission, float whiteIntensity)
+{
+    float3 encoded = max(0, emission) / whiteIntensity;
+    return encoded / max(1, max(encoded.r, max(encoded.g, encoded.b)));
+}
+
 half4 vqt_normalToGrayScale(half3 normal)
 {
     float4 lambert = vqt_lambert(normal);

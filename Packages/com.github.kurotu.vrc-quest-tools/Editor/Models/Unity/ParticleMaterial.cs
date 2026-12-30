@@ -193,6 +193,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             {
                 baker.Object.parent = null;
                 baker.Object.shader = AlbedoBakeShader;
+                Utils.ColorUtility.CopyLinearColors(Material, baker.Object);
                 baker.Object.SetColor("_VQT_Tint", Tint);
                 baker.Object.SetFloat("_VQT_Invert", Invert ? 1 : 0);
                 baker.Object.SetFloat("_VQT_CutoffEnabled", UseCutout ? 1 : 0);
