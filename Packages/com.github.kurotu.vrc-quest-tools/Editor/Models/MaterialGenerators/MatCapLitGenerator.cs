@@ -19,10 +19,11 @@ namespace KRT.VRCQuestTools.Models
         /// </summary>
         /// <param name="matCapLitConvertSettings">Convert setttings.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview.</param>
-        public MatCapLitGenerator(MatCapLitConvertSettings matCapLitConvertSettings, bool forEditorPreview = false)
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
+        public MatCapLitGenerator(MatCapLitConvertSettings matCapLitConvertSettings, bool forEditorPreview = false, TextureGeneratedCallback textureGenerated = null)
         {
             this.matCapLitConvertSettings = matCapLitConvertSettings;
-            toonLitGenerator = new ToonLitGenerator(matCapLitConvertSettings, forEditorPreview);
+            toonLitGenerator = new ToonLitGenerator(matCapLitConvertSettings, forEditorPreview, textureGenerated);
         }
 
         /// <inheritdoc/>

@@ -54,6 +54,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         AsyncCallbackRequest IAlbedoSource.GenerateAlbedo(AlbedoBakeRequest request, System.Action<Texture2D> completion) => GenerateAlbedo(request, completion);
 
         /// <inheritdoc/>
+        Texture[] IAlbedoSource.GetAlbedoSourceTextures(AlbedoBakeRequest request) => GetAlbedoSourceTextures(request);
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IAlbedoSource.GetAlbedoPlatformOverride(AlbedoBakeRequest request) => GetAlbedoPlatformOverride(request);
 
         /// <summary>
@@ -92,14 +95,25 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal virtual bool RequiresAlbedoTexture(AlbedoBakeRequest request) => true;
 
         /// <summary>
+        /// Gets the source textures which the albedo is baked from, the most representative one first.
+        /// </summary>
+        /// <param name="request">Bake request.</param>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        internal virtual Texture[] GetAlbedoSourceTextures(AlbedoBakeRequest request)
+        {
+            // The main texture represents the albedo even when the shader blends other textures.
+            var mainTexture = Material.mainTexture;
+            return mainTexture != null ? new[] { mainTexture } : new Texture[0];
+        }
+
+        /// <summary>
         /// Gets the platform override settings of the source textures which the albedo is baked from.
         /// </summary>
         /// <param name="request">Bake request.</param>
         /// <returns>Platform override settings, or null if none.</returns>
-        internal virtual (int MaxTextureSize, TextureFormat Format)? GetAlbedoPlatformOverride(AlbedoBakeRequest request)
+        internal (int MaxTextureSize, TextureFormat Format)? GetAlbedoPlatformOverride(AlbedoBakeRequest request)
         {
-            // Just use the platform override from main texture
-            return TextureUtility.GetBestPlatformOverrideSettings(Material.mainTexture);
+            return TextureUtility.GetBestPlatformOverrideSettings(GetAlbedoSourceTextures(request));
         }
 
         /// <summary>

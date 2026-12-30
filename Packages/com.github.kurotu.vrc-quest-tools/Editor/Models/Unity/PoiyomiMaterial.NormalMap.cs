@@ -38,9 +38,15 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        Texture[] INormalMapSource.GetNormalMapSourceTextures()
+        {
+            return NormalMap != null ? new[] { NormalMap } : new Texture[0];
+        }
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? INormalMapSource.GetNormalMapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(NormalMap);
+            return TextureUtility.GetBestPlatformOverrideSettings(((INormalMapSource)this).GetNormalMapSourceTextures());
         }
     }
 }

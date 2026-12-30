@@ -109,13 +109,22 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        Texture[] IEmissionSource.GetEmissionMapSourceTextures()
+        {
+            // The main texture represents the emission only when no emission texture does.
+            var textures = GetEmissionChannelTextures();
+            if (GetEnabledEmissionChannels().Any(GetEmissionBaseColorAsMapByIndex) && Material.mainTexture != null)
+            {
+                return textures.Append(Material.mainTexture).ToArray();
+            }
+            return textures;
+        }
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IEmissionSource.GetEmissionMapPlatformOverride()
         {
             // Disabled channels are not baked, so their textures must not limit the bake or its compression.
-            var textures = GetEnabledEmissionChannels()
-                .SelectMany(i => new[] { GetEmissionMapByIndex(i), GetEmissionMaskByIndex(i) })
-                .ToArray();
-            return TextureUtility.GetBestPlatformOverrideSettings(textures);
+            return TextureUtility.GetBestPlatformOverrideSettings(GetEmissionChannelTextures());
         }
 
         /// <summary>
@@ -322,6 +331,19 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         private static bool IsEmissionChannelTexturized(bool enabled, Texture map, Texture mask, bool baseColorAsMap)
             => enabled && (map != null || mask != null || baseColorAsMap);
+
+        /// <summary>
+        /// Gets the emission maps of the enabled emission channels, followed by their masks.
+        /// </summary>
+        /// <returns>Emission textures without null.</returns>
+        private Texture[] GetEmissionChannelTextures()
+        {
+            var channels = GetEnabledEmissionChannels().ToArray();
+            return channels.Select(GetEmissionMapByIndex)
+                .Concat(channels.Select(GetEmissionMaskByIndex))
+                .Where(t => t != null)
+                .ToArray();
+        }
 
         private void SetEmissionBakeProperties(Material bakeMat)
         {

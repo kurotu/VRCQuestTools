@@ -22,8 +22,8 @@ namespace KRT.VRCQuestTools.Ndmf
         }
 
         /// <summary>
-        /// Register a replaced object into the ambient ObjectRegistry. Intended for NDMF preview filters,
-        /// whose <c>Instantiate</c>/<c>Refresh</c> calls run inside an active <c>ObjectRegistryScope</c>.
+        /// Register a replaced object into the ambient ObjectRegistry, which is active during passes and in
+        /// <c>Instantiate</c>/<c>Refresh</c> calls of preview filters.
         /// Safe to call when no active registry exists or when the object is already registered.
         /// </summary>
         /// <param name="original">Original object.</param>

@@ -81,6 +81,11 @@ namespace KRT.VRCQuestTools.Ndmf
                             objectRegistry.RegisterReplacedObject(original, converted);
                         }
                     },
+                    onTextureGenerated = (generated, source) =>
+                    {
+                        // Other tools such as texture compressors look up the original texture to handle generated textures.
+                        NdmfObjectRegistry.TryRegisterReplacedObjectToActiveRegistry(source, generated);
+                    },
                     onAnimationClipProgress = (_, __, original, converted) =>
                     {
                         if (converted != null)

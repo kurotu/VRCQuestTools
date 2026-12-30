@@ -483,7 +483,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float RimLightBlur => Material.GetFloat("_RimBlur");
 
         /// <inheritdoc/>
-        internal override (int MaxTextureSize, TextureFormat Format)? GetAlbedoPlatformOverride(AlbedoBakeRequest request)
+        internal override Texture[] GetAlbedoSourceTextures(AlbedoBakeRequest request)
         {
             // Use main textures and emission textures, but only if features are actually enabled.
             // Emission textures matter only when emission is folded into the albedo.
@@ -521,12 +521,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                 }
             }
 
-            if (textures.Count > 0)
-            {
-                return TextureUtility.GetBestPlatformOverrideSettings(textures.ToArray());
-            }
-
-            return null;
+            return textures.ToArray();
         }
 
         /// <summary>

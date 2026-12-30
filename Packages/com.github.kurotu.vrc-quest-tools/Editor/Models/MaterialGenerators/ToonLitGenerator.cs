@@ -17,16 +17,19 @@ namespace KRT.VRCQuestTools.Models
     {
         private readonly IToonLitConvertSettings settings;
         private readonly bool forEditorPreview;
+        private readonly TextureGeneratedCallback textureGenerated;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ToonLitGenerator"/> class.
         /// </summary>
         /// <param name="settings">Convert settings.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview.</param>
-        internal ToonLitGenerator(IToonLitConvertSettings settings, bool forEditorPreview = false)
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
+        internal ToonLitGenerator(IToonLitConvertSettings settings, bool forEditorPreview = false, TextureGeneratedCallback textureGenerated = null)
         {
             this.settings = settings;
             this.forEditorPreview = forEditorPreview;
+            this.textureGenerated = textureGenerated;
         }
 
         /// <inheritdoc/>
@@ -61,6 +64,7 @@ namespace KRT.VRCQuestTools.Models
             var albedoSource = (IAlbedoSource)material;
             var albedoRequest = AlbedoBakeRequest.FromToonLitSettings(settings);
             var platformOverride = albedoSource.GetAlbedoPlatformOverride(albedoRequest);
+            completion = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, albedoSource.GetAlbedoSourceTextures(albedoRequest), completion);
             return MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "main", saveAsPng, texturesPath, (compl) => albedoSource.GenerateAlbedo(albedoRequest, compl), completion, platformOverride, forEditorPreview);
         }
     }

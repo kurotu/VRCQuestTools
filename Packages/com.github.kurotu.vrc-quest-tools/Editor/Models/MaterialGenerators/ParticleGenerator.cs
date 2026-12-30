@@ -18,16 +18,19 @@ namespace KRT.VRCQuestTools.Models
     {
         private readonly IMaterialConvertSettings settings;
         private readonly bool forEditorPreview;
+        private readonly TextureGeneratedCallback textureGenerated;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ParticleGenerator"/> class.
         /// </summary>
         /// <param name="settings">Convert settings selected for the material (texture format/size are reused).</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview.</param>
-        internal ParticleGenerator(IMaterialConvertSettings settings, bool forEditorPreview = false)
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
+        internal ParticleGenerator(IMaterialConvertSettings settings, bool forEditorPreview = false, TextureGeneratedCallback textureGenerated = null)
         {
             this.settings = settings;
             this.forEditorPreview = forEditorPreview;
+            this.textureGenerated = textureGenerated;
         }
 
         /// <inheritdoc/>
@@ -71,7 +74,8 @@ namespace KRT.VRCQuestTools.Models
 
         private AsyncCallbackRequest GenerateParticleTexture(ParticleMaterial material, bool saveAsPng, string texturesPath, Action<Texture2D> completion)
         {
-            var platformOverride = material.GetAlbedoPlatformOverride(new AlbedoBakeRequest());
+            var albedoRequest = new AlbedoBakeRequest();
+            var platformOverride = material.GetAlbedoPlatformOverride(albedoRequest);
             var maxTextureSize = GetMaxTextureSize(platformOverride);
             // Use a dedicated texture type so the cache key does not collide with the "main" texture of a
             // normal Toon Lit/Toon Standard conversion of the same material (the cache key is otherwise
@@ -83,7 +87,7 @@ namespace KRT.VRCQuestTools.Models
                 saveAsPng,
                 texturesPath,
                 (compl) => material.GenerateParticleImage(maxTextureSize, compl),
-                completion,
+                MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, material.GetAlbedoSourceTextures(albedoRequest), completion),
                 platformOverride,
                 forEditorPreview);
         }

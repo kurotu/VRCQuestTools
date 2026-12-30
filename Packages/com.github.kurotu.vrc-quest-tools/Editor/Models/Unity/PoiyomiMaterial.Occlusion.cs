@@ -73,9 +73,15 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        Texture[] IOcclusionSource.GetOcclusionMapSourceTextures()
+        {
+            return AOMap != null ? new[] { AOMap } : new Texture[0];
+        }
+
+        /// <inheritdoc/>
         (int MaxTextureSize, TextureFormat Format)? IOcclusionSource.GetOcclusionMapPlatformOverride()
         {
-            return TextureUtility.GetBestPlatformOverrideSettings(AOMap);
+            return TextureUtility.GetBestPlatformOverrideSettings(((IOcclusionSource)this).GetOcclusionMapSourceTextures());
         }
 
         /// <summary>

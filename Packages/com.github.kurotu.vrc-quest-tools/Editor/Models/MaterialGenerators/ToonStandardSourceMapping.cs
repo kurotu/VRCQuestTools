@@ -273,6 +273,19 @@ namespace KRT.VRCQuestTools.Models
         internal abstract AsyncCallbackRequest GeneratePackedMask(TexturePack pack, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures of the matcap, the most representative one first.
+        /// </summary>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        internal abstract Texture[] GetMatcapSourceTextures();
+
+        /// <summary>
+        /// Gets the source textures which the packed mask is baked from, in the order of the masks in the pack.
+        /// </summary>
+        /// <param name="pack">Texture pack configuration.</param>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        internal abstract Texture[] GetPackedMaskSourceTextures(TexturePack pack);
+
+        /// <summary>
         /// Gets the platform override settings for matcap.
         /// </summary>
         /// <returns>Platform override settings, or null if none.</returns>

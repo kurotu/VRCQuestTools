@@ -137,7 +137,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
 
             // Convert materials and generate textures.
             var convertSettingsMap = CreateMaterialConvertSettingsMap(avatar.GameObject, avatar.Materials, onUnsetSetting);
-            var convertedMaterials = ConvertMaterialsForMobile(convertSettingsMap, saveAssetsAsFile, assetsDirectory, progressCallback.onTextureProgress, forEditorPreview: false, avatarRoot: questAvatarObject);
+            var convertedMaterials = ConvertMaterialsForMobile(convertSettingsMap, saveAssetsAsFile, assetsDirectory, progressCallback.onTextureProgress, forEditorPreview: false, avatarRoot: questAvatarObject, textureGenerated: progressCallback.onTextureGenerated);
 
             ApplyConvertedMaterials(questAvatarObject, convertedMaterials, saveAssetsAsFile, assetsDirectory, progressCallback);
 
@@ -387,6 +387,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
         /// <param name="assetsDirectory">Root directory for converted avatar.</param>
         /// <param name="progressCallback">Callback to show progress.</param>
         /// <param name="forEditorPreview">Whether the conversion is for the NDMF editor preview (re-uploads generated normal maps so they display in the editor).</param>
+        /// <param name="avatarRoot">Avatar root object to look for renderers and components which affect the conversion.</param>
+        /// <param name="textureGenerated">Callback to report the source of generated textures.</param>
         /// <returns>Converted materials (key: original material).</returns>
         internal Dictionary<Material, Material> ConvertMaterialsForMobile(
             Dictionary<Material, IMaterialConvertSettings> convertSettingsMap,
@@ -394,7 +396,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
             string assetsDirectory,
             TextureProgressCallback progressCallback,
             bool forEditorPreview,
-            GameObject avatarRoot = null)
+            GameObject avatarRoot = null,
+            TextureGeneratedCallback textureGenerated = null)
         {
             var convertedMaterials = new Dictionary<Material, Material>();
             var particleLikeMaterials = GetParticleLikeMaterials(avatarRoot);
@@ -415,7 +418,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
 
                 try
                 {
-                    var request = ConvertSingleMaterial(material, convertSettingsMap[material], saveAsFile, assetsDirectory, forEditorPreview, particleLikeMaterials.Contains(material), explicitlyConfiguredMaterials.Contains(material), (output) =>
+                    var request = ConvertSingleMaterial(material, convertSettingsMap[material], saveAsFile, assetsDirectory, forEditorPreview, particleLikeMaterials.Contains(material), explicitlyConfiguredMaterials.Contains(material), textureGenerated, (output) =>
                     {
                         convertedMaterials[material] = output;
                         progressCallback?.Invoke(materialsToConvert.Length, currentIndex, material, output);
@@ -909,6 +912,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             bool forEditorPreview,
             bool renderForParticleLikeRenderer,
             bool isExplicitlyConfigured,
+            TextureGeneratedCallback textureGenerated,
             Action<Material> completion)
         {
             AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out string guid, out long localId);
@@ -916,7 +920,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             var materialWrapper = BuildMaterialWrapper(material, renderForParticleLikeRenderer, isExplicitlyConfigured);
 
             // Generate converted material based on settings
-            return GenerateConvertedMaterial(materialWrapper, convertSettings, saveAsFile, assetsDirectory, forEditorPreview, convertedMaterial =>
+            return GenerateConvertedMaterial(materialWrapper, convertSettings, saveAsFile, assetsDirectory, forEditorPreview, textureGenerated, convertedMaterial =>
             {
                 // Save as asset if required
                 if (!(convertSettings is MaterialReplaceSettings))
@@ -944,6 +948,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             bool saveAsFile,
             string assetsDirectory,
             bool forEditorPreview,
+            TextureGeneratedCallback textureGenerated,
             Action<Material> completion)
         {
             var buildTarget = EditorUserBuildSettings.activeBuildTarget;
@@ -955,19 +960,19 @@ namespace KRT.VRCQuestTools.Models.VRChat
             // selected Toon Lit/Toon Standard setting. MaterialReplaceSettings (explicit replacement) takes priority.
             if (material is ParticleMaterial && !(settings is MaterialReplaceSettings))
             {
-                return new ParticleGenerator(settings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                return new ParticleGenerator(settings, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
             }
 
             switch (settings)
             {
                 case ToonLitConvertSettings toonLitSettings:
-                    return new ToonLitGenerator(toonLitSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                    return new ToonLitGenerator(toonLitSettings, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case MatCapLitConvertSettings matCapSettings:
-                    return new MatCapLitGenerator(matCapSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                    return new MatCapLitGenerator(matCapSettings, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case ToonStandardConvertSettings toonStandardSettings:
-                    return new ToonStandardGenerator(toonStandardSettings, sharedBlackTexture, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                    return new ToonStandardGenerator(toonStandardSettings, sharedBlackTexture, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case StandardLiteConvertSettings standardLiteSettings:
-                    return new StandardLiteGenerator(standardLiteSettings, forEditorPreview).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
+                    return new StandardLiteGenerator(standardLiteSettings, forEditorPreview, textureGenerated).GenerateMaterial(material, buildTarget, saveAsFile, texturesPath, completion);
                 case MaterialReplaceSettings replaceSettings:
                     if (replaceSettings.material == null)
                     {
@@ -1421,6 +1426,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
         internal class ProgressCallback
         {
             internal TextureProgressCallback onTextureProgress;
+            internal TextureGeneratedCallback onTextureGenerated;
             internal AnimationClipProgressCallback onAnimationClipProgress;
             internal RuntimeAnimatorProgressCallback onRuntimeAnimatorProgress;
         }

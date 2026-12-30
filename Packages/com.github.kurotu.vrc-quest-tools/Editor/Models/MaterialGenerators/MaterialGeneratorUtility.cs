@@ -27,6 +27,31 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Wraps a completion callback of texture generation to report which source texture represents the generated texture.
+        /// Every path of the generation (cache hit, preview and so on) invokes the completion callback, so nothing is missed.
+        /// </summary>
+        /// <param name="textureGenerated">Callback to report to. Null when nobody needs the report.</param>
+        /// <param name="sourceTextures">Source textures of the generated texture, the most representative one first. Nothing is reported when it is empty.</param>
+        /// <param name="completion">Completion callback to wrap.</param>
+        /// <returns>Completion callback which reports the source texture before invoking the original one.</returns>
+        internal static Action<Texture2D> ReportSourceTexture(TextureGeneratedCallback textureGenerated, Texture[] sourceTextures, Action<Texture2D> completion)
+        {
+            if (textureGenerated == null || sourceTextures.Length == 0)
+            {
+                return completion;
+            }
+
+            return (texture) =>
+            {
+                if (texture)
+                {
+                    textureGenerated(texture, sourceTextures[0]);
+                }
+                completion?.Invoke(texture);
+            };
+        }
+
+        /// <summary>
         /// Generate a texture for material.
         /// </summary>
         /// <param name="material">Original material.</param>

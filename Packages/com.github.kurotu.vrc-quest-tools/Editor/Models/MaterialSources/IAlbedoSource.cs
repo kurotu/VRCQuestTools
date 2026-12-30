@@ -35,6 +35,13 @@ namespace KRT.VRCQuestTools.Models
         AsyncCallbackRequest GenerateAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion);
 
         /// <summary>
+        /// Gets the source textures which the albedo is baked from, the most representative one first.
+        /// </summary>
+        /// <param name="request">Bake request.</param>
+        /// <returns>Source textures without null. Empty when no texture is used.</returns>
+        Texture[] GetAlbedoSourceTextures(AlbedoBakeRequest request);
+
+        /// <summary>
         /// Gets the platform override settings of the source textures which the albedo is baked from.
         /// The request decides which source textures matter, e.g. emission maps only when emission is folded into the albedo.
         /// </summary>
