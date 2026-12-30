@@ -23,9 +23,28 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
         /// <param name="onSaved">Callback invoked once the PNG has been written.</param>
         internal static void CaptureAfterRepaint(EditorWindow window, string path, Action onSaved)
         {
-            if (onSaved == null)
+            RunAfterRepaint(
+                window,
+                () =>
+                {
+                    WindowPixelCapture.SaveScreenshot(window, path);
+                    Logger.Log($"Saved screenshot: {path}");
+                },
+                onSaved);
+        }
+
+        /// <summary>
+        /// Waits a couple of Editor update ticks, repainting <paramref name="window"/> each tick,
+        /// then runs <paramref name="capture"/>.
+        /// </summary>
+        /// <param name="window">Window to capture.</param>
+        /// <param name="capture">Callback to capture the window. Not invoked if the window was closed.</param>
+        /// <param name="onDone">Callback always invoked at the end.</param>
+        internal static void RunAfterRepaint(EditorWindow window, Action capture, Action onDone)
+        {
+            if (onDone == null)
             {
-                throw new ArgumentNullException(nameof(onSaved));
+                throw new ArgumentNullException(nameof(onDone));
             }
 
             var framesLeft = FramesToWait;
@@ -34,13 +53,13 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
             {
                 if (window == null)
                 {
-                    // The window was closed before the wait completed. Callers rely on onSaved to
+                    // The window was closed before the wait completed. Callers rely on onDone to
                     // close windows, destroy temp objects, and restore editor settings (e.g.
                     // display language), so it must still run even though there is nothing to
                     // capture; otherwise those temp objects/settings leak and a "Capture All" chain
                     // waiting on this callback would stall forever.
                     EditorApplication.update -= tick;
-                    onSaved();
+                    onDone();
                     return;
                 }
 
@@ -54,14 +73,13 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
                 EditorApplication.update -= tick;
                 try
                 {
-                    WindowPixelCapture.SaveScreenshot(window, path);
-                    Logger.Log($"Saved screenshot: {path}");
+                    capture();
                 }
                 finally
                 {
-                    // Guarantee onSaved runs even if the capture itself throws, for the same reason
+                    // Guarantee onDone runs even if the capture itself throws, for the same reason
                     // as the window == null case above.
-                    onSaved();
+                    onDone();
                 }
             };
             EditorApplication.update += tick;

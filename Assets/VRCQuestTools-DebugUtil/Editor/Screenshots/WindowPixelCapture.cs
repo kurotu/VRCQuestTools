@@ -21,6 +21,40 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
         /// <param name="path">Output PNG file path. Parent directories are created if needed.</param>
         internal static void SaveScreenshot(EditorWindow window, string path)
         {
+            var texture = Capture(window);
+            try
+            {
+                SavePng(texture, path);
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        /// <summary>
+        /// Writes <paramref name="texture"/> as a PNG to <paramref name="path"/>.
+        /// </summary>
+        /// <param name="texture">Texture to write.</param>
+        /// <param name="path">Output PNG file path. Parent directories are created if needed.</param>
+        internal static void SavePng(Texture2D texture, string path)
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+        }
+
+        /// <summary>
+        /// Renders <paramref name="window"/> into a new texture.
+        /// </summary>
+        /// <param name="window">Window to capture.</param>
+        /// <returns>Captured texture. The caller must destroy it.</returns>
+        internal static Texture2D Capture(EditorWindow window)
+        {
             var scale = EditorGUIUtility.pixelsPerPoint;
             var width = Mathf.RoundToInt(window.position.width * scale);
             var height = Mathf.RoundToInt(window.position.height * scale);
@@ -34,32 +68,20 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
 
             var renderTexture = RenderTexture.GetTemporary(descriptor);
             var previousActive = RenderTexture.active;
-            Texture2D texture = null;
             try
             {
                 InternalEditorUtilityBridge.CaptureEditorWindow(window, renderTexture);
 
                 RenderTexture.active = renderTexture;
-                texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+                var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
                 texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 texture.Apply();
-
-                var directory = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                File.WriteAllBytes(path, texture.EncodeToPNG());
+                return texture;
             }
             finally
             {
                 RenderTexture.active = previousActive;
                 RenderTexture.ReleaseTemporary(renderTexture);
-                if (texture != null)
-                {
-                    Object.DestroyImmediate(texture);
-                }
             }
         }
     }

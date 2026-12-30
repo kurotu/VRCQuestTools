@@ -25,11 +25,11 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
         // Isolated component inspector sizes: sized per component since content height varies widely.
         internal static readonly Vector2 AvatarConverterSettingsSize = new Vector2(480, 550);
         internal static readonly Vector2 MaterialSwapSize = new Vector2(560, 260);
-        internal static readonly Vector2 MaterialConversionSettingsSize = new Vector2(480, 580);
+        internal static readonly Vector2 MaterialConversionSettingsSize = new Vector2(480, 860);
         internal static readonly Vector2 MenuIconResizerSize = new Vector2(480, 230);
         internal static readonly Vector2 MeshFlipperSize = new Vector2(480, 290);
         internal static readonly Vector2 PlatformComponentRemoverSize = new Vector2(480, 175);
-        internal static readonly Vector2 PlatformGameObjectRemoverSize = new Vector2(480, 130);
+        internal static readonly Vector2 PlatformGameObjectRemoverSize = new Vector2(480, 140);
         internal static readonly Vector2 PlatformTargetSettingsSize = new Vector2(480, 145);
         internal static readonly Vector2 VertexColorRemoverSize = new Vector2(480, 150);
 
