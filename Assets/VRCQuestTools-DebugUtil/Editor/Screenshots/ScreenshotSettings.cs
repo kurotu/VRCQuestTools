@@ -23,7 +23,7 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
         internal static readonly Vector2 PhysBonesRemoveWindowSize = new Vector2(480, 700);
 
         // Isolated component inspector sizes: sized per component since content height varies widely.
-        internal static readonly Vector2 AvatarConverterSettingsSize = new Vector2(480, 480);
+        internal static readonly Vector2 AvatarConverterSettingsSize = new Vector2(480, 550);
         internal static readonly Vector2 MaterialSwapSize = new Vector2(560, 260);
         internal static readonly Vector2 MaterialConversionSettingsSize = new Vector2(480, 580);
         internal static readonly Vector2 MenuIconResizerSize = new Vector2(480, 230);
