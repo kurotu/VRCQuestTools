@@ -206,9 +206,12 @@ namespace KRT.VRCQuestTools.Inspector
 
                     if (converterSettings.removeAvatarDynamics)
                     {
-                        if (Views.EditorGUIUtility.LargeButton(i18n.AvatarConverterAvatarDynamicsSettingsLabel))
+                        using (new EditorGUI.DisabledGroupScope(descriptor == null))
                         {
-                            OnClickSelectAvatarDynamicsComponentsButton();
+                            if (Views.EditorGUIUtility.LargeButton(i18n.AvatarConverterAvatarDynamicsSettingsLabel))
+                            {
+                                OnClickSelectAvatarDynamicsComponentsButton();
+                            }
                         }
 
                         if (usesKeepList)
@@ -358,7 +361,8 @@ namespace KRT.VRCQuestTools.Inspector
 
                     EditorGUILayout.Space();
 
-                    using (var disabledPreview = new EditorGUI.DisabledGroupScope(Utils.ComponentUtility.IsMobileBuildTarget(descriptor.gameObject)))
+                    // The preview only targets avatar roots, so the button has no effect without an avatar descriptor.
+                    using (var disabledPreview = new EditorGUI.DisabledGroupScope(!descriptor || Utils.ComponentUtility.IsMobileBuildTarget(descriptor.gameObject)))
                     {
                         var forceLabel = converterSettings.ForceMaterialPreview ? i18n.ForceMaterialPreviewDisableLabel : i18n.ForceMaterialPreviewEnableLabel;
                         var forceTooltip = converterSettings.ForceMaterialPreview ? i18n.ForceMaterialPreviewDisableTooltip : i18n.ForceMaterialPreviewEnableTooltip;

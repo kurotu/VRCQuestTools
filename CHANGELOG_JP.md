@@ -41,6 +41,8 @@
 - `VQT Platform GameObject Remover` で削除される GameObject とその子にある PhysBone、PhysBone Collider、Contact が、Avatar Dynamics の推定パフォーマンスランクに含まれる問題を修正。
 - [NDMF] テクスチャを生成せずにマテリアルを変換するプレビューで、アセットとして保存されていないテクスチャ (他のツールが生成したテクスチャなど) が破棄される問題を修正。
 - [NDMF] VRCFury をプロジェクトに導入していると、「追加のマテリアル変換設定」と `VQT Material Swap` がビルド時に適用されないことがある問題を修正。 (by @UzkiS)
+- アバターではない GameObject に追加した `VQT Avatar Converter Settings` で「Avatar Dynamics 設定」ボタンを押すと、エラーが発生する問題を修正。ボタンは無効表示になります。
+- [NDMF] アバターではない GameObject に `VQT Avatar Converter Settings` を追加すると、Inspector でエラーが発生する問題を修正。
 
 ## [3.0.6] - 2026-12-17
 
