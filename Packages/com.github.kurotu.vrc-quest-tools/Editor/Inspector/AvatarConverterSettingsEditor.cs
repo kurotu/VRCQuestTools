@@ -168,10 +168,10 @@ namespace KRT.VRCQuestTools.Inspector
                     canConvert = false;
                 }
 
-                if (!converterSettings.HasLegacyAvatarDynamicsSettings && !converterSettings.removeAvatarDynamics)
+                if (!converterSettings.UsesAvatarDynamicsKeepList && !converterSettings.removeAvatarDynamics)
                 {
-                    // removeAvatarDynamics is only user-editable in legacy mode (see the foldout below).
-                    // Heal any stale false value from before this avatar's legacy settings were cleared,
+                    // removeAvatarDynamics is only user-editable with the keep lists (see the foldout below).
+                    // Heal any stale false value from before this avatar's keep lists were cleared,
                     // since a hidden false would otherwise disable the Avatar Dynamics section with no
                     // way to re-enable it from the Inspector.
                     converterSettings.removeAvatarDynamics = true;
@@ -192,9 +192,14 @@ namespace KRT.VRCQuestTools.Inspector
                 editorState.foldOutAvatarDynamics = Views.EditorGUIUtility.Foldout(i18n.AvatarConverterAvatarDynamicsSettingsLabel, editorState.foldOutAvatarDynamics);
                 if (editorState.foldOutAvatarDynamics)
                 {
-                    bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
+                    bool usesKeepList = converterSettings.UsesAvatarDynamicsKeepList;
 
-                    if (isLegacyMode)
+                    using (new EditorGUI.DisabledGroupScope(descriptor == null))
+                    {
+                        AvatarDynamicsStorageGUI(so);
+                    }
+
+                    if (usesKeepList)
                     {
                         EditorGUILayout.PropertyField(so.FindProperty("removeAvatarDynamics"), new GUIContent(i18n.AvatarConverterRemoveAvatarDynamicsLabel, i18n.AvatarConverterRemoveAvatarDynamicsTooltip));
                     }
@@ -203,10 +208,10 @@ namespace KRT.VRCQuestTools.Inspector
                     {
                         if (Views.EditorGUIUtility.LargeButton(i18n.AvatarConverterAvatarDynamicsSettingsLabel))
                         {
-                            OnClickSelectAvatarDynamicsComponentsButton(descriptor);
+                            OnClickSelectAvatarDynamicsComponentsButton();
                         }
 
-                        if (isLegacyMode)
+                        if (usesKeepList)
                         {
                             var m_physBones = so.FindProperty("physBonesToKeep");
                             EditorGUILayout.PropertyField(m_physBones, new GUIContent("PhysBones to Keep", i18n.AvatarConverterPhysBonesTooltip));
@@ -214,6 +219,10 @@ namespace KRT.VRCQuestTools.Inspector
                             EditorGUILayout.PropertyField(m_physBoneColliders, new GUIContent("PhysBone Colliders to Keep", i18n.AvatarConverterPhysBoneCollidersTooltip));
                             var m_contacts = so.FindProperty("contactsToKeep");
                             EditorGUILayout.PropertyField(m_contacts, new GUIContent("Contact Senders & Receivers to Keep", i18n.AvatarConverterContactsTooltip));
+                            if (AvatarDynamicsSettingsUtility.HasConflictWithPlatformComponentRemovers(converterSettings))
+                            {
+                                EditorGUILayout.HelpBox(i18n.AvatarDynamicsKeepListConflictWarning, MessageType.Warning);
+                            }
                         }
                         AvatarDynamicsPerformanceGUI(avatarDynamicsStats);
                     }
@@ -267,7 +276,7 @@ namespace KRT.VRCQuestTools.Inspector
                             EditorGUILayout.LabelField(i18n.AlertForAvatarDynamicsPerformance, EditorStyles.wordWrappedMiniLabel);
                             if (Views.EditorGUIUtility.LargeButton(i18n.AvatarConverterAvatarDynamicsSettingsLabel))
                             {
-                                OnClickSelectAvatarDynamicsComponentsButton(descriptor);
+                                OnClickSelectAvatarDynamicsComponentsButton();
                             }
                             EditorGUILayout.Space(2);
                         });
@@ -475,16 +484,6 @@ namespace KRT.VRCQuestTools.Inspector
             }
         }
 
-        private static T[] GetComponentsToRemoveOnAndroid<T>(GameObject avatarRoot)
-            where T : Component
-        {
-            return avatarRoot.GetComponentsInChildren<PlatformComponentRemover>(true)
-                .SelectMany(pcr => pcr.componentSettings)
-                .Where(s => s.removeOnAndroid && s.component != null && s.component is T)
-                .Select(s => (T)s.component)
-                .ToArray();
-        }
-
         private void OnEnable()
         {
             statsLevelSet = VRCSDKUtility.LoadAvatarPerformanceStatsLevelSet(true);
@@ -513,27 +512,58 @@ namespace KRT.VRCQuestTools.Inspector
                 return null;
             }
 
-            bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
+            var (providers, colliders, contacts) = AvatarDynamicsSettingsUtility.GetComponentsToKeep(converterSettings);
+            return new VRChatAvatar(original).EstimatePerformanceStats(providers, colliders, contacts, true);
+        }
 
-            var avatar = new VRChatAvatar(original);
-            if (isLegacyMode)
-            {
-                var pbToKeep = converterSettings.physBonesToKeep.Where(x => x != null).ToArray();
-                var pbcToKeep = converterSettings.physBoneCollidersToKeep.Where(x => x != null).ToArray();
-                var contactsToKeep = converterSettings.contactsToKeep.Where(x => x != null).ToArray();
-                return avatar.EstimatePerformanceStats(pbToKeep, pbcToKeep, contactsToKeep);
-            }
-            else
-            {
-                var pbsToRemove = GetComponentsToRemoveOnAndroid<VRCPhysBone>(original.gameObject);
-                var pbcsToRemove = GetComponentsToRemoveOnAndroid<VRCPhysBoneCollider>(original.gameObject);
-                var contactsToRemoveArr = GetComponentsToRemoveOnAndroid<ContactBase>(original.gameObject);
+        private void AvatarDynamicsStorageGUI(SerializedObject so)
+        {
+            var i18n = VRCQuestToolsSettings.I18nResource;
+            var storages = new[] { AvatarDynamicsStorage.PlatformComponentRemover, AvatarDynamicsStorage.AvatarConverterSettings };
+            var labels = new[] { new GUIContent("Platform Component Remover"), new GUIContent("Avatar Converter Settings") };
 
-                var pbToKeep = original.GetComponentsInChildren<VRCPhysBone>(true).Except(pbsToRemove).ToArray();
-                var pbcToKeep = original.GetComponentsInChildren<VRCPhysBoneCollider>(true).Except(pbcsToRemove).ToArray();
-                var cToKeep = avatar.GetNonLocalContacts().Except(contactsToRemoveArr).ToArray();
-                return avatar.EstimatePerformanceStats(pbToKeep, pbcToKeep, cToKeep);
+            // Settings of version 2.x use the keep lists though the serialized value is the default one, so show the effective storage.
+            var current = converterSettings.UsesAvatarDynamicsKeepList ? 1 : 0;
+            var rect = EditorGUILayout.GetControlRect();
+            var label = new GUIContent(i18n.AvatarDynamicsStorageLabel, i18n.AvatarDynamicsStorageTooltip);
+            using (var property = new EditorGUI.PropertyScope(rect, label, so.FindProperty(nameof(AvatarConverterSettings.avatarDynamicsStorage))))
+            {
+                var selected = EditorGUI.Popup(rect, property.content, current, labels);
+                if (selected != current)
+                {
+                    // Convert after this GUI event since it modifies the inspected object and shows a dialog.
+                    var settings = converterSettings;
+                    EditorApplication.delayCall += () => ConfirmAndChangeAvatarDynamicsStorage(settings, storages[selected]);
+                }
             }
+        }
+
+        private void ConfirmAndChangeAvatarDynamicsStorage(AvatarConverterSettings settings, AvatarDynamicsStorage storage)
+        {
+            if (settings == null || settings.AvatarDescriptor == null)
+            {
+                return;
+            }
+
+            var i18n = VRCQuestToolsSettings.I18nResource;
+            var message = storage == AvatarDynamicsStorage.AvatarConverterSettings
+                ? i18n.AvatarDynamicsStorageConfirmationForAvatarConverterSettings
+                : i18n.AvatarDynamicsStorageConfirmationForPlatformComponentRemover;
+            if (!EditorUtility.DisplayDialog(VRCQuestTools.Name, message, i18n.YesLabel, i18n.CancelLabel))
+            {
+                return;
+            }
+
+            AvatarDynamicsSettingsUtility.ChangeStorage(settings, storage);
+
+            var prefabStage = PrefabStageUtility.GetCurrentPrefabStage();
+            if (prefabStage != null)
+            {
+                EditorSceneManager.MarkSceneDirty(prefabStage.scene);
+            }
+
+            InvalidateEstimatedPerformanceStats();
+            Repaint();
         }
 
         private AvatarPerformanceStats GetEstimatedPerformanceStats(AvatarConverterSettings converterSettings)
@@ -636,11 +666,11 @@ namespace KRT.VRCQuestTools.Inspector
             }
         }
 
-        private void OnClickSelectAvatarDynamicsComponentsButton(VRC_AvatarDescriptor avatar)
+        private void OnClickSelectAvatarDynamicsComponentsButton()
         {
             InvalidateEstimatedPerformanceStats();
             var window = EditorWindow.GetWindow<AvatarDynamicsSelectorWindow>();
-            InitializeSelectorWindow(window, converterSettings, avatar);
+            InitializeSelectorWindow(window, converterSettings);
             window.Show();
         }
 
@@ -651,45 +681,15 @@ namespace KRT.VRCQuestTools.Inspector
 
         /// <summary>
         /// Initializes the AvatarDynamicsSelectorWindow with the appropriate dynamics selection
-        /// based on whether legacy arrays or PCR (PlatformComponentRemover) data is present.
+        /// based on the storage of the avatar dynamics settings.
         /// </summary>
         /// <param name="window">The selector window to initialize.</param>
         /// <param name="converterSettings">The AvatarConverterSettings to read from.</param>
-        /// <param name="descriptor">The VRC avatar descriptor for PCR-based initialization.</param>
-        internal static void InitializeSelectorWindow(AvatarDynamicsSelectorWindow window, AvatarConverterSettings converterSettings, VRC_AvatarDescriptor descriptor)
+        internal static void InitializeSelectorWindow(AvatarDynamicsSelectorWindow window, AvatarConverterSettings converterSettings)
         {
             window.converterSettings = converterSettings;
 
-            bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
-
-            if (isLegacyMode)
-            {
-                window.physBoneProvidersToKeep = converterSettings.physBonesToKeep
-                    .Where(p => p != null)
-                    .Select(p => new VRCPhysBoneProvider(p))
-                    .ToArray();
-                window.physBoneCollidersToKeep = converterSettings.physBoneCollidersToKeep
-                    .Where(c => c != null)
-                    .ToArray();
-                window.contactsToKeep = converterSettings.contactsToKeep
-                    .Where(c => c != null)
-                    .ToArray();
-            }
-            else
-            {
-                var vrchatAvatar = new VRChatAvatar(descriptor);
-                var pbsToRemove = GetComponentsToRemoveOnAndroid<VRCPhysBone>(descriptor.gameObject);
-                var allPbs = vrchatAvatar.GetPhysBoneProviders();
-                window.physBoneProvidersToKeep = allPbs.Where(p => !p.GetPhysBones().Any(pb => pbsToRemove.Contains(pb))).ToArray();
-
-                var pbcsToRemove = GetComponentsToRemoveOnAndroid<VRCPhysBoneCollider>(descriptor.gameObject);
-                var allPbcs = descriptor.GetComponentsInChildren<VRCPhysBoneCollider>(true);
-                window.physBoneCollidersToKeep = allPbcs.Where(c => !pbcsToRemove.Contains(c)).ToArray();
-
-                var contactsToRemoveArr = GetComponentsToRemoveOnAndroid<ContactBase>(descriptor.gameObject);
-                var nonLocalContacts = vrchatAvatar.GetNonLocalContacts();
-                window.contactsToKeep = nonLocalContacts.Where(c => !contactsToRemoveArr.Contains(c)).ToArray();
-            }
+            (window.physBoneProvidersToKeep, window.physBoneCollidersToKeep, window.contactsToKeep) = AvatarDynamicsSettingsUtility.GetComponentsToKeep(converterSettings);
         }
 
         private void OnClickPrefabStageExitButton()

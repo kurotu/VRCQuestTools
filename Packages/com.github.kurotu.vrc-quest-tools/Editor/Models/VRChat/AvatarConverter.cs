@@ -163,29 +163,13 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 {
                     // In manual (non-NDMF) conversion, apply platform-specific GameObject removals regardless of dynamics settings.
                     ApplyPlatformGameObjectRemoversForAndroid(questAvatarObject);
-                }
 
-                var contactsToKeep = converterSettings.contactsToKeep
-                    .Concat(avatar.GetLocalContactReceivers())
-                    .Concat(avatar.GetLocalContactSenders())
-                    .Distinct()
-                    .ToArray();
-
-                if (converterSettings.removeAvatarDynamics)
-                {
-                    bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
-
-                    if (isLegacyMode)
+                    // Remove components in the same order as the NDMF passes, which already did it for NDMF builds (!saveAssetsAsFile).
+                    ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
+                    if (converterSettings.UsesAvatarDynamicsKeepList && converterSettings.removeAvatarDynamics)
                     {
-                        VRCSDKUtility.DeleteAvatarDynamicsComponents(avatar, converterSettings.physBonesToKeep, converterSettings.physBoneCollidersToKeep, contactsToKeep);
+                        AvatarDynamicsSettingsUtility.DeleteComponentsNotInKeepLists(avatar, converterSettings);
                     }
-                    else if (saveAssetsAsFile)
-                    {
-                        // New mode for manual (non-NDMF) conversion: apply platform-specific component removals for Android.
-                        ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
-                    }
-
-                    // For NDMF builds (!saveAssetsAsFile), removal was already handled in NDMF passes.
                 }
             }
 

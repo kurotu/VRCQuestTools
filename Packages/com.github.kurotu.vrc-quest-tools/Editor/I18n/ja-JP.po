@@ -236,6 +236,21 @@ msgstr "追加のマテリアル変換設定"
 msgid "AvatarConverterAvatarDynamicsSettingsLabel"
 msgstr "Avatar Dynamics 設定"
 
+msgid "AvatarDynamicsStorageLabel"
+msgstr "設定の保存先"
+
+msgid "AvatarDynamicsStorageTooltip"
+msgstr "Avatar Dynamics の設定を保存する場所です。\n\nPlatform Component Remover: 各 GameObject のコンポーネントに、削除するものを記録します。それ以外は残ります。\n\nAvatar Converter Settings: このコンポーネントのリストに、残すものを記録します。それ以外は削除されます。"
+
+msgid "AvatarDynamicsStorageConfirmationForAvatarConverterSettings"
+msgstr "Avatar Dynamics の設定の保存先を Avatar Converter Settings に変更しますか？\n\n現在残す設定になっている PhysBone、PhysBone Collider、Contact をこのコンポーネントのリストに記録し、不要になった Platform Component Remover を削除します。\n\nリストにないコンポーネントは、変換時にすべて削除されます。あとから追加した衣装の PhysBone なども、リストに追加しない限り削除されます。"
+
+msgid "AvatarDynamicsStorageConfirmationForPlatformComponentRemover"
+msgstr "Avatar Dynamics の設定の保存先を Platform Component Remover に変更しますか？\n\n削除するコンポーネントがある各 GameObject に Platform Component Remover を追加し、このコンポーネントのリストを空にします。現在残す設定になっているコンポーネントは変わりません。"
+
+msgid "AvatarDynamicsKeepListConflictWarning"
+msgstr "リストにあるコンポーネントの一部は、Platform Component Remover で Mobile から削除する設定になっているため残りません。"
+
 msgid "AvatarConverterRemoveAvatarDynamicsLabel"
 msgstr "Avatar Dynamics を削除"
 
@@ -425,6 +440,9 @@ msgstr "選択していないコンポーネントを削除"
 msgid "SetPlatformComponentRemoverButtonLabel"
 msgstr "Platform Component Removerを設定"
 
+msgid "SaveToAvatarConverterSettingsButtonLabel"
+msgstr "Avatar Converter Settingsに保存"
+
 msgid "SelectAllButtonLabel"
 msgstr "すべて選択"
 
@@ -533,9 +551,6 @@ msgstr "Non-Destructive Modular Framework (NDMF) が必要です。"
 msgid "ComponentRequiresNdmfForBuild"
 msgstr "ビルド時に適用するには Non-Destructive Modular Framework (NDMF) が必要です。NDMF がない場合、Avatar Converter Settings の手動変換で Mobile 向けの設定のみ適用されます。"
 
-msgid "PlatformComponentRemoverManualConversionUnavailable"
-msgstr "Avatar Dynamics の設定が Avatar Converter Settings に残っているため、手動変換ではこのコンポーネントの設定ではなく、そちらの設定が適用されます。"
-
 msgid "BuildTargetLabel"
 msgstr "ビルドターゲット"
 
@@ -564,7 +579,7 @@ msgid "MigrateAvatarDynamicsSettingsWindowTitle"
 msgstr "Avatar Dynamics の移行"
 
 msgid "MigrateAvatarDynamicsSettingsDescription"
-msgstr "Avatar Dynamics の維持・削除に関する設定は、Platform Component Remover コンポーネントで管理するようになりました。一覧にある Avatar Converter Settings には、旧形式で保存された設定が残っています。移行すると、維持する PhysBone・PhysBone Collider・Contact の選択を保ったまま、設定が Platform Component Remover コンポーネントに置き換わります。移行する Prefab とシーン内のオブジェクトを選んでください。"
+msgstr "一覧にある Avatar Converter Settings には、バージョン 2 系で保存された Avatar Dynamics の設定が残っています。この設定はそのままでも使えるため、移行は必須ではありません。移行すると、維持する PhysBone・PhysBone Collider・Contact の選択を保ったまま、設定が Platform Component Remover コンポーネントに置き換わります。移行する Prefab とシーン内のオブジェクトを選んでください。"
 
 msgid "MigrateAvatarDynamicsSettingsAssetWarning"
 msgstr "Prefab や開いていないシーンファイルを移行すると、変更はアセットファイルへ直接書き込まれます。Undo では元に戻せません。続行する前に、プロジェクトをバックアップするか、バージョン管理下にあることを確認してください。"

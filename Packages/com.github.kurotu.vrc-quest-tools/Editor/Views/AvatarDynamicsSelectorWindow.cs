@@ -11,7 +11,6 @@ using UnityEngine;
 using VRC.Dynamics;
 using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.SDKBase.Validation.Performance.Stats;
-#pragma warning disable CS0618
 
 namespace KRT.VRCQuestTools.Views
 {
@@ -96,9 +95,8 @@ namespace KRT.VRCQuestTools.Views
         }
 
         /// <summary>
-        /// Applies avatar dynamics settings to PlatformComponentRemover components.
-        /// Components not in the keep lists will be configured for Android removal.
-        /// Also clears legacy physBonesToKeep fields on converterSettings.
+        /// Saves avatar dynamics settings to the storage which converterSettings currently uses.
+        /// Components not in the keep lists will be removed on Android.
         /// </summary>
         /// <param name="converterSettings">AvatarConverterSettings to update.</param>
         /// <param name="providersToKeep">PhysBone providers to keep.</param>
@@ -110,7 +108,7 @@ namespace KRT.VRCQuestTools.Views
             VRCPhysBoneCollider[] collidersToKeep,
             ContactBase[] contactsToKeep)
         {
-            AvatarDynamicsSettingsUtility.Apply(converterSettings, providersToKeep, collidersToKeep, contactsToKeep);
+            AvatarDynamicsSettingsUtility.Save(converterSettings, providersToKeep, collidersToKeep, contactsToKeep);
         }
 
         /// <summary>
@@ -191,7 +189,7 @@ namespace KRT.VRCQuestTools.Views
             {
                 return;
             }
-            KRT.VRCQuestTools.Inspector.AvatarConverterSettingsEditor.InitializeSelectorWindow(this, converterSettings, converterSettings.AvatarDescriptor);
+            KRT.VRCQuestTools.Inspector.AvatarConverterSettingsEditor.InitializeSelectorWindow(this, converterSettings);
         }
 
         private void OnGUI()
