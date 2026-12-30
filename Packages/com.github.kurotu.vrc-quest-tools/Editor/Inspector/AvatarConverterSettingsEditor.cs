@@ -361,7 +361,7 @@ namespace KRT.VRCQuestTools.Inspector
 
                     EditorGUILayout.Space();
 
-                    // The preview only targets avatar roots, so the button has no effect without an avatar descriptor.
+                    // The preview reads this component only on avatar roots, so the button has no effect without an avatar descriptor.
                     using (var disabledPreview = new EditorGUI.DisabledGroupScope(!descriptor || Utils.ComponentUtility.IsMobileBuildTarget(descriptor.gameObject)))
                     {
                         var forceLabel = converterSettings.ForceMaterialPreview ? i18n.ForceMaterialPreviewDisableLabel : i18n.ForceMaterialPreviewEnableLabel;
