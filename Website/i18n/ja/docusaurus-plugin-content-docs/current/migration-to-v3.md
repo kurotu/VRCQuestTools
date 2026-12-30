@@ -35,17 +35,20 @@ lilToon と NDMF は、古いバージョンのままだとビルドや変換が
 
 ### Avatar Dynamics の保存先 {#avatar-dynamics-storage}
 
-**Avatar Dynamics Selector** で選んだ PhysBone/PhysBone Collider/Contacts の設定は、**Avatar Converter Settings** コンポーネント内ではなく、**Platform Component Remover** コンポーネントに保存されるようになりました。
+**Avatar Dynamics Selector** で選んだ PhysBone/PhysBone Collider/Contacts の設定は、初期設定では **Avatar Converter Settings** コンポーネント内ではなく、**Platform Component Remover** コンポーネントに保存されるようになりました。
+Avatar Converter Settings の[「設定の保存先」](./components/avatar-converter-settings.md#avatar-dynamics-storage)で、バージョン 2 系と同じ Avatar Converter Settings への保存も選べます。
 
 この移行は自動では行われません。
 バージョン 2 系で設定済みのアバターは、新しい保存先へ移行しない限り、従来どおり Avatar Converter Settings 側の設定で動作し続けます。
-そのため、アップデートしただけで設定が失われることはありません。
+そのため、アップデートしただけで設定が失われることはなく、移行せずに使い続けることもできます。
+ただし、NDMF を使ったビルドでは、リストにないコンポーネントを削除するタイミングが変換時からビルドの最初に変わりました。
+ほかのツールがビルド中に生成する PhysBone や Contact は、削除されずに残ります。
 
 新しい保存先へ移行するには、次のいずれかを実行します。
 どちらの方法でも、維持する PhysBone/PhysBone Collider/Contacts の選択は保たれます。
 
 - プロジェクト内の旧形式の設定をまとめて移行するには、メニューバーの「Tools」→「VRCQuestTools」→[「Migrate Legacy Avatar Dynamics Settings」](./menu-reference.md#migrate-legacy-avatar-dynamics-settings)を実行する。
-- アバターごとに移行するには、Avatar Dynamics Selector の「適用」ボタンを押す。
+- アバターごとに移行するには、Avatar Converter Settings の「設定の保存先」を「Platform Component Remover」に変更する。
 
 ### 頂点カラー除去のしくみ
 
@@ -63,7 +66,7 @@ Avatar Converter Settings から手動変換したとき、変換前のアバタ
 
 手動変換でも、**Platform GameObject Remover** と Platform Component Remover の設定が Mobile 向けに適用されるようになりました。
 バージョン 2 系の手動変換ではこれらの設定は反映されなかったため、Mobile 向けの削除対象を指定しているアバターは変換結果が変わります。
-なお、Avatar Dynamics の設定を Platform Component Remover に移行していないアバターでは、従来どおり Avatar Converter Settings 側の設定に基づく削除が行われます。
+Avatar Dynamics の設定を Platform Component Remover に移行していないアバターでは、Avatar Converter Settings 側の設定に基づく削除も行われます。
 
 ## 移行手順チェックリスト
 

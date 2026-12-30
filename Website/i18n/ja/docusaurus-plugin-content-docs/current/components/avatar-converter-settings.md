@@ -99,11 +99,34 @@ Standard Lite への変換には、次の制限があります。
 
 | 項目 | 説明 |
 |---|---|
-| Avatar Dynamics を削除 | 選択した PhysBone や Contact だけを残し、それ以外を変換時に削除します。 |
+| 設定の保存先 | 残すコンポーネントの選択を保存する場所です。詳しくは[設定の保存先](#avatar-dynamics-storage)を参照してください。 |
+| Avatar Dynamics を削除 | 選択した PhysBone や Contact だけを残し、それ以外を変換時に削除します。「設定の保存先」が「Avatar Converter Settings」のときに表示されます。 |
 
 「Avatar Dynamics 設定」ボタンを押すと選択ウィンドウが開きます。
 残したいコンポーネントにチェックを入れ、「適用」を押してください。
 Mobile では Avatar Dynamics のパフォーマンスランクが Poor に収まっている必要があるため、推定パフォーマンスランクを確認しながら削減します。
+
+### 設定の保存先 {#avatar-dynamics-storage}
+
+選択した内容は、次のどちらかに保存されます。
+初期値は「Platform Component Remover」です。
+
+| 保存先 | 保存される内容 | 選択していないコンポーネントの扱い |
+|---|---|---|
+| Platform Component Remover | 削除するコンポーネントのある各 GameObject に [VQT Platform Component Remover](./platform-component-remover.md) を追加し、削除するものを記録します。 | あとから追加した PhysBone などは、削除する設定にするまで残ります。 |
+| Avatar Converter Settings | このコンポーネントの「PhysBones to Keep」などのリストに、残すものを記録します。 | リストにないものはすべて削除されます。あとから追加した PhysBone なども、リストに追加するまで削除されます。 |
+
+PhysBone や Contact の多いアバターでは、「Avatar Converter Settings」を選ぶと VQT Platform Component Remover が大量に追加されず、設定を 1 か所で管理できます。
+Prefab Variant で設定を変えるときも、プレハブのオーバーライドが VQT Avatar Converter Settings だけに収まります。
+
+保存先を変更すると確認ダイアログが表示され、現在の選択を保ったまま設定が移されます。
+Prefab Variant 側で追加した衣装の PhysBone などが意図せず削除されないか、変更後に確認してください。
+
+「Avatar Converter Settings」を選んだ場合の動作は次のとおりです。
+
+- 自分だけに作用する Contact（Local Only）は、リストになくても残ります。
+- NDMF を使ったビルドでは、ビルドの最初にリストにないコンポーネントを削除します。ほかのツールがビルド中に生成する PhysBone などは削除されず、推定パフォーマンスランクにも含まれません。
+- VQT Platform Component Remover の設定も適用されます。リストにあるコンポーネントでも、VQT Platform Component Remover で Mobile から削除する設定になっていれば残りません。
 
 ## 高度な変換設定
 

@@ -8,8 +8,13 @@
 
 ### 追加
 - Standard Lite へのマテリアル変換を追加。lilToon と Poiyomi のマテリアルのノーマルマップ、発光、Occlusion、メタリック、スムースネスを変換します。最低輝度、マットキャップ、リムライト、両面描画、Poiyomi の Stylized Reflections には対応しません。
+- `VQT Avatar Converter Settings` の「Avatar Dynamics 設定」に「設定の保存先」を追加。`Avatar Converter Settings` を選ぶと、残す PhysBone、PhysBone Collider、Contact をバージョン 2 系と同じように `VQT Avatar Converter Settings` のリストに保存し、`VQT Platform Component Remover` を各 GameObject に追加しません。初期値は `Platform Component Remover` です。
 
 ### 変更
+- バージョン 2 系の Avatar Dynamics の設定が残っているアバターで `Avatar Dynamics Selector` の「適用」ボタンを押したとき、設定を `VQT Platform Component Remover` に移行せず、`VQT Avatar Converter Settings` のリストに保存するように変更。移行するには「設定の保存先」を変更します。
+- [NDMF] バージョン 2 系の Avatar Dynamics の設定が残っているアバターで、リストにないコンポーネントをビルドの最初に削除するように変更。ほかのツールがビルド中に生成する PhysBone や Contact は削除されなくなります。
+- バージョン 2 系の Avatar Dynamics の設定が残っているアバターの手動変換でも、`VQT Platform Component Remover` の設定を適用するように変更。
+- `PhysBones Remover` で、残すコンポーネントを `VQT Avatar Converter Settings` のリストに保存しているアバターを選択したとき、リストの内容を表示し、変更をリストに保存するように変更。
 - 発光をメインテクスチャに焼き込む Toon Standard への変換で、lilToon の発光テクスチャのプラットフォーム別オーバーライド設定 (圧縮形式と最大テクスチャサイズ) を、Toon Lit への変換と同じように生成後のメインテクスチャへ反映するように変更。
 
 ### 修正
@@ -36,6 +41,12 @@
 - `VQT Platform GameObject Remover` で削除される GameObject とその子にある PhysBone、PhysBone Collider、Contact が、Avatar Dynamics の推定パフォーマンスランクに含まれる問題を修正。
 - [NDMF] テクスチャを生成せずにマテリアルを変換するプレビューで、アセットとして保存されていないテクスチャ (他のツールが生成したテクスチャなど) が破棄される問題を修正。
 - [NDMF] VRCFury をプロジェクトに導入していると、「追加のマテリアル変換設定」と `VQT Material Swap` がビルド時に適用されないことがある問題を修正。 (by @UzkiS)
+- [NDMF] 子オブジェクトの `VQT Material Conversion Settings` や `VQT Material Swap` を追加または編集したとき、および「余分なマテリアルスロットを削除する」を切り替えたときに、マテリアル変換のプレビューが更新されない問題を修正。
+- [NDMF] 他の NDMF ツールがプレビューで差し替えたマテリアルに対して、「追加のマテリアル変換設定」と `VQT Material Swap` がプレビューに反映されない問題を修正。
+- [NDMF] アバターのルートに変換設定がない場合に、子オブジェクトの `VQT Material Conversion Settings` や `VQT Material Swap` で指定したマテリアルが、ビルドでは変換されるのにプレビューに反映されない問題を修正。
+- [NDMF] 空のマテリアルスロットがあると、アバター全体のマテリアル変換のプレビューが表示されなくなる問題を修正。
+- [NDMF] 「追加のマテリアル変換設定」や `VQT Material Swap` に未設定のマテリアルがあると、アバター全体のマテリアル変換のプレビューが表示されなくなる問題を修正。ビルドでも未設定の項目だけを飛ばして変換し、これまでどおりエラーとして報告します。
+- [NDMF] 「追加のマテリアル変換設定」で「置換マテリアル」が未設定のとき、ビルドで原因のわからない例外が発生する問題を修正。コンポーネントと対象マテリアルを示すエラーを表示します。
 - [NDMF] Avatar Compressor (limitex 製) を併用しても、変換で生成されたテクスチャのサイズが減らない問題を修正。Avatar Compressor でテクスチャを除外すると、それを主な元とする生成テクスチャも除外されます。シャドウランプなど、元のテクスチャがない生成テクスチャは引き続き圧縮されません。
 
 ## [3.0.6] - 2026-12-17

@@ -100,7 +100,7 @@ namespace KRT.VRCQuestTools.Ndmf
                             objectRegistry.RegisterReplacedObject(original, converted);
                         }
                     },
-                });
+                }, NdmfPluginUtility.HandleConversionException);
 
                 ConfigureMenuIconResizer(context.AvatarRootObject, settings);
             }
@@ -132,8 +132,8 @@ namespace KRT.VRCQuestTools.Ndmf
                         continue;
                     }
 
-                    var setting = conversion.AdditionalMaterialConvertSettings.FirstOrDefault(s => s.targetMaterial == original);
-                    if (setting == null)
+                    var setting = conversion.AdditionalMaterialConvertSettings.FirstOrDefault(s => s != null && s.targetMaterial == original);
+                    if (setting == null || (setting.materialConvertSettings is MaterialReplaceSettings replaceSettings && replaceSettings.material == null))
                     {
                         continue;
                     }
@@ -170,7 +170,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     }
 
                     var mapping = swap.materialMappings.FirstOrDefault(m => m.originalMaterial == original);
-                    if (mapping == null)
+                    if (mapping == null || mapping.replacementMaterial == null)
                     {
                         continue;
                     }

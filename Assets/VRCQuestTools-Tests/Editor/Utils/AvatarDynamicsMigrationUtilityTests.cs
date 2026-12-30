@@ -3,11 +3,10 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
-#pragma warning disable CS0618
-
 using System;
 using System.Linq;
 using KRT.VRCQuestTools.Components;
+using KRT.VRCQuestTools.Models;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -605,6 +604,24 @@ namespace KRT.VRCQuestTools.Utils
 
             var sourceSettings = AssetDatabase.LoadAssetAtPath<GameObject>(basePath).GetComponent<AvatarConverterSettings>();
             Assert.IsFalse(sourceSettings.HasLegacyAvatarDynamicsSettings, "Source prefab never had legacy settings and must stay untouched");
+        }
+
+        [Test]
+        public void FindMigrationTargets_ExcludesAvatarWhichStoresSettingsInConverter()
+        {
+            var root = CreateAvatarHierarchy("KeepListAvatar");
+            var physBone = root.GetComponentInChildren<VRCPhysBone>();
+            var converterSettings = root.GetComponent<AvatarConverterSettings>();
+            converterSettings.physBonesToKeep = new[] { physBone };
+            converterSettings.avatarDynamicsStorage = AvatarDynamicsStorage.AvatarConverterSettings;
+            var path = SaveAsPrefabAndDestroy(root, "KeepListPrefab");
+
+            var targets = AvatarDynamicsMigrationUtility.FindMigrationTargets();
+            Assert.IsFalse(targets.Any(t => t.IsProjectPrefab && t.ProjectPrefabAssetPath == path), "Settings stored by choice are not targets");
+
+            var result = AvatarDynamicsMigrationUtility.Migrate(new[] { AvatarDynamicsMigrationTarget.ForProjectPrefab(path) });
+            Assert.AreEqual(0, result.MigratedCount);
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<AvatarConverterSettings>().physBonesToKeep[0]);
         }
 
         [Test]

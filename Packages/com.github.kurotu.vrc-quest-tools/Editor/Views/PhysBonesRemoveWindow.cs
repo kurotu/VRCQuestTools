@@ -278,9 +278,19 @@ namespace KRT.VRCQuestTools.Views
 
             EditorGUILayout.Space(4);
 
-            if (EditorGUIUtility.LargeButton(i18n.SetPlatformComponentRemoverButtonLabel))
+            if (model.UsesAvatarDynamicsKeepList)
             {
-                OnClickSetPlatformComponentRemover();
+                if (EditorGUIUtility.LargeButton(i18n.SaveToAvatarConverterSettingsButtonLabel))
+                {
+                    model.SaveSettings();
+                }
+            }
+            else
+            {
+                if (EditorGUIUtility.LargeButton(i18n.SetPlatformComponentRemoverButtonLabel))
+                {
+                    model.SaveSettings();
+                }
             }
 
             EditorGUILayout.Space(8);
@@ -296,15 +306,6 @@ namespace KRT.VRCQuestTools.Views
         private void OnClickDelete()
         {
             model.DeleteComponents();
-        }
-
-        private void OnClickSetPlatformComponentRemover()
-        {
-            AvatarDynamicsSettingsUtility.Apply(
-                model.Avatar.AvatarDescriptor,
-                model.PhysBoneProvidersToKeep.ToArray(),
-                model.PhysBoneCollidersToKeep.ToArray(),
-                model.ContactsToKeep.ToArray());
         }
     }
 }

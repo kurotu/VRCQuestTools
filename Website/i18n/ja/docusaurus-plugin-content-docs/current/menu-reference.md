@@ -40,6 +40,7 @@ Avatar Dynamics のパフォーマンスランクを確認しながら削減で�
 バージョン 2 系の [VQT Avatar Converter Settings](./components/avatar-converter-settings.md) に保存された旧形式の Avatar Dynamics 設定を、[VQT Platform Component Remover](./components/platform-component-remover.md) コンポーネントへ移行するウィンドウを開きます。
 プロジェクト内の Prefab とシーンを検索し、旧形式の設定が残っているアバターを一覧表示します。
 移行する対象を選んで「選択項目を移行」を押すと、維持する PhysBone, PhysBone Collider, Contact の選択を保ったまま、設定が Platform Component Remover コンポーネントに置き換わります。
+旧形式の設定はそのままでも使えるため、移行は必須ではありません。
 詳細は[バージョン 2 系から 3.0.0 への移行ガイド](./migration-to-v3.md#avatar-dynamics-storage)を参照してください。
 
 :::caution Prefab とシーンファイルは Undo で元に戻せません

@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Models.VRChat;
 using KRT.VRCQuestTools.Utils;
 using UnityEditor;
@@ -99,6 +100,13 @@ namespace KRT.VRCQuestTools.ViewModels
         internal IEnumerable<ContactBase> ContactsToKeep => contactsToKeep;
 
         /// <summary>
+        /// Gets a value indicating whether the target avatar stores the settings in the keep lists of AvatarConverterSettings.
+        /// </summary>
+        internal bool UsesAvatarDynamicsKeepList => ConverterSettings != null && ConverterSettings.UsesAvatarDynamicsKeepList;
+
+        private AvatarConverterSettings ConverterSettings => avatarRoot != null ? avatarRoot.GetComponent<AvatarConverterSettings>() : null;
+
+        /// <summary>
         /// Select a target avatar.
         /// </summary>
         /// <param name="avatar">Avatar to remove Avatar Dynamics components.</param>
@@ -120,6 +128,24 @@ namespace KRT.VRCQuestTools.ViewModels
             SelectAllPhysBoneColliders(true);
             SelectAllContacts(true);
             DeselectComponentsConfiguredToRemoveOnAndroid();
+        }
+
+        /// <summary>
+        /// Save the selection to the storage which the target avatar uses, without deleting components.
+        /// </summary>
+        internal void SaveSettings()
+        {
+            var providers = PhysBoneProvidersToKeep.ToArray();
+            var colliders = physBoneCollidersToKeep.ToArray();
+            var contacts = contactsToKeep.ToArray();
+            if (UsesAvatarDynamicsKeepList)
+            {
+                AvatarDynamicsSettingsUtility.Save(ConverterSettings, providers, colliders, contacts);
+            }
+            else
+            {
+                AvatarDynamicsSettingsUtility.Apply(Avatar.AvatarDescriptor, providers, colliders, contacts);
+            }
         }
 
         /// <summary>
@@ -298,12 +324,22 @@ namespace KRT.VRCQuestTools.ViewModels
         }
 
         /// <summary>
-        /// Deselects components marked to remove on Android in existing PlatformComponentRemover settings.
+        /// Deselects components which are removed on Android by existing settings.
         /// </summary>
         private void DeselectComponentsConfiguredToRemoveOnAndroid()
         {
+            if (UsesAvatarDynamicsKeepList)
+            {
+                var (providers, colliders, contacts) = AvatarDynamicsSettingsUtility.GetComponentsToKeep(ConverterSettings);
+                var physBones = providers.Select(p => p.Component).ToArray();
+                physBonesToKeep.RemoveAll(c => !physBones.Contains(c));
+                physBoneCollidersToKeep.RemoveAll(c => !colliders.Contains(c));
+                contactsToKeep.RemoveAll(c => !c.IsLocalOnly && !contacts.Contains(c));
+                return;
+            }
+
             var settings = Avatar.AvatarDescriptor.gameObject
-                .GetComponentsInChildren<KRT.VRCQuestTools.Components.PlatformComponentRemover>(true)
+                .GetComponentsInChildren<PlatformComponentRemover>(true)
                 .SelectMany(pcr => pcr.componentSettings)
                 .Where(setting => setting.removeOnAndroid && setting.component != null);
 

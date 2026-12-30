@@ -109,7 +109,8 @@ namespace KRT.VRCQuestTools.Models.VRChat
         /// <param name="saveAssetsAsFile">Whether to save assets as file.</param>
         /// <param name="assetsDirectory">Root directory to save.</param>
         /// <param name="progressCallback">Callback to show progress.</param>
-        internal void ConvertForQuestInPlace(VRChatAvatar avatar, ComponentRemover remover, bool saveAssetsAsFile, string assetsDirectory, ProgressCallback progressCallback)
+        /// <param name="onUnsetSetting">Called with the error of each per-material setting which is not filled in. When null, the error is thrown.</param>
+        internal void ConvertForQuestInPlace(VRChatAvatar avatar, ComponentRemover remover, bool saveAssetsAsFile, string assetsDirectory, ProgressCallback progressCallback, Action<Exception> onUnsetSetting = null)
         {
             if (ModularAvatarUtility.IsLegacyVersion())
             {
@@ -135,7 +136,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
 
             // Convert materials and generate textures.
-            var convertSettingsMap = CreateMaterialConvertSettingsMap(avatar);
+            var convertSettingsMap = CreateMaterialConvertSettingsMap(avatar.GameObject, avatar.Materials, onUnsetSetting);
             var convertedMaterials = ConvertMaterialsForMobile(convertSettingsMap, saveAssetsAsFile, assetsDirectory, progressCallback.onTextureProgress, forEditorPreview: false, avatarRoot: questAvatarObject, textureGenerated: progressCallback.onTextureGenerated);
 
             ApplyConvertedMaterials(questAvatarObject, convertedMaterials, saveAssetsAsFile, assetsDirectory, progressCallback);
@@ -163,29 +164,13 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 {
                     // In manual (non-NDMF) conversion, apply platform-specific GameObject removals regardless of dynamics settings.
                     ApplyPlatformGameObjectRemoversForAndroid(questAvatarObject);
-                }
 
-                var contactsToKeep = converterSettings.contactsToKeep
-                    .Concat(avatar.GetLocalContactReceivers())
-                    .Concat(avatar.GetLocalContactSenders())
-                    .Distinct()
-                    .ToArray();
-
-                if (converterSettings.removeAvatarDynamics)
-                {
-                    bool isLegacyMode = converterSettings.HasLegacyAvatarDynamicsSettings;
-
-                    if (isLegacyMode)
+                    // Remove components in the same order as the NDMF passes, which already did it for NDMF builds (!saveAssetsAsFile).
+                    ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
+                    if (converterSettings.UsesAvatarDynamicsKeepList && converterSettings.removeAvatarDynamics)
                     {
-                        VRCSDKUtility.DeleteAvatarDynamicsComponents(avatar, converterSettings.physBonesToKeep, converterSettings.physBoneCollidersToKeep, contactsToKeep);
+                        AvatarDynamicsSettingsUtility.DeleteComponentsNotInKeepLists(avatar, converterSettings);
                     }
-                    else if (saveAssetsAsFile)
-                    {
-                        // New mode for manual (non-NDMF) conversion: apply platform-specific component removals for Android.
-                        ApplyPlatformComponentRemoversForAndroid(questAvatarObject);
-                    }
-
-                    // For NDMF builds (!saveAssetsAsFile), removal was already handled in NDMF passes.
                 }
             }
 
@@ -559,6 +544,123 @@ namespace KRT.VRCQuestTools.Models.VRChat
             return particleLikeMaterials;
         }
 
+        private static bool IsUnset(AdditionalMaterialConvertSettings setting)
+        {
+            return setting == null
+                || setting.targetMaterial == null
+                || setting.materialConvertSettings == null
+                || (setting.materialConvertSettings is MaterialReplaceSettings replaceSettings && replaceSettings.material == null);
+        }
+
+        private static Exception CreateUnsetException(AdditionalMaterialConvertSettings setting, Component component)
+        {
+            var location = $"the additionalMaterialConvertSettings of {component.GetType().Name}";
+            if (setting == null || setting.targetMaterial == null)
+            {
+                return new TargetMaterialNullException($"Target material is not set in {location}", component);
+            }
+
+            if (setting.materialConvertSettings == null)
+            {
+                return new InvalidOperationException($"Convert settings for {setting.targetMaterial.name} are missing in {location}");
+            }
+
+            return new ReplacementMaterialNullException($"Replacement material for {setting.targetMaterial.name} is not set in {location}", component, setting.targetMaterial);
+        }
+
+        private static void HandleUnsetSetting(Exception exception, Action<Exception> onUnsetSetting)
+        {
+            if (onUnsetSetting == null)
+            {
+                throw exception;
+            }
+
+            onUnsetSetting(exception);
+        }
+
+        private static List<(Material Target, IMaterialConvertSettings Settings)> GetConvertSettings(Component component, AdditionalMaterialConvertSettings[] additionalSettings, Action<Exception> onUnsetSetting)
+        {
+            var entries = new List<(Material, IMaterialConvertSettings)>();
+            foreach (var setting in additionalSettings)
+            {
+                if (IsUnset(setting))
+                {
+                    HandleUnsetSetting(CreateUnsetException(setting, component), onUnsetSetting);
+                    continue;
+                }
+
+                if (setting.materialConvertSettings is MaterialReplaceSettings replaceSettings && !VRCSDKUtility.IsMaterialAllowedForQuestAvatar(replaceSettings.material))
+                {
+                    throw new InvalidReplacementMaterialException("Replacement material is not allowed for mobile avatars", component, replaceSettings.material);
+                }
+
+                entries.Add((setting.targetMaterial, setting.materialConvertSettings));
+            }
+
+            return entries;
+        }
+
+        private static List<(Material Target, IMaterialConvertSettings Settings)> GetConvertSettings(MaterialSwap swap, Action<Exception> onUnsetSetting)
+        {
+            var entries = new List<(Material, IMaterialConvertSettings)>();
+            foreach (var (mapping, index) in swap.materialMappings.Select((value, index) => (value, index)))
+            {
+                if (mapping.originalMaterial == null || mapping.replacementMaterial == null)
+                {
+                    var name = mapping.originalMaterial == null ? "Original" : "Replacement";
+                    HandleUnsetSetting(new InvalidMaterialSwapNullException($"{name} material is not set in the VQT Material Swap", swap, index), onUnsetSetting);
+                    continue;
+                }
+
+                if (!VRCSDKUtility.IsMaterialAllowedForQuestAvatar(mapping.replacementMaterial))
+                {
+                    throw new InvalidReplacementMaterialException("Replacement material is not allowed for mobile avatars", swap, mapping.replacementMaterial);
+                }
+
+                entries.Add((mapping.originalMaterial, new MaterialReplaceSettings { material = mapping.replacementMaterial }));
+            }
+
+            return entries;
+        }
+
+        /// <summary>
+        /// Adds the settings of one component to the map. Settings which are already in the map take priority.
+        /// </summary>
+        private static void AddConvertSettings(
+            Dictionary<Material, IMaterialConvertSettings> convertSettingsMap,
+            List<(Material Target, IMaterialConvertSettings Settings)> entries,
+            Material[] avatarMaterials,
+            Func<Material, Material> getOriginalMaterial)
+        {
+            foreach (var (target, settings) in entries)
+            {
+                if (!convertSettingsMap.ContainsKey(target))
+                {
+                    convertSettingsMap.Add(target, settings);
+                }
+            }
+
+            if (getOriginalMaterial == null)
+            {
+                return;
+            }
+
+            foreach (var material in avatarMaterials)
+            {
+                if (material == null || convertSettingsMap.ContainsKey(material))
+                {
+                    continue;
+                }
+
+                var original = getOriginalMaterial(material);
+                var index = entries.FindIndex(e => e.Target == original);
+                if (index >= 0)
+                {
+                    convertSettingsMap.Add(material, entries[index].Settings);
+                }
+            }
+        }
+
         /// <summary>
         /// Gets the set of materials that have an explicit per-material convert setting
         /// (additionalMaterialConvertSettings or MaterialSwap). These take priority over automatic
@@ -578,7 +680,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             {
                 foreach (var s in setting.additionalMaterialConvertSettings)
                 {
-                    if (s.targetMaterial != null)
+                    if (s != null && s.targetMaterial != null)
                     {
                         materials.Add(s.targetMaterial);
                     }
@@ -601,7 +703,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             {
                 foreach (var s in converterSettings.additionalMaterialConvertSettings)
                 {
-                    if (s.targetMaterial != null)
+                    if (s != null && s.targetMaterial != null)
                     {
                         materials.Add(s.targetMaterial);
                     }
@@ -733,12 +835,23 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
         }
 
-        internal Dictionary<Material, IMaterialConvertSettings> CreateMaterialConvertSettingsMap(VRChatAvatar avatar)
-        {
-            return CreateMaterialConvertSettingsMap(avatar.GameObject, avatar.Materials);
-        }
-
-        internal Dictionary<Material, IMaterialConvertSettings> CreateMaterialConvertSettingsMap(GameObject avatarRoot, Material[] avatarMaterials)
+        /// <summary>
+        /// Creates a map from the avatar's materials to the settings used to convert them.
+        /// </summary>
+        /// <param name="avatarRoot">Avatar root object.</param>
+        /// <param name="avatarMaterials">Materials used in the avatar.</param>
+        /// <param name="onUnsetSetting">
+        /// Called with the error of each per-material setting which is still being filled in (e.g. no target material).
+        /// Such settings are skipped. When null, the error is thrown. NDMF builds and previews must both skip them, so
+        /// that they show the same result.
+        /// </param>
+        /// <param name="getOriginalMaterial">
+        /// Function to resolve a material to the one it was made from. When specified, the settings of each component
+        /// also apply to materials made from their targets, in the same order as NDMF builds do by adding settings to
+        /// the components.
+        /// </param>
+        /// <returns>Convert settings for each material.</returns>
+        internal Dictionary<Material, IMaterialConvertSettings> CreateMaterialConvertSettingsMap(GameObject avatarRoot, Material[] avatarMaterials, Action<Exception> onUnsetSetting = null, Func<Material, Material> getOriginalMaterial = null)
         {
             var convertSettingsMap = new Dictionary<Material, IMaterialConvertSettings>();
 
@@ -746,79 +859,21 @@ namespace KRT.VRCQuestTools.Models.VRChat
             var materialConversionSettings = avatarRoot.GetComponentsInChildren<MaterialConversionSettings>(true);
             foreach (var setting in materialConversionSettings)
             {
-                foreach (var s in setting.additionalMaterialConvertSettings)
-                {
-                    if (s.targetMaterial == null)
-                    {
-                        throw new TargetMaterialNullException($"Target material is not set in the additionalMaterialConvertSettings of {setting.GetType().Name}", setting);
-                    }
-                    if (s.materialConvertSettings is MaterialReplaceSettings replaceSettings)
-                    {
-                        if (!VRCSDKUtility.IsMaterialAllowedForQuestAvatar(replaceSettings.material))
-                        {
-                            throw new InvalidReplacementMaterialException("Replacement material is not allowed for mobile avatars", setting, replaceSettings.material);
-                        }
-                    }
-                    if (!convertSettingsMap.ContainsKey(s.targetMaterial))
-                    {
-                        convertSettingsMap.Add(s.targetMaterial, s.materialConvertSettings);
-                    }
-                }
+                AddConvertSettings(convertSettingsMap, GetConvertSettings(setting, setting.additionalMaterialConvertSettings, onUnsetSetting), avatarMaterials, getOriginalMaterial);
             }
 
             // Apply MaterialSwap
             var materialSwaps = avatarRoot.GetComponentsInChildren<MaterialSwap>(true);
             foreach (var swap in materialSwaps)
             {
-                foreach (var (mapping, index) in swap.materialMappings.Select((value, index) => (value, index)))
-                {
-                    if (mapping.originalMaterial == null)
-                    {
-                        throw new InvalidMaterialSwapNullException("Original material is not set in the VQT Material Swap", swap, index);
-                    }
-
-                    if (mapping.replacementMaterial == null)
-                    {
-                        throw new InvalidMaterialSwapNullException("Replacement material is not set in the VQT Material Swap", swap, index);
-                    }
-
-                    if (!VRCSDKUtility.IsMaterialAllowedForQuestAvatar(mapping.replacementMaterial))
-                    {
-                        throw new InvalidReplacementMaterialException("Replacement material is not allowed for mobile avatars", swap, mapping.replacementMaterial);
-                    }
-
-                    if (!convertSettingsMap.ContainsKey(mapping.originalMaterial))
-                    {
-                        convertSettingsMap.Add(mapping.originalMaterial, new MaterialReplaceSettings
-                        {
-                            material = mapping.replacementMaterial,
-                        });
-                    }
-                }
+                AddConvertSettings(convertSettingsMap, GetConvertSettings(swap, onUnsetSetting), avatarMaterials, getOriginalMaterial);
             }
 
             // Apply AvatarConverterSettings
             var converterSettings = avatarRoot.GetComponent<AvatarConverterSettings>();
             if (converterSettings != null)
             {
-                foreach (var setting in converterSettings.additionalMaterialConvertSettings)
-                {
-                    if (setting.targetMaterial == null)
-                    {
-                        throw new TargetMaterialNullException($"Target material is not set in the additionalMaterialConvertSettings of {converterSettings.GetType().Name}", converterSettings);
-                    }
-                    if (setting.materialConvertSettings is MaterialReplaceSettings replaceSettings)
-                    {
-                        if (!VRCSDKUtility.IsMaterialAllowedForQuestAvatar(replaceSettings.material))
-                        {
-                            throw new InvalidReplacementMaterialException("Replacement material is not allowed for mobile avatars", converterSettings, replaceSettings.material);
-                        }
-                    }
-                    if (!convertSettingsMap.ContainsKey(setting.targetMaterial))
-                    {
-                        convertSettingsMap.Add(setting.targetMaterial, setting.materialConvertSettings);
-                    }
-                }
+                AddConvertSettings(convertSettingsMap, GetConvertSettings(converterSettings, converterSettings.additionalMaterialConvertSettings, onUnsetSetting), avatarMaterials, getOriginalMaterial);
             }
 
             // Apply default material convert settings
@@ -827,6 +882,12 @@ namespace KRT.VRCQuestTools.Models.VRChat
             {
                 foreach (var material in avatarMaterials)
                 {
+                    // Empty material slots have nothing to convert.
+                    if (material == null)
+                    {
+                        continue;
+                    }
+
                     var setting = primaryConversion.DefaultMaterialConvertSettings;
                     if (!convertSettingsMap.ContainsKey(material))
                     {
