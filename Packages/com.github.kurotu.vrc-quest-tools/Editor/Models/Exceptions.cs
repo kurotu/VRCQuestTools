@@ -142,6 +142,35 @@ namespace KRT.VRCQuestTools.Models
     }
 
     /// <summary>
+    /// Exception for replacement material is null in additional material convert settings.
+    /// </summary>
+    internal class ReplacementMaterialNullException : System.Exception, IVRCQuestToolsException
+    {
+        /// <summary>
+        /// Component which has the error.
+        /// </summary>
+        public readonly Component Component;
+
+        /// <summary>
+        /// Target material whose replacement is not set.
+        /// </summary>
+        public readonly Material TargetMaterial;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ReplacementMaterialNullException"/> class.
+        /// </summary>
+        /// <param name="message">Message.</param>
+        /// <param name="component">Component which has the error.</param>
+        /// <param name="targetMaterial">Target material whose replacement is not set.</param>
+        public ReplacementMaterialNullException(string message, Component component, Material targetMaterial)
+            : base(message)
+        {
+            this.Component = component;
+            this.TargetMaterial = targetMaterial;
+        }
+    }
+
+    /// <summary>
     /// Exception for replacement material is not allowed for mobile.
     /// </summary>
     internal class InvalidReplacementMaterialException : System.Exception, IVRCQuestToolsException

@@ -34,6 +34,7 @@ namespace KRT.VRCQuestTools.Ndmf
         internal const string MeshFlipperMaskNotReadableErrorDescription = "NDMF:MeshFlipperMaskNotReadableErrorDescription";
         internal const string ReplacementMaterialErrorTitle = "NDMF:ReplacementMaterialErrorTitle";
         internal const string ReplacementMaterialErrorDescription = "NDMF:ReplacementMaterialErrorDescription";
+        internal const string ReplacementMaterialNullErrorTitle = "NDMF:ReplacementMaterialNullErrorTitle";
 #pragma warning restore SA1600
 
         /// <summary>

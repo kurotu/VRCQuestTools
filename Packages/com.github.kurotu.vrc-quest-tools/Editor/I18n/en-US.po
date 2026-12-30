@@ -792,6 +792,12 @@ msgstr "Invalid Replacement Material"
 msgid "NDMF:ReplacementMaterialErrorDescription"
 msgstr "The replacement material {0} uses a shader {1} which is not allowed for mobile avatars."
 
+msgid "NDMF:ReplacementMaterialNullErrorTitle"
+msgstr "Replacement Material Not Set"
+
+msgid "NDMF:ReplacementMaterialNullErrorTitle:description"
+msgstr "The replacement material for {1} is not set in the {0} component."
+
 msgid "FallbackAvatarEditorDescription"
 msgstr "Automatically enables this avatar to be used as a fallback avatar after a Mobile upload if the performance rank is Good or better."
 

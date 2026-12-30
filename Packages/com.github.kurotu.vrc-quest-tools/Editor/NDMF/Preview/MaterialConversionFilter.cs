@@ -15,6 +15,7 @@ using KRT.VRCQuestTools.Utils;
 using nadena.dev.ndmf.preview;
 using UnityEditor;
 using UnityEngine;
+using VRC.SDK3.Avatars.Components;
 
 #pragma warning disable SA1414 // tuple element names
 #pragma warning disable SA1648 // inherit documentation
@@ -65,8 +66,7 @@ namespace KRT.VRCQuestTools.Ndmf
             // conversion component added to (or removed from) an existing root. context.GetComponents registers
             // a component-list monitor on each root instead.
             var rootConversions = context.GetAvatarRoots()
-                .Select(root => context.GetComponents<IMaterialConversionComponent>(root).FirstOrDefault(c => c.IsPrimaryRoot))
-                .Cast<Component>()
+                .Select(root => FindPreviewSource(context, root))
                 .Where(component =>
                 {
                     if (component == null)
@@ -79,8 +79,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     }
 
                     // Filter out avatars with preview disabled
-                    var materialComponent = component as IMaterialConversionComponent;
-                    if (materialComponent != null)
+                    if (component is IMaterialConversionComponent)
                     {
                         var previewEnabled = context.Observe(component, c => (c as IMaterialConversionComponent).EnableMaterialPreview || (c as IMaterialConversionComponent).ForceMaterialPreview);
                         return previewEnabled;
@@ -112,22 +111,19 @@ namespace KRT.VRCQuestTools.Ndmf
             var avatarRoot = context.GetAvatarRoot(group.Renderers[0].gameObject);
             Logger.LogDebug($"Instantiating material conversion filter for {avatarRoot}", avatarRoot);
 
-            // The primary conversion component was resolved by GetTargetGroups and attached as group data.
+            // The primary conversion component was resolved by GetTargetGroups and attached as group data. It is the
+            // Transform of the avatar root when the avatar has no primary component.
             // Guard against it being destroyed between GetTargetGroups and Instantiate: NDMF's NodeController
             // does not null-check Instantiate's result, so return a no-op node instead.
-            var settings = group.GetData<Component>() as IMaterialConversionComponent;
-            if (settings == null || (settings as Component) == null)
+            var source = group.GetData<Component>();
+            if (source == null)
             {
                 return Task.FromResult<IRenderFilterNode>(new MaterialConversionFilterNode(new Dictionary<Material, Material>(), false, null));
             }
 
-            var settingsGameObject = (settings as Component).gameObject;
-            context.Observe(settings as Object, s => (s as IMaterialConversionComponent).GetCacheKey());
-
-            // GetCacheKey deliberately excludes ForceMaterialPreview, so observe it separately: it feeds the
-            // conversion decision below. Extractor-based observations are re-evaluated every frame by NDMF's
-            // PropertyMonitor, which is what makes the non-serialized inspector toggle take effect here.
-            context.Observe(settings as Object, s => (s as IMaterialConversionComponent).ForceMaterialPreview);
+            var settings = source as IMaterialConversionComponent;
+            var settingsGameObject = source.gameObject;
+            var forcePreview = ObserveForceMaterialPreview(context, source);
 
             // NdmfHelper.ResolveBuildTarget reads PlatformTargetSettings without ComputeContext, so observe it
             // here. context.GetComponent registers a component-list monitor, so a PlatformTargetSettings added
@@ -145,14 +141,15 @@ namespace KRT.VRCQuestTools.Ndmf
             }
 
             var isTargetMobile = NdmfHelper.ResolveBuildTarget(avatarRoot) == Models.BuildTarget.Android;
-            var forcePreview = settings.ForceMaterialPreview;
             if (!isTargetMobile && !forcePreview)
             {
                 // If the target is not mobile and preview is not forced, we do not process this filter.
                 return Task.FromResult<IRenderFilterNode>(new MaterialConversionFilterNode(new Dictionary<Material, Material>(), false, null));
             }
 
-            var removeExtraMaterialSlots = settings.RemoveExtraMaterialSlots;
+            ObserveConversionSettings(context, settingsGameObject);
+
+            var removeExtraMaterialSlots = settings != null && settings.RemoveExtraMaterialSlots;
             HashSet<Material> avatarMaterials = new();
             foreach (var (original, proxy) in proxyPairs)
             {
@@ -163,12 +160,12 @@ namespace KRT.VRCQuestTools.Ndmf
                 var slots = removeExtraMaterialSlots
                     ? RendererUtility.GetSharedMeshSubMeshCount(original)
                     : original.sharedMaterials.Length;
-                foreach (var m in original.sharedMaterials.Take(slots))
+                foreach (var m in original.sharedMaterials.Take(slots).Where(m => m != null))
                 {
                     avatarMaterials.Add(m);
                     context.Observe(m);
                 }
-                foreach (var m in proxy.sharedMaterials.Take(slots))
+                foreach (var m in proxy.sharedMaterials.Take(slots).Where(m => m != null))
                 {
                     avatarMaterials.Add(m);
                     context.Observe(m);
@@ -178,24 +175,17 @@ namespace KRT.VRCQuestTools.Ndmf
             try
             {
                 var converter = new AvatarConverter(new MaterialWrapperBuilder());
-                var settingsMap = converter.CreateMaterialConvertSettingsMap(avatarRoot, avatarMaterials.ToArray());
 
+                // Unset settings are skipped as in the build, which reports them as errors in addition.
                 // Track reference changes: when an upstream filter (e.g. another plugin) already replaced a material and
                 // registered it in the ObjectRegistry, the convert settings are keyed by the original material. Resolve
                 // the replaced material back to its original to apply the same settings (mirrors the build-time
                 // AvatarConverterPassUtility.TrackObjectRegistryForMaterialConversion/Swaps). Components are not mutated.
-                foreach (var m in avatarMaterials)
-                {
-                    if (m == null || settingsMap.ContainsKey(m))
-                    {
-                        continue;
-                    }
-                    var original = NdmfObjectRegistry.GetReference(m)?.Object as Material;
-                    if (original != null && original != m && settingsMap.TryGetValue(original, out var s))
-                    {
-                        settingsMap[m] = s;
-                    }
-                }
+                var settingsMap = converter.CreateMaterialConvertSettingsMap(
+                    avatarRoot,
+                    avatarMaterials.ToArray(),
+                    onUnsetSetting: _ => { },
+                    getOriginalMaterial: MaterialOriginTracker.GetOriginalMaterial);
 
                 // forEditorPreview: true re-uploads freshly generated normal maps so they render in the editor preview.
                 var materialLease = SharedPreviewMaterialCache.Acquire(settingsMap, m => converter.ConvertMaterialsForMobile(m, false, string.Empty, null, forEditorPreview: true, avatarRoot: avatarRoot));
@@ -226,7 +216,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     materialLease.MaterialMap,
                     removeExtraMaterialSlots,
                     materialLease,
-                    settings as Object,
+                    source,
                     settingsGameObject,
                     avatarMaterials.ToArray(),
                     context));
@@ -240,12 +230,101 @@ namespace KRT.VRCQuestTools.Ndmf
             }
         }
 
+        /// <summary>
+        /// Finds the component which represents the avatar's material conversion.
+        /// </summary>
+        /// <returns>
+        /// The primary component. When there is none, the Transform of the avatar root if the avatar has components
+        /// whose settings the build applies without a primary component, or null.
+        /// </returns>
+        private static Component FindPreviewSource(ComputeContext context, GameObject avatarRoot)
+        {
+            var primary = context.GetComponents<IMaterialConversionComponent>(avatarRoot).FirstOrDefault(c => c.IsPrimaryRoot);
+            if (primary != null)
+            {
+                return (Component)primary;
+            }
+
+            var isConverted = context.GetComponent<VRCAvatarDescriptor>(avatarRoot) != null
+                && (context.GetComponentsInChildren<MaterialConversionSettings>(avatarRoot, true).Length > 0
+                    || context.GetComponentsInChildren<MaterialSwap>(avatarRoot, true).Length > 0);
+            return isConverted ? avatarRoot.transform : null;
+        }
+
+        /// <summary>
+        /// Observes the temporary preview toggle. GetCacheKey deliberately excludes it, so it needs its own observation.
+        /// Extractor-based observations are re-evaluated every frame by NDMF's PropertyMonitor, which is what makes the
+        /// non-serialized inspector toggle take effect.
+        /// </summary>
+        private static bool ObserveForceMaterialPreview(ComputeContext context, Component source)
+        {
+            if (source is IMaterialConversionComponent)
+            {
+                return context.Observe(source, c => (c as IMaterialConversionComponent).ForceMaterialPreview);
+            }
+
+            // Without a primary component, the toggle of any component turns on the preview.
+            var forced = false;
+            foreach (var settings in context.GetComponentsInChildren<MaterialConversionSettings>(source.gameObject, true))
+            {
+                forced |= context.Observe(settings, c => c.ForceMaterialPreview);
+            }
+            return forced;
+        }
+
+        /// <summary>
+        /// Observes every component which <see cref="AvatarConverter.CreateMaterialConvertSettingsMap(GameObject, Material[], System.Action{System.Exception}, System.Func{Material, Material})"/>
+        /// reads, not only the primary one: MaterialConversionSettings and MaterialSwap work anywhere in the avatar.
+        /// </summary>
+        /// <param name="context">Context to invalidate when the settings change.</param>
+        /// <param name="avatarRoot">Avatar root object.</param>
+        private static void ObserveConversionSettings(ComputeContext context, GameObject avatarRoot)
+        {
+            var converterSettings = context.GetComponent<AvatarConverterSettings>(avatarRoot);
+            if (converterSettings != null)
+            {
+                context.Observe(converterSettings, c => GetObservationKey(c));
+            }
+
+            foreach (var conversionSettings in context.GetComponentsInChildren<MaterialConversionSettings>(avatarRoot, true))
+            {
+                context.Observe(conversionSettings, c => GetObservationKey(c));
+            }
+
+            foreach (var swap in context.GetComponentsInChildren<MaterialSwap>(avatarRoot, true))
+            {
+                context.Observe(swap, c => GetObservationKey(c));
+            }
+        }
+
+        private static string GetObservationKey(IMaterialConversionComponent component)
+        {
+            // GetCacheKey identifies target materials by content, so it stays the same when the target is changed to
+            // a material with equal content. Add their identities.
+            var targets = (component.AdditionalMaterialConvertSettings ?? new AdditionalMaterialConvertSettings[0])
+                .Select(s => GetMaterialKey(s?.targetMaterial));
+            return $"{component.GetCacheKey()}_{component.RemoveExtraMaterialSlots}_{string.Join("_", targets)}";
+        }
+
+        private static string GetObservationKey(MaterialSwap swap)
+        {
+            // The shader decides whether the replacement is allowed. Other content needs no key because the
+            // replacement asset itself is displayed.
+            return string.Join("_", swap.materialMappings.Select(m =>
+                $"{GetMaterialKey(m.originalMaterial)}_{GetMaterialKey(m.replacementMaterial)}_{(m.replacementMaterial != null ? m.replacementMaterial.shader.name : "null")}"));
+        }
+
+        private static string GetMaterialKey(Material material)
+        {
+            return material != null ? ObjectIdentity.GetId(material).ToString() : "null";
+        }
+
         private class MaterialConversionFilterNode : IRenderFilterNode
         {
             private readonly Dictionary<Material, Material> materialMap;
             private readonly bool removeExtraMaterialSlots;
             private readonly SharedMaterialMapLease materialLease;
-            private readonly Object settingsComponent;
+            private readonly Component settingsComponent;
             private readonly GameObject settingsGameObject;
             private readonly Material[] observedMaterials;
             private readonly ComputeContext materialContext;
@@ -255,7 +334,7 @@ namespace KRT.VRCQuestTools.Ndmf
                 Dictionary<Material, Material> materialMap,
                 bool removeExtraMaterialSlots,
                 SharedMaterialMapLease materialLease,
-                Object settingsComponent = null,
+                Component settingsComponent = null,
                 GameObject settingsGameObject = null,
                 Material[] observedMaterials = null,
                 ComputeContext context = null)
@@ -333,11 +412,11 @@ namespace KRT.VRCQuestTools.Ndmf
                 // Re-register every observation Instantiate made, onto the new context. See the remarks above.
                 if (settingsComponent != null)
                 {
-                    context.Observe(settingsComponent, s => (s as IMaterialConversionComponent).GetCacheKey());
-                    context.Observe(settingsComponent, s => (s as IMaterialConversionComponent).ForceMaterialPreview);
+                    ObserveForceMaterialPreview(context, settingsComponent);
                 }
                 if (settingsGameObject != null)
                 {
+                    ObserveConversionSettings(context, settingsGameObject);
                     var platformSettings = context.GetComponent<PlatformTargetSettings>(settingsGameObject);
                     if (platformSettings != null)
                     {
@@ -376,7 +455,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     return;
                 }
                 var slots = removeExtraMaterialSlots ? RendererUtility.GetSharedMeshSubMeshCount(proxy) : proxy.sharedMaterials.Length;
-                proxy.sharedMaterials = proxy.sharedMaterials.Take(slots).Select(m => materialMap.TryGetValue(m, out var converted) && converted != null ? converted : m).ToArray();
+                proxy.sharedMaterials = proxy.sharedMaterials.Take(slots).Select(m => m != null && materialMap.TryGetValue(m, out var converted) && converted != null ? converted : m).ToArray();
             }
 
             public void Dispose()
