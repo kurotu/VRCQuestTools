@@ -213,47 +213,29 @@
                 return o;
             }
 
-            fixed4 lilShadow(float lightValue, float2 uv) {
-                fixed4 white = fixed4(1, 1, 1, 1);
-
-                float shadowBorderMax = _ShadowBorder + _ShadowBlur / 2;
-                float shadowBorderMin = _ShadowBorder - _ShadowBlur / 2;
-                if (lightValue >= shadowBorderMax) {
-                    return white;
+            // Returns 0 in the shadow and 1 in the light.
+            float lilShadowRate(float lightValue, float border, float blur) {
+                float borderMax = border + blur / 2;
+                float borderMin = border - blur / 2;
+                if (lightValue >= borderMax) {
+                    return 1;
                 }
+                return saturate((lightValue - borderMin) / (borderMax - borderMin));
+            }
 
-                fixed4 shadow = fixed4(1, 1, 1, 1);
+            // Same composition as lilGetShading() of lilToon. The 2nd and 3rd shadow colors replace the previous one by
+            // their alpha instead of being multiplied, and the alpha of the 1st shadow color is unused.
+            fixed3 lilShadow(float lightValue, float2 uv) {
+                float rate1 = lilShadowRate(lightValue, _ShadowBorder, _ShadowBlur);
+                float rate2 = lilShadowRate(lightValue, _Shadow2ndBorder, _Shadow2ndBlur);
+                float rate3 = lilShadowRate(lightValue, _Shadow3rdBorder, _Shadow3rdBlur);
 
-                // shadow1
-                if (lightValue < shadowBorderMax) {
-                    float rate = (lightValue - shadowBorderMin) / (shadowBorderMax - shadowBorderMin);
-                    fixed4 shadowColor = lerp(_ShadowColor, white, saturate(rate));
-                    shadow.rgb = lerp(shadow.rgb, shadow.rgb * shadowColor.rgb, shadowColor.a);
-                }
+                fixed3 shadow = _ShadowColor.rgb;
+                shadow = lerp(shadow, _Shadow2ndColor.rgb, _Shadow2ndColor.a * (1 - rate2));
+                shadow = lerp(shadow, _Shadow3rdColor.rgb, _Shadow3rdColor.a * (1 - rate3));
 
-                // shadow2
-                float shadow2BorderMax = _Shadow2ndBorder + _Shadow2ndBlur / 2;
-                float shadow2BorderMin = _Shadow2ndBorder - _Shadow2ndBlur / 2;
-                if (lightValue < shadow2BorderMax) {
-                    float rate = (lightValue - shadow2BorderMin) / (shadow2BorderMax - shadow2BorderMin);
-                    fixed4 shadow2Color = lerp(_Shadow2ndColor, white, saturate(rate));
-                    shadow.rgb = lerp(shadow.rgb, shadow.rgb * shadow2Color.rgb, shadow2Color.a);
-                }
-
-                // shadow3
-                float shadow3BorderMax = _Shadow3rdBorder + _Shadow3rdBlur / 2;
-                float shadow3BorderMin = _Shadow3rdBorder - _Shadow3rdBlur / 2;
-                if (lightValue < shadow3BorderMax) {
-                    float rate = (lightValue - shadow3BorderMin) / (shadow3BorderMax - shadow3BorderMin);
-                    fixed4 shadow3Color = lerp(_Shadow3rdColor, white, saturate(rate));
-                    shadow.rgb = lerp(shadow.rgb, shadow.rgb * shadow3Color.rgb, shadow3Color.a);
-                }
-
-                float4 strengthMask = tex2D(_ShadowStrengthMask, uv);
-                float strength = strengthMask.rgb * _ShadowStrength;
-                shadow.rgb = lerp(white.rgb, shadow.rgb, strength);
-
-                return shadow;
+                float strength = tex2D(_ShadowStrengthMask, uv).r * _ShadowStrength;
+                return lerp(fixed3(1, 1, 1), shadow, (1 - rate1) * strength);
             }
 
             fixed4 frag (v2f i) : SV_Target
@@ -263,9 +245,9 @@
                     half3 normal = UnpackScaleNormal(tex2D(_BumpMap, i.uv_BumpMap), _BumpScale);
                     half4 normalCol = vqt_normalToGrayScale(normal);
 
-                    fixed4 shadow = lilShadow(normalCol, i.uv);
+                    fixed3 shadow = lilShadow(normalCol.r, i.uv);
 
-                    albedo.rgb *= shadow.rgb;
+                    albedo.rgb *= shadow;
                 }
 
                 albedo.rgb *= _VQT_MainTexBrightness;
