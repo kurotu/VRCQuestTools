@@ -413,9 +413,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture MatCapTex => Material.GetTexture("_MatCapTex");
 
         /// <summary>
-        /// Gets the matcap color.
+        /// Gets the matcap color as the linear value which the shader receives.
         /// </summary>
-        internal Color MatCapColor => Material.GetColor("_MatCapColor");
+        internal Color MatCapColor => Utils.ColorUtility.GetLinearColor(Material, "_MatCapColor");
 
         /// <summary>
         /// Gets the matcap color strength.

@@ -350,14 +350,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture MatcapTexture => GetTextureProperty(MatcapProp(string.Empty));
 
         /// <summary>
-        /// Gets matcap color.
+        /// Gets matcap color as the linear value which the shader receives.
         /// </summary>
-        internal Color MatcapColor => GetColorProperty(MatcapProp("Color"));
+        internal Color MatcapColor => Material.HasProperty(MatcapProp("Color"))
+            ? Utils.ColorUtility.GetLinearColor(Material, MatcapProp("Color"))
+            : Color.white;
 
         /// <summary>
-        /// Gets matcap intensity.
+        /// Gets matcap intensity, which is multiplied to the matcap color.
         /// </summary>
-        internal float MatcapIntensity => GetFloatProperty(MatcapProp("Intensity"));
+        internal float MatcapIntensity => GetFloatProperty(MatcapProp("Intensity"), 1.0f);
 
         /// <summary>
         /// Gets matcap mask texture.
@@ -380,24 +382,45 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float MatcapMaskChannel => GetFloatProperty(MatcapProp("MaskChannel"));
 
         /// <summary>
-        /// Gets matcap replace blend weight.
+        /// Gets a value indicating whether the matcap mask is inverted.
         /// </summary>
-        internal float MatcapReplace => GetFloatProperty(MatcapProp("Replace"));
+        internal bool MatcapMaskInvert => GetFloatProperty(MatcapProp("MaskInvert")) > 0.5f;
 
         /// <summary>
-        /// Gets matcap multiply blend weight.
+        /// Gets a value indicating whether the matcap mostly multiplies the base color, rather than being added to it.
         /// </summary>
-        internal float MatcapMultiply => GetFloatProperty(MatcapProp("Multiply"));
+        internal bool IsMatcapMultiplicative => MatcapMultiplicativeWeight > MatcapAdditiveWeight;
 
         /// <summary>
-        /// Gets matcap add blend weight.
+        /// Gets the opacity of the matcap (0-1) without the mask texture: the weight of its blend modes times the alpha of
+        /// its color.
         /// </summary>
-        internal float MatcapAdd => GetFloatProperty(MatcapProp("Add"));
+        internal float MatcapStrength => Mathf.Clamp01(IsMatcapMultiplicative ? MatcapMultiplicativeWeight : MatcapAdditiveWeight) * MatcapAlpha;
 
         /// <summary>
-        /// Gets matcap screen blend weight.
+        /// Gets the ratio by which an additive matcap is multiplied by the base color (0-1).
         /// </summary>
-        internal float MatcapScreen => GetFloatProperty(MatcapProp("Screen"));
+        internal float MatcapAlbedoMix
+        {
+            get
+            {
+                var weight = MatcapAdditiveWeight;
+                if (weight <= 0.0f)
+                {
+                    return 0.0f;
+                }
+
+                // Mixed adds the matcap multiplied by the base color, regardless of Base Color Mix.
+                return Mathf.Clamp01(Mathf.Lerp(MatcapBaseColorMix, 1.0f, MatcapMixed / weight));
+            }
+        }
+
+        /// <summary>
+        /// Gets how much an additive matcap hides the base color (0-1) without the mask texture.
+        /// The base color has to be darkened by this amount before the matcap is added.
+        /// </summary>
+        internal float MatcapBaseColorReplacement
+            => UseMatcap && !IsMatcapMultiplicative && !IsMatcapReplaceMultiplicative ? Mathf.Clamp01(MatcapReplace) * MatcapAlpha : 0.0f;
 
         /// <summary>
         /// Gets the index of the active rim lighting slot, or -1 when no rim is enabled.
@@ -733,6 +756,31 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the AO A-channel strength (Range 0-1).
         /// </summary>
         internal float AOStrengthA => GetFloatProperty("_LightDataAOStrengthA");
+
+        private float MatcapReplace => GetFloatProperty(MatcapProp("Replace"));
+
+        private float MatcapMultiply => GetFloatProperty(MatcapProp("Multiply"));
+
+        private float MatcapMixed => GetFloatProperty(MatcapProp("Mixed"));
+
+        private float MatcapBaseColorMix => GetFloatProperty(MatcapProp("BaseColorMix"));
+
+        /// <summary>
+        /// Gets a value indicating whether Replace multiplies the base color: replacing the base color with the matcap which
+        /// is multiplied by the base color is the same as multiplying the base color by the matcap.
+        /// </summary>
+        private bool IsMatcapReplaceMultiplicative => MatcapBaseColorMix >= 0.5f;
+
+        private float MatcapMultiplicativeWeight => MatcapMultiply + (IsMatcapReplaceMultiplicative ? MatcapReplace : 0.0f);
+
+        private float MatcapAdditiveWeight
+            => GetFloatProperty(MatcapProp("Add")) + GetFloatProperty(MatcapProp("Screen")) + GetFloatProperty(MatcapProp("AddToLight"))
+                + MatcapMixed + (IsMatcapReplaceMultiplicative ? 0.0f : MatcapReplace);
+
+        /// <summary>
+        /// Gets the alpha of the matcap. An inverted mask without a texture (white) hides the matcap.
+        /// </summary>
+        private float MatcapAlpha => MatcapMask == null && MatcapMaskInvert ? 0.0f : Mathf.Clamp01(MatcapColor.a);
 
         /// <summary>
         /// Gets the main texture scale and offset as a Vector4 from _MainTex_ST property.

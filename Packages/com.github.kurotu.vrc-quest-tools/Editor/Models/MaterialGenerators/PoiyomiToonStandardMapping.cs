@@ -168,7 +168,10 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.Reflectance = GetReflectance();
             }
 
-            if (GetUseMatcap() && Settings.useMatcap)
+            // An inverted mask cannot be expressed without texture generation. The matcap is dropped rather than being
+            // displayed where the mask hides it.
+            var hasInvertedMatcapMask = GetUseMatcapMask() && poiyomiMaterial.MatcapMaskInvert;
+            if (GetUseMatcap() && Settings.useMatcap && !hasInvertedMatcapMask)
             {
                 newMaterial.UseMatcap = true;
                 newMaterial.Matcap = poiyomiMaterial.MatcapTexture;
@@ -178,6 +181,19 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.MatcapMaskChannel = ChannelIndexToMaskChannel(poiyomiMaterial.MatcapMaskChannel);
                 newMaterial.MatcapStrength = GetMatcapMaskStrength();
                 newMaterial.MatcapType = GetMapcapType();
+
+                // The intensity cannot be multiplied to the matcap texture. An additive matcap can be weakened by the
+                // strength instead, but not intensified.
+                if (newMaterial.MatcapType == ToonStandardMaterialWrapper.MatcapTypeMode.Additive)
+                {
+                    newMaterial.MatcapStrength *= Mathf.Clamp01(poiyomiMaterial.MatcapIntensity);
+                }
+
+                // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
+                if (!GetUseMatcapMask())
+                {
+                    newMaterial.MainColor = DarkenReplacedMainColor(newMaterial.MainColor);
+                }
 
                 // ToonStandard provides only one MatCap slot. Poiyomi has two (_MatcapEnable / _Matcap2Enable);
                 // PoiyomiMaterial selects the lowest-numbered enabled slot (PoiyomiMaterial.ActiveMatcapSlot),
@@ -274,45 +290,14 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override AsyncCallbackRequest GenerateMatcap(Action<Texture2D> completion)
         {
-            var mat = new Material(Shader.Find("Hidden/VRCQuestTools/Multiply"));
-            mat.SetTexture("_Texture0", poiyomiMaterial.MatcapTexture);
-
-            var color = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.MatcapColor);
-            if (poiyomiMaterial.MatcapAdd > 0.0f || poiyomiMaterial.MatcapScreen > 0.0f || poiyomiMaterial.MatcapMultiply <= 0.0f)
+            // The intensity can exceed 1. Bright pixels are clamped because the texture cannot hold values above 1.
+            var color = ScaleRGB(poiyomiMaterial.MatcapColor, poiyomiMaterial.MatcapIntensity);
+            if (!poiyomiMaterial.IsMatcapMultiplicative)
             {
-                var attenuation = 0.8f;
-                var blend = Mathf.Clamp01(Mathf.Max(poiyomiMaterial.MatcapReplace, Mathf.Max(poiyomiMaterial.MatcapAdd, poiyomiMaterial.MatcapScreen)));
-                color.r *= Mathf.Lerp(color.r, 0.0f, blend * attenuation);
-                color.g *= Mathf.Lerp(color.g, 0.0f, blend * attenuation);
-                color.b *= Mathf.Lerp(color.b, 0.0f, blend * attenuation);
-            }
-            else
-            {
-                var blend = Mathf.Clamp01(poiyomiMaterial.MatcapMultiply);
-                color.r *= Mathf.Lerp(color.r, 1.0f, blend);
-                color.g *= Mathf.Lerp(color.g, 1.0f, blend);
-                color.b *= Mathf.Lerp(color.b, 1.0f, blend);
+                color = DarkenMatcapByAlbedoMix(color, poiyomiMaterial.MatcapAlbedoMix);
             }
 
-            color.a = 1.0f;
-            mat.SetColor("_Texture0Color", color);
-
-            var matcapWidth = poiyomiMaterial.MatcapTexture ? poiyomiMaterial.MatcapTexture.width : 4;
-            var matcapHeight = poiyomiMaterial.MatcapTexture ? poiyomiMaterial.MatcapTexture.height : 4;
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(poiyomiMaterial.MatcapTexture);
-            var matcapLimit = TextureUtility.NormalizeMaxTextureSize((int)Settings.matcapMaxTextureSize) ?? (int)Settings.maxTextureSize;
-            var maxTextureSize = platformOverride?.MaxTextureSize ?? matcapLimit;
-            var (width, height) = TextureUtility.AspectFitReduction(matcapWidth, matcapHeight, maxTextureSize);
-
-            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
-            Graphics.Blit(null, rt, mat);
-
-            return TextureUtility.RequestReadbackRenderTexture(rt, true, false, (tex) =>
-            {
-                UnityEngine.Object.DestroyImmediate(mat);
-                RenderTexture.ReleaseTemporary(rt);
-                completion?.Invoke(tex);
-            });
+            return BakeMatcap(poiyomiMaterial.MatcapTexture, color, completion);
         }
 
         /// <inheritdoc/>
@@ -328,6 +313,12 @@ namespace KRT.VRCQuestTools.Models
             swizzleMat.SetTexture("_Texture0", matcapMask);
             swizzleMat.SetFloat("_Texture0Input", poiyomiMaterial.MatcapMaskChannel);
             swizzleMat.SetFloat("_Texture0Output", 0); // R
+            if (poiyomiMaterial.MatcapMaskInvert)
+            {
+                swizzleMat.SetFloat("_Texture0Scale", -1.0f);
+                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+            }
+
             Graphics.Blit(null, rt, swizzleMat);
 
             var rt2 = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -531,29 +522,16 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetMainColor()
         {
-            if (Settings.useMatcap &&
-                poiyomiMaterial.UseMatcap &&
-                poiyomiMaterial.MatcapReplace > 0.0f &&
-                poiyomiMaterial.MatcapAdd <= 0.0f &&
-                poiyomiMaterial.MatcapScreen <= 0.0f &&
-                poiyomiMaterial.MatcapMultiply <= 0.0f &&
-                !((IAlbedoSource)poiyomiMaterial).RequiresAlbedoTexture(ToonStandardGenerator.CreateAlbedoBakeRequest(Settings)))
-            {
-                return Color.black;
-            }
-
-            return poiyomiMaterial.Material.color;
+            // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
+            return Settings.useMatcap
+                ? DarkenReplacedMainColor(poiyomiMaterial.Material.color)
+                : poiyomiMaterial.Material.color;
         }
 
         /// <inheritdoc/>
         internal override ToonStandardMaterialWrapper.MatcapTypeMode GetMapcapType()
         {
-            if (poiyomiMaterial.MatcapAdd > 0.0f || poiyomiMaterial.MatcapScreen > 0.0f)
-            {
-                return ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
-            }
-
-            return poiyomiMaterial.MatcapMultiply > 0.0f
+            return poiyomiMaterial.IsMatcapMultiplicative
                 ? ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative
                 : ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
         }
@@ -567,7 +545,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetMatcapMaskStrength()
         {
-            return poiyomiMaterial.MatcapIntensity / 5.0f;
+            return poiyomiMaterial.MatcapStrength;
         }
 
         /// <inheritdoc/>
@@ -789,6 +767,17 @@ namespace KRT.VRCQuestTools.Models
         internal override bool GetUseSpecular()
         {
             return poiyomiMaterial.UseSpecular || poiyomiMaterial.UseStylizedReflections;
+        }
+
+        /// <summary>
+        /// Darkens the main color where the matcap replaces it, because Toon Standard adds the matcap to it.
+        /// </summary>
+        /// <param name="mainColor">Main color in sRGB.</param>
+        /// <returns>Main color in sRGB.</returns>
+        private Color DarkenReplacedMainColor(Color mainColor)
+        {
+            var replacement = poiyomiMaterial.MatcapBaseColorReplacement;
+            return replacement > 0.0f ? ScaleRGB(mainColor.linear, 1.0f - replacement).gamma : mainColor;
         }
 
         /// <summary>
