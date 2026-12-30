@@ -243,10 +243,10 @@ msgid "AvatarDynamicsStorageTooltip"
 msgstr "Where to store the Avatar Dynamics settings.\n\nPlatform Component Remover: a component on each GameObject marks what to remove. Everything else is kept.\n\nAvatar Converter Settings: this component lists what to keep. Everything else is removed."
 
 msgid "AvatarDynamicsStorageConfirmationForAvatarConverterSettings"
-msgstr "Store the Avatar Dynamics settings in Avatar Converter Settings?\n\nThe PhysBones, PhysBone Colliders, and Contacts which are currently kept will be listed in this component, and Platform Component Remover components which are no longer needed will be removed.\n\nAll components which are not in the lists will be removed during conversion. This includes PhysBones of outfits you add later, unless you add them to the lists.\n\nIf this is a Prefab, its Prefab Variants inherit this change."
+msgstr "Store the Avatar Dynamics settings in Avatar Converter Settings?\n\nThe PhysBones, PhysBone Colliders, and Contacts which are currently kept will be listed in this component, and Platform Component Remover components which are no longer needed will be removed.\n\nAll components which are not in the lists will be removed during conversion. This includes PhysBones of outfits you add later, unless you add them to the lists."
 
 msgid "AvatarDynamicsStorageConfirmationForPlatformComponentRemover"
-msgstr "Store the Avatar Dynamics settings in Platform Component Remover?\n\nPlatform Component Remover will be added to each GameObject which has components to remove, and the lists in this component will be cleared. The components which are currently kept stay the same.\n\nIf this is a Prefab, its Prefab Variants inherit this change."
+msgstr "Store the Avatar Dynamics settings in Platform Component Remover?\n\nPlatform Component Remover will be added to each GameObject which has components to remove, and the lists in this component will be cleared. The components which are currently kept stay the same."
 
 msgid "AvatarDynamicsKeepListConflictWarning"
 msgstr "Some of the listed components will not remain because Platform Component Remover is set to remove them on Mobile."
