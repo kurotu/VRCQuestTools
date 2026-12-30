@@ -116,12 +116,15 @@ Avatar Dynamics のパフォーマンスランクが Poor に収まるように�
 
 ### PC と Mobile でギミックや衣装の状態が一致しない {#parameter-sync}
 
-VRChat がプラットフォーム間でパラメーターを同期するには、同期するパラメーターが Expression Parameters の先頭に同じ順序で並んでいる必要があります。
+VRChat SDK 3.11.0 より前のバージョンでアップロードしたアバターでは、プラットフォーム間でパラメーターを同期するために、同期するパラメーターが Expression Parameters の先頭に同じ順序で並んでいる必要があります。
 PC と Mobile で並び順がずれていると、別のパラメーターに値が入り、衣装やギミックの状態が食い違います。
 
-Modular Avatar の「MA Sync Parameter Sequence」をアバターに追加すると、プラットフォーム間で並び順が揃うように調整されます。
+VRChat SDK 3.11.0 以降でアップロードしたアバターでは、パラメーターが名前で対応付けられるため、並び順を揃える必要はありません。
+PC と Mobile で同じパラメーター名を使ってください。
+
+VRChat SDK 3.11.0 より前のバージョンを使っている場合は、Modular Avatar の「MA Sync Parameter Sequence」をアバターに追加すると、プラットフォーム間で並び順が揃うように調整されます。
 基準にするプラットフォーム（Primary Platform）を選び、そのプラットフォームから先にアップロードしてください。
-Modular Avatar 1.16.0 以降を使っている場合、[VQT Avatar Converter Settings](./components/avatar-converter-settings.md) では、このコンポーネントがないと追加を促す警告が表示されます。
+このとき Modular Avatar 1.16.0 以降を使っていれば、[VQT Avatar Converter Settings](./components/avatar-converter-settings.md) では、このコンポーネントがないと追加を促す警告が表示されます。
 
 詳しくは Modular Avatar の [Sync Parameter Sequence](https://modular-avatar.nadena.dev/ja/docs/reference/sync-parameter-sequence) を参照してください。
 

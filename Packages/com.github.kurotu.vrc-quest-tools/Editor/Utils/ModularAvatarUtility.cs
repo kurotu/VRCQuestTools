@@ -112,12 +112,13 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Checks if the current Modular Avatar version supports ModularAvatarSyncParameterSequence.
+        /// Checks if adding a ModularAvatarSyncParameterSequence component should be suggested.
+        /// VRChat syncs parameters by name for avatars uploaded with VRCSDK 3.11.0 or later, so that the component is unnecessary.
         /// </summary>
-        /// <returns>True when the component is supported, false otherwise.</returns>
-        internal static bool SupportsSyncParameterSequenceComponent()
+        /// <returns>True when Modular Avatar supports the component and the VRCSDK needs it, false otherwise.</returns>
+        internal static bool IsSyncParameterSequenceRecommended()
         {
-#if VQT_MODULAR_AVATAR_SYNC_PARAMETER_SEQUENCE && !VQT_MODULAR_AVATAR_BREAKING
+#if VQT_MODULAR_AVATAR_SYNC_PARAMETER_SEQUENCE && !VQT_MODULAR_AVATAR_BREAKING && !VQT_VRCSDK_SYNCS_PARAMETERS_BY_NAME
             return true;
 #else
             return false;

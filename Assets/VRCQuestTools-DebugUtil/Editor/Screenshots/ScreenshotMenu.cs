@@ -219,7 +219,7 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
 
                     // Add the components recommended for the optional packages, so that the result doesn't
                     // depend on whether they are installed.
-                    if (ModularAvatarUtility.SupportsSyncParameterSequenceComponent())
+                    if (ModularAvatarUtility.IsSyncParameterSequenceRecommended())
                     {
                         ModularAvatarUtility.AddSyncParameterSequenceComponent(c.gameObject);
                     }
