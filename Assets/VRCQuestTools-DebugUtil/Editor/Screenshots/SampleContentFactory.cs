@@ -51,7 +51,13 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
         /// <returns>A new additional material convert settings entry.</returns>
         internal static AdditionalMaterialConvertSettings CreateAdditionalMaterialConvertSettings(Material material)
         {
-            return new AdditionalMaterialConvertSettings { targetMaterial = material };
+            // Use settings which differ from the default "Toon Standard", as in actual use. They are also
+            // much shorter in the inspector.
+            return new AdditionalMaterialConvertSettings
+            {
+                targetMaterial = material,
+                materialConvertSettings = new ToonLitConvertSettings(),
+            };
         }
 
         /// <summary>

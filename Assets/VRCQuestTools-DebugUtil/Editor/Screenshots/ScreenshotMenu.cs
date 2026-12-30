@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using EditorDriver;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Menus;
+using KRT.VRCQuestTools.Utils;
 using KRT.VRCQuestTools.ViewModels;
 using KRT.VRCQuestTools.Views;
 using UnityEditor;
 using UnityEngine;
+using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.SDKBase;
 
@@ -209,6 +211,24 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
             ComponentScreenshotCapture.Capture<AvatarConverterSettings>(
                 "avatar-converter-settings.png",
                 ScreenshotSettings.AvatarConverterSettingsSize,
+                populate: c =>
+                {
+                    // The inspector requires an avatar root: without VRC_AvatarDescriptor, the storage
+                    // popup is disabled and the NDMF section can't be drawn.
+                    c.gameObject.AddComponent<VRCAvatarDescriptor>();
+
+                    // Add the components recommended for the optional packages, so that the result doesn't
+                    // depend on whether they are installed.
+                    if (ModularAvatarUtility.SupportsSyncParameterSequenceComponent())
+                    {
+                        ModularAvatarUtility.AddSyncParameterSequenceComponent(c.gameObject);
+                    }
+
+                    if (AvatarOptimizerUtility.IsAvatarOptimizerImported())
+                    {
+                        AvatarOptimizerUtility.AddTraceAndOptimizeComponent(c.gameObject);
+                    }
+                },
                 onDone: () =>
                 {
                     foldoutScope.Dispose();

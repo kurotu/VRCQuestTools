@@ -48,11 +48,12 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
 
             var window = IsolatedInspectorWindow.Create(component);
             window.SetPosition(new Rect(ScreenshotSettings.CaptureOrigin, size));
+            window.ContentHeight = size.y;
             window.Focus();
 
             var tempGameObjectToDestroy = tempGameObject;
             var path = Path.Combine(ScreenshotSettings.OutputDirectory, fileName);
-            CaptureScheduler.CaptureAfterRepaint(window, path, () =>
+            CaptureParts(window, size.y, path, () =>
             {
                 if (window != null)
                 {
@@ -66,6 +67,76 @@ namespace KRT.VRCQuestTools.Debug.Screenshots
 
                 onDone?.Invoke();
             });
+        }
+
+        /// <summary>
+        /// Captures <paramref name="window"/> from top to bottom and saves the result as one image.
+        /// It takes a single part unless the OS made the window shorter than <paramref name="contentHeight"/>.
+        /// </summary>
+        private static void CaptureParts(IsolatedInspectorWindow window, float contentHeight, string path, Action onDone)
+        {
+            Texture2D result = null;
+
+            void CapturePart(float offset)
+            {
+                var nextOffset = contentHeight;
+                var succeeded = false;
+                window.ContentOffset = offset;
+                CaptureScheduler.RunAfterRepaint(
+                    window,
+                    () =>
+                    {
+                        var scale = EditorGUIUtility.pixelsPerPoint;
+                        var totalHeight = Mathf.RoundToInt(contentHeight * scale);
+                        var part = WindowPixelCapture.Capture(window);
+                        try
+                        {
+                            if (result == null)
+                            {
+                                result = new Texture2D(part.width, totalHeight, TextureFormat.RGB24, false);
+                            }
+
+                            // Rows of a texture start from the bottom.
+                            var top = Mathf.RoundToInt(offset * scale);
+                            var height = Mathf.Min(part.height, totalHeight - top);
+                            result.SetPixels(0, totalHeight - top - height, part.width, height, part.GetPixels(0, part.height - height, part.width, height));
+                        }
+                        finally
+                        {
+                            UnityEngine.Object.DestroyImmediate(part);
+                        }
+
+                        if (offset + window.position.height < contentHeight)
+                        {
+                            // A multiple of 4 points is a whole number of pixels with any usual UI scale.
+                            nextOffset = offset + (Mathf.Floor(window.position.height / 4) * 4);
+                        }
+                        else
+                        {
+                            WindowPixelCapture.SavePng(result, path);
+                            Logger.Log($"Saved screenshot: {path}");
+                        }
+
+                        succeeded = true;
+                    },
+                    () =>
+                    {
+                        if (succeeded && nextOffset < contentHeight)
+                        {
+                            CapturePart(nextOffset);
+                            return;
+                        }
+
+                        if (result != null)
+                        {
+                            UnityEngine.Object.DestroyImmediate(result);
+                        }
+
+                        onDone();
+                    });
+            }
+
+            CapturePart(0);
         }
     }
 }
