@@ -82,6 +82,11 @@
             "name": "com.vrchat.avatars",
             "expression": "3.10.6",
             "define": "VQT_VRCSDK_AVATARS_NO_RESET_GUI_STATE_BUG"
+        },
+        {
+            "name": "com.vrchat.avatars",
+            "expression": "3.11.0-beta.1",
+            "define": "VQT_VRCSDK_SYNCS_PARAMETERS_BY_NAME"
         }
     ],
     "noEngineReferences": false

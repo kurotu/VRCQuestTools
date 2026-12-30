@@ -116,12 +116,15 @@ Reduce the components so that the Avatar Dynamics performance rank fits within P
 
 ### Gimmicks and outfits are in a different state on PC and Mobile {#parameter-sync}
 
-To synchronize parameters across platforms, VRChat requires the synced parameters to be placed at the beginning of the Expression Parameters in the same order.
+For avatars uploaded with a VRChat SDK version earlier than 3.11.0, the synced parameters must be placed at the beginning of the Expression Parameters in the same order to synchronize them across platforms.
 When the order differs between PC and Mobile, values go into other parameters and the state of outfits and gimmicks doesn't match.
 
-Adding "MA Sync Parameter Sequence" of Modular Avatar to the avatar adjusts the order so that it is the same across platforms.
+For avatars uploaded with VRChat SDK 3.11.0 or later, parameters are matched by name, so you don't need to keep them in the same order.
+Use the same parameter names on PC and Mobile.
+
+If you use a VRChat SDK version earlier than 3.11.0, adding "MA Sync Parameter Sequence" of Modular Avatar to the avatar adjusts the order so that it is the same across platforms.
 Select the platform to use as the reference (Primary Platform) and upload that platform first.
-When you use Modular Avatar 1.16.0 or later, [VQT Avatar Converter Settings](./components/avatar-converter-settings.md) shows a warning to add this component when it is missing.
+In this case, when you use Modular Avatar 1.16.0 or later, [VQT Avatar Converter Settings](./components/avatar-converter-settings.md) shows a warning to add this component when it is missing.
 
 For details, see [Sync Parameter Sequence](https://modular-avatar.nadena.dev/docs/reference/sync-parameter-sequence) of Modular Avatar.
 

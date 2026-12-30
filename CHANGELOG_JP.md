@@ -16,6 +16,7 @@
 - バージョン 2 系の Avatar Dynamics の設定が残っているアバターの手動変換でも、`VQT Platform Component Remover` の設定を適用するように変更。
 - `PhysBones Remover` で、残すコンポーネントを `VQT Avatar Converter Settings` のリストに保存しているアバターを選択したとき、リストの内容を表示し、変更をリストに保存するように変更。
 - 発光をメインテクスチャに焼き込む Toon Standard への変換で、lilToon の発光テクスチャのプラットフォーム別オーバーライド設定 (圧縮形式と最大テクスチャサイズ) を、Toon Lit への変換と同じように生成後のメインテクスチャへ反映するように変更。
+- VRChat SDK 3.11.0 以降を使用している場合、`VQT Avatar Converter Settings` と `Setup Avatar for Mobile` で `MA Sync Parameter Sequence` の追加を提案しないように変更。VRChat が同期パラメーターを名前で対応付けるため、このコンポーネントは不要になりました。
 
 ### 修正
 - Toon Standard への変換で、メタリック、グロス、Occlusion、マットキャップのマスクの値が本来より低くなる問題を修正。テクスチャキャッシュを再利用したときと、手動変換のときに発生していました。手動変換済みのアバターは、変換し直すと見た目が変わります。

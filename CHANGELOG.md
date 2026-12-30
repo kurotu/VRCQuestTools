@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual conversion now also applies `VQT Platform Component Remover` when the avatar still has the Avatar Dynamics settings of version 2.x.
 - `PhysBones Remover` now shows and saves the lists of `VQT Avatar Converter Settings` when the selected avatar stores the components to keep there.
 - Toon Standard conversion which bakes emission into the main texture now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture, in the same way as Toon Lit conversion.
+- `VQT Avatar Converter Settings` and `Setup Avatar for Mobile` no longer suggest adding `MA Sync Parameter Sequence` when VRChat SDK 3.11.0 or later is used. The component is unnecessary because VRChat matches synced parameters by name.
 
 ### Fixed
 - Fixed metallic, gloss, occlusion and matcap mask values becoming lower than intended in Toon Standard conversion. It happened when the texture cache was reused, and always in manual conversion. Manually converted avatars look different after they are converted again.

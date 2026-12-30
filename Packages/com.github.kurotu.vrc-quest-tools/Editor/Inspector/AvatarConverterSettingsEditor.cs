@@ -112,7 +112,7 @@ namespace KRT.VRCQuestTools.Inspector
                         }
                     }
 
-                    if (ModularAvatarUtility.SupportsSyncParameterSequenceComponent() && !ModularAvatarUtility.HasSyncParameterSequenceComponent(avatar.GameObject))
+                    if (ModularAvatarUtility.IsSyncParameterSequenceRecommended() && !ModularAvatarUtility.HasSyncParameterSequenceComponent(avatar.GameObject))
                     {
                         using (var horizontal = new EditorGUILayout.HorizontalScope())
                         {

@@ -77,10 +77,10 @@ namespace KRT.VRCQuestTools.Views
                 if (converterSettings == null)
                 {
                     var hasMaConvertConstraints = ModularAvatarUtility.IsModularAvatarImported();
-                    var hasMaSyncParameterSequence = ModularAvatarUtility.SupportsSyncParameterSequenceComponent();
+                    var suggestMaSyncParameterSequence = ModularAvatarUtility.IsSyncParameterSequenceRecommended();
                     var hasAaoTraceAndOptimize = AvatarOptimizerUtility.IsAvatarOptimizerImported();
                     var hasMaConvertConstraintsComponent = hasMaConvertConstraints && ModularAvatarUtility.HasConvertConstraintsComponent(targetRoot);
-                    var hasMaSyncParameterSequenceComponent = hasMaSyncParameterSequence && ModularAvatarUtility.HasSyncParameterSequenceComponent(targetRoot);
+                    var hasMaSyncParameterSequenceComponent = suggestMaSyncParameterSequence && ModularAvatarUtility.HasSyncParameterSequenceComponent(targetRoot);
                     var hasAaoTraceAndOptimizeComponent = hasAaoTraceAndOptimize && AvatarOptimizerUtility.HasTraceAndOptimizeComponent(targetRoot);
 
                     EditorGUILayout.LabelField(i18n.BeginConvertSettingsButtonDescription, EditorStyles.wordWrappedLabel);
@@ -91,7 +91,7 @@ namespace KRT.VRCQuestTools.Views
                         addMaConvertConstraints = DrawOptionalComponentToggle("MA Convert Constraints", addMaConvertConstraints, hasMaConvertConstraintsComponent);
                     }
 
-                    if (hasMaSyncParameterSequence)
+                    if (suggestMaSyncParameterSequence)
                     {
                         addMaSyncParameterSequence = DrawOptionalComponentToggle("MA Sync Parameter Sequence", addMaSyncParameterSequence, hasMaSyncParameterSequenceComponent);
                     }
@@ -140,7 +140,7 @@ namespace KRT.VRCQuestTools.Views
                 ModularAvatarUtility.AddConvertConstraintsComponent(targetRoot);
             }
 
-            if (addMaSyncParameterSequence && ModularAvatarUtility.SupportsSyncParameterSequenceComponent() && !ModularAvatarUtility.HasSyncParameterSequenceComponent(targetRoot))
+            if (addMaSyncParameterSequence && ModularAvatarUtility.IsSyncParameterSequenceRecommended() && !ModularAvatarUtility.HasSyncParameterSequenceComponent(targetRoot))
             {
                 ModularAvatarUtility.AddSyncParameterSequenceComponent(targetRoot);
             }
