@@ -79,6 +79,9 @@ namespace KRT.VRCQuestTools.Ndmf
                     case TargetMaterialNullException e:
                         ndmfError = new TargetMaterialNullError(e.Component);
                         break;
+                    case ReplacementMaterialNullException e:
+                        ndmfError = new ReplacementMaterialNullError(e.Component, e.TargetMaterial);
+                        break;
                     default:
                         ndmfError = new SimpleStringError(
                             $"Unhandled {exception.GetType().Name}",
