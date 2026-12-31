@@ -20,6 +20,7 @@ namespace KRT.VRCQuestTools.Models
     internal class PoiyomiToonStandardMapping : ToonStandardSourceMapping
     {
         private readonly PoiyomiMaterial poiyomiMaterial;
+        private readonly Lazy<(Color Color, float Intensity)> lilToonRimLight;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PoiyomiToonStandardMapping"/> class.
@@ -31,6 +32,16 @@ namespace KRT.VRCQuestTools.Models
             : base(settings, sharedBlackTexture)
         {
             this.poiyomiMaterial = material;
+            lilToonRimLight = new Lazy<(Color Color, float Intensity)>(() =>
+            {
+                // The mask option uses only the red channel of the texture. Otherwise, it works in the same way as lilToon.
+                var texture = poiyomiMaterial.RimColorTex;
+                var maskOnly = poiyomiMaterial.RimMaskOnlyMask;
+                var averageTexture = texture != null
+                    ? TextureUtility.GetAverageColor(texture, pixel => maskOnly ? new Color(pixel.r, pixel.r, pixel.r) : ScaleRGB(pixel, pixel.a))
+                    : Color.white;
+                return GetLilToonRimLight(poiyomiMaterial.RimColorLilToon, averageTexture);
+            });
         }
 
         /// <summary>
@@ -527,9 +538,9 @@ namespace KRT.VRCQuestTools.Models
         internal override Color GetMainColor()
         {
             // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
-            return Settings.useMatcap
-                ? DarkenReplacedMainColor(poiyomiMaterial.Material.color)
-                : poiyomiMaterial.Material.color;
+            // The color can exceed 1. Limit it in the same way as the baked main texture.
+            var color = Utils.ColorUtility.Clamp01(poiyomiMaterial.Material.color);
+            return Settings.useMatcap ? DarkenReplacedMainColor(color) : color;
         }
 
         /// <inheritdoc/>
@@ -619,19 +630,15 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetRimColor()
         {
-            Color color;
             if (poiyomiMaterial.RimStyle == 2)
             {
                 // Style 2 (LilToon) uses separate _RimColor property (HDR).
-                color = Utils.ColorUtility.LinearToLdr(poiyomiMaterial.RimColorLilToon);
-            }
-            else
-            {
-                // Styles 0 and 1 share _RimLightColor.
-                color = Utils.ColorUtility.LinearToLdr(poiyomiMaterial.RimLightColor);
-                color.a = 1.0f;
+                return lilToonRimLight.Value.Color;
             }
 
+            // Styles 0 and 1 share _RimLightColor.
+            var color = Utils.ColorUtility.LinearToLdr(poiyomiMaterial.RimLightColor);
+            color.a = 1.0f;
             return color;
         }
 
@@ -644,8 +651,8 @@ namespace KRT.VRCQuestTools.Models
                     // UTS2 style: _Is_LightColor_RimLight controls scene light mixing.
                     return poiyomiMaterial.RimLightingEnvironmental > 0.5f;
                 case 2:
-                    // LilToon style: _RimEnableLighting controls scene light mixing.
-                    return poiyomiMaterial.RimEnableLighting > 0.0f;
+                    // LilToon style: _RimEnableLighting controls scene light mixing (mirrors LilToon mapping).
+                    return poiyomiMaterial.RimEnableLighting >= 0.5f;
                 default:
                     // Poiyomi style 0: emission-based, not affected by scene lighting.
                     return false;
@@ -665,12 +672,8 @@ namespace KRT.VRCQuestTools.Models
                 }
 
                 case 2:
-                {
-                    // LilToon style: mirrors LilToon mapping, modulated by color alpha.
-                    var intensity = GetRimEnvironmental() ? 0.5f * poiyomiMaterial.RimEnableLighting : 0.5f;
-                    return intensity * poiyomiMaterial.RimColorLilToon.a;
-                }
-
+                    // LilToon style: mirrors LilToon mapping.
+                    return lilToonRimLight.Value.Intensity;
                 default:
                     // Poiyomi style 0: map 0-20 emission strength to 0-1.
                     return Mathf.Clamp01(poiyomiMaterial.RimStrength / 20.0f);
@@ -687,7 +690,7 @@ namespace KRT.VRCQuestTools.Models
                     return poiyomiMaterial.RimLightPower;
                 case 2:
                     // LilToon style: Fresnel-based range (mirrors LilToon mapping).
-                    return Mathf.Pow(1.0f - poiyomiMaterial.RimBorder, poiyomiMaterial.RimFresnelPower);
+                    return GetLilToonRimShape(poiyomiMaterial.RimBorder, poiyomiMaterial.RimBlur, poiyomiMaterial.RimFresnelPower).Range;
                 default:
                     // Poiyomi style 0: direct width mapping.
                     return poiyomiMaterial.RimWidth;
@@ -703,8 +706,8 @@ namespace KRT.VRCQuestTools.Models
                     // UTS2 style: feather off = hard edge (0), feather on = moderate soft (0.3).
                     return poiyomiMaterial.RimLightFeatherOff ? 0.0f : 0.3f;
                 case 2:
-                    // LilToon style: _RimBlur maps directly to softness.
-                    return poiyomiMaterial.RimBlur;
+                    // LilToon style: Fresnel-based softness (mirrors LilToon mapping).
+                    return GetLilToonRimShape(poiyomiMaterial.RimBorder, poiyomiMaterial.RimBlur, poiyomiMaterial.RimFresnelPower).Softness;
                 default:
                     // Poiyomi style 0: invert the lower edge of the rim → softness. Poiyomi 9 sets the lower edge with
                     // _RimSharpness. Poiyomi 10 replaced it with _RimBlur, which its shader subtracts from the rim width:

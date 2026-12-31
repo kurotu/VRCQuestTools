@@ -112,6 +112,35 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that a main color brighter than 1 is limited to 1 without a main texture, in the same way as a baked one.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_BrightMainColorWithoutTexture_LimitsEachComponent(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.color = new Color(2.0f, 0.5f, 0.25f, 1.0f);
+
+            var settings = new StandardLiteConvertSettings
+            {
+                generateQuestTextures = generateQuestTextures,
+            };
+            using var result = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, settings));
+            var wrapper = new StandardLiteMaterialWrapper(result.Object);
+
+            Assert.IsNull(wrapper.Albedo, "No main texture should be generated.");
+            Assert.AreEqual(1.0f, wrapper.AlbedoColor.r, 0.001f, "Each component should be limited to 1.");
+            Assert.AreEqual(0.5f, wrapper.AlbedoColor.g, 0.001f, "Each component should be limited to 1.");
+            Assert.AreEqual(0.25f, wrapper.AlbedoColor.b, 0.001f, "Each component should be limited to 1.");
+        }
+
+        /// <summary>
         /// Test that the source's minimum brightness, which Standard Lite does not have, changes neither emission nor albedo.
         /// </summary>
         /// <param name="generateQuestTextures">Whether to generate textures.</param>

@@ -231,7 +231,8 @@ namespace KRT.VRCQuestTools.Models
             }
             else
             {
-                mainColor = material.Material.color;
+                // The color can exceed 1. Limit it in the same way as the baked main texture.
+                mainColor = Utils.ColorUtility.Clamp01(material.Material.color);
             }
             newMaterial.Albedo = mainTexture;
             newMaterial.AlbedoColor = mainColor;
@@ -428,7 +429,7 @@ namespace KRT.VRCQuestTools.Models
             {
                 Name = material.Material.name,
                 Albedo = mainTexture,
-                AlbedoColor = material.Material.HasProperty("_Color") ? material.Material.color : Color.white,
+                AlbedoColor = material.Material.HasProperty("_Color") ? Utils.ColorUtility.Clamp01(material.Material.color) : Color.white,
                 AlbedoTextureScale = mainST.Scale,
                 AlbedoTextureOffset = mainST.Offset,
             };

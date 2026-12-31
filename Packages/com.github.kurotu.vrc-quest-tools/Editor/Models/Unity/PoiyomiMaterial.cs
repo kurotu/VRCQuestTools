@@ -512,6 +512,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Color RimColorLilToon => GetLinearColorProperty(RimProp("Color"));
 
         /// <summary>
+        /// Gets rim color texture (style 2 only).
+        /// </summary>
+        internal Texture RimColorTex => GetTextureProperty(RimProp("ColorTex"));
+
+        /// <summary>
+        /// Gets whether only the red channel of <see cref="RimColorTex"/> is used, as a mask (style 2 only).
+        /// </summary>
+        internal bool RimMaskOnlyMask => GetBoolProperty(RimProp("MaskOnlyMask"));
+
+        /// <summary>
         /// Gets rim border (style 2 only, Range 0-1).
         /// </summary>
         internal float RimBorder => GetFloatProperty(RimProp("Border"));
