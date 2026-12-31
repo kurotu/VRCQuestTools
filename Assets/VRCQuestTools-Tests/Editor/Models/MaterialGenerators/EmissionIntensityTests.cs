@@ -140,6 +140,49 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the alpha of the 2nd emission weakens it, in an emission map and in the main texture.
+        /// </summary>
+        /// <param name="colorAlpha">Alpha of the 2nd emission color.</param>
+        /// <param name="maskAlpha">Alpha of the 2nd emission mask.</param>
+        [TestCase(0.5f, 1.0f)]
+        [TestCase(1.0f, 0.5f)]
+        [TestCase(0.0f, 1.0f)]
+        public void LilToon_Emission2ndAlpha(float colorAlpha, float maskAlpha)
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var color1st = new Color(0.4f, 0.0f, 0.0f, 1.0f);
+            var color2nd = new Color(0.2f, 0.4f, 0.8f, colorAlpha);
+            var source = CreateLilToon(color1st, CreateTexture(Color.white));
+            source.color = Color.black;
+            source.SetFloat("_UseEmission2nd", 1);
+            source.SetColor("_Emission2ndColor", color2nd);
+            source.SetTexture("_Emission2ndBlendMask", CreateTexture(new Color(1.0f, 1.0f, 1.0f, maskAlpha)));
+            var expected = color1st + (color2nd * colorAlpha * maskAlpha);
+
+            AssertEmission(expected, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(true))), "Toon Standard");
+            AssertEmission(expected, SampleLinear(Convert(source, new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f }).mainTexture), "Toon Lit");
+        }
+
+        /// <summary>
+        /// Test that the alpha of the main texture does not weaken the 2nd emission which multiplies the main color.
+        /// </summary>
+        [Test]
+        public void LilToon_Emission2ndIgnoresMainTextureAlpha()
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var mainColor = new Color(0.5f, 0.5f, 0.5f, 0.3f);
+            var source = CreateLilToon(Color.black, null);
+            source.mainTexture = CreateTexture(mainColor);
+            source.SetFloat("_UseEmission", 0);
+            source.SetFloat("_UseEmission2nd", 1);
+            source.SetColor("_Emission2ndColor", Color.white);
+            source.SetFloat("_Emission2ndMainStrength", 1.0f);
+
+            AssertEmission(mainColor.linear, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(true))), "Toon Standard");
+            AssertEmission(mainColor.linear * 2.0f, SampleLinear(Convert(source, new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f }).mainTexture), "Toon Lit");
+        }
+
+        /// <summary>
         /// Test that an emission color multiplied by the main color is multiplied in linear space.
         /// </summary>
         [Test]
