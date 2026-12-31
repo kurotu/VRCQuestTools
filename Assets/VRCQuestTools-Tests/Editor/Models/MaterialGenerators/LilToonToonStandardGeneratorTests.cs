@@ -1016,29 +1016,6 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that a main color brighter than 1 is limited to 1 without a main texture, in the same way as a baked one.
-        /// </summary>
-        [Test]
-        public void GenerateMaterial_BrightMainColorWithoutTexture_LimitsEachComponent()
-        {
-            if (!IsLilToonTestEnvironmentAvailable())
-            {
-                return;
-            }
-
-            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
-            sourceMaterial.Object.color = new Color(2.0f, 0.5f, 0.25f, 1.0f);
-
-            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, CreateFeatureSettings(true)));
-
-            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
-            Assert.IsNull(resultWrapper.MainTexture, "No main texture should be generated.");
-            Assert.AreEqual(1.0f, resultWrapper.MainColor.r, 0.001f, "Each component should be limited to 1.");
-            Assert.AreEqual(0.5f, resultWrapper.MainColor.g, 0.001f, "Each component should be limited to 1.");
-            Assert.AreEqual(0.25f, resultWrapper.MainColor.b, 0.001f, "Each component should be limited to 1.");
-        }
-
-        /// <summary>
         /// Test that the matcap color is multiplied to the matcap texture without being squared.
         /// </summary>
         /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>

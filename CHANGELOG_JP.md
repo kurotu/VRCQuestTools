@@ -49,7 +49,6 @@
 - Poiyomi 10 のマテリアルを Toon Standard に変換すると、リムライトの境界が最大までぼける問題を修正。Poiyomi 10 ではリムライトの Sharpness が Blur に置き換わっています。
 - lilToon マテリアルと、lilToon スタイルのリムライトを使う Poiyomi マテリアルを Toon Standard に変換すると、リムライトが元より暗くぼやける問題を修正。明るさ1までは元の明るさを保ちます。lilToon の「ライトの明るさを反映」が小さいときにリムライトがほとんど見えなくなる問題も解消します。該当するリムライトを使うアバターは、変換し直すと見た目が変わります。
 - lilToon マテリアルと、lilToon スタイルのリムライトを使う Poiyomi マテリアルを Toon Standard に変換すると、リムライトの色のテクスチャが無視される問題を修正。Toon Standard ではリムライトを部分的に消せないため、テクスチャの平均の色をリムライト全体に掛けます。
-- メインカラーが1より明るい lilToon マテリアルと Poiyomi マテリアルを Toon Standard または Standard Lite に変換すると、メインテクスチャがない場合だけ明るくなりすぎる問題を修正。
 - `VQT Platform GameObject Remover` で削除される GameObject とその子にある PhysBone、PhysBone Collider、Contact が、Avatar Dynamics の推定パフォーマンスランクに含まれる問題を修正。
 - [NDMF] テクスチャを生成せずにマテリアルを変換するプレビューで、アセットとして保存されていないテクスチャ (他のツールが生成したテクスチャなど) が破棄される問題を修正。
 - [NDMF] VRCFury をプロジェクトに導入していると、「追加のマテリアル変換設定」と `VQT Material Swap` がビルド時に適用されないことがある問題を修正。 (by @UzkiS)

@@ -538,9 +538,9 @@ namespace KRT.VRCQuestTools.Models
         internal override Color GetMainColor()
         {
             // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
-            // The color can exceed 1. Limit it in the same way as the baked main texture.
-            var color = Utils.ColorUtility.Clamp01(poiyomiMaterial.Material.color);
-            return Settings.useMatcap ? DarkenReplacedMainColor(color) : color;
+            return Settings.useMatcap
+                ? DarkenReplacedMainColor(poiyomiMaterial.Material.color)
+                : poiyomiMaterial.Material.color;
         }
 
         /// <inheritdoc/>

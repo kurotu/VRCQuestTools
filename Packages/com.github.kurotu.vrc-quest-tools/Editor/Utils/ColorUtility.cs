@@ -100,16 +100,6 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Limits each component of a color to 0-1, in the same way as baking the color into a texture.
-        /// </summary>
-        /// <param name="color">Color.</param>
-        /// <returns>Limited color.</returns>
-        internal static Color Clamp01(Color color)
-        {
-            return new Color(Mathf.Clamp01(color.r), Mathf.Clamp01(color.g), Mathf.Clamp01(color.b), Mathf.Clamp01(color.a));
-        }
-
-        /// <summary>
         /// Gets whether Unity converts the color property from sRGB to linear when it passes the value to the shader.
         /// Unity passes [HDR] colors as they are, but still converts the ones which also have [Gamma].
         /// </summary>

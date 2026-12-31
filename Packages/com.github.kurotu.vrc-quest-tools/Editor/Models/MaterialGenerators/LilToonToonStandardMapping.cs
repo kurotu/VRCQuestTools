@@ -548,9 +548,7 @@ namespace KRT.VRCQuestTools.Models
                     return Color.black;
                 }
             }
-
-            // The color can exceed 1. Limit it in the same way as the baked main texture.
-            return Utils.ColorUtility.Clamp01(lilMaterial.Material.color);
+            return lilMaterial.Material.color;
         }
 
         /// <inheritdoc/>
