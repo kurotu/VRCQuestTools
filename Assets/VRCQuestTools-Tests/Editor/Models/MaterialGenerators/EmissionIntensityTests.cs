@@ -201,34 +201,61 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that an emission layer which multiplies the main color does not glow.
+        /// Test that an emission layer which multiplies the main color does not glow, and darkens the main texture.
         /// </summary>
         /// <param name="layer">Name of the emission layer in the shader properties.</param>
+        /// <param name="hasMainTexture">Whether the main color comes from the main texture.</param>
         /// <param name="generateTextures">Whether to generate textures.</param>
         [Test]
         public void LilToon_MultiplyEmissionDoesNotGlow(
             [Values("Emission", "Emission2nd")] string layer,
+            [Values] bool hasMainTexture,
             [Values] bool generateTextures)
         {
             IgnoreIfLilToonIsUnavailable();
             var mainColor = new Color(0.6f, 0.4f, 0.1f, 1.0f);
             var color = new Color(0.1f, 0.5f, 0.3f, 1.0f);
             var source = CreateLilToon(Color.black, null);
-            source.mainTexture = CreateTexture(mainColor.gamma);
+            if (hasMainTexture)
+            {
+                source.mainTexture = CreateTexture(mainColor.gamma);
+            }
+            else
+            {
+                source.color = mainColor.gamma;
+            }
             source.SetFloat("_UseEmission", 0);
             source.SetFloat($"_Use{layer}", 1);
             source.SetColor($"_{layer}Color", color);
             source.SetFloat($"_{layer}BlendMode", 3);
             source.SetFloat($"_{layer}MainStrength", 0.0f);
 
-            AssertEmission(Color.black, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(generateTextures))), "Toon Standard");
+            var toonStandard = Convert(source, CreateToonStandardSettings(generateTextures));
+            AssertEmission(Color.black, GetToonStandardEmission(toonStandard), "Toon Standard");
 
             var standardLite = Convert(source, new StandardLiteConvertSettings { generateQuestTextures = generateTextures });
             Assert.IsFalse(new StandardLiteMaterialWrapper(standardLite).Emission);
             if (generateTextures)
             {
+                AssertEmission(mainColor * color, SampleLinear(toonStandard.mainTexture), "Toon Standard main texture");
                 AssertEmission(mainColor * color, SampleLinear(standardLite.mainTexture), "Standard Lite main texture");
             }
+        }
+
+        /// <summary>
+        /// Test that the main color of a material without a main texture keeps its brightness when it is baked.
+        /// </summary>
+        /// <param name="useEmission">Whether the source has a black emission.</param>
+        [Test]
+        public void LilToon_ToonLit_KeepsMainColorWithoutMainTexture([Values] bool useEmission)
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var mainColor = new Color(0.6f, 0.4f, 0.1f, 1.0f);
+            var source = CreateLilToon(Color.black, null);
+            source.color = mainColor.gamma;
+            source.SetFloat("_UseEmission", useEmission ? 1 : 0);
+
+            AssertEmission(mainColor, SampleLinear(Convert(source, new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f }).mainTexture));
         }
 
         /// <summary>

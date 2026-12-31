@@ -554,7 +554,7 @@ namespace KRT.VRCQuestTools.Models
         {
             if (Settings.useMatcap && lilMaterial.UseMatCap && lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
             {
-                if (!((IAlbedoSource)lilMaterial).RequiresAlbedoTexture(ToonStandardGenerator.CreateAlbedoBakeRequest(Settings)))
+                if (!((IAlbedoSource)lilMaterial).RequiresAlbedoTexture(ToonStandardGenerator.CreateAlbedoBakeRequest(Settings, lilMaterial)))
                 {
                     return Color.black;
                 }
