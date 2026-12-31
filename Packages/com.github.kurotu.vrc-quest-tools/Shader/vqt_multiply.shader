@@ -6,6 +6,9 @@ Shader "Hidden/VRCQuestTools/Multiply"
         _Texture0Color ("Texture 0 Color", Color) = (1,1,1,1)
         _Texture1 ("Texture 1", 2D) = "white" {}
         _Texture1Color ("Texture 1 Color", Color) = (1,1,1,1)
+
+        // Color behind the transparent part of the result. Its alpha is the ratio to apply.
+        _BackgroundColor ("Background Color", Color) = (0,0,0,0)
     }
     SubShader
     {
@@ -40,6 +43,8 @@ Shader "Hidden/VRCQuestTools/Multiply"
             float4 _Texture1_ST;
             fixed4 _Texture1Color;
 
+            fixed4 _BackgroundColor;
+
             v2f vert (appdata v)
             {
                 v2f o;
@@ -51,6 +56,7 @@ Shader "Hidden/VRCQuestTools/Multiply"
             fixed4 frag (v2f i) : SV_Target
             {
                 fixed4 output = tex2D(_Texture0, i.uv) * _Texture0Color * tex2D(_Texture1, i.uv) * _Texture1Color;
+                output.rgb = lerp(output.rgb, lerp(_BackgroundColor.rgb, output.rgb, output.a), _BackgroundColor.a);
 
                 return output;
             }

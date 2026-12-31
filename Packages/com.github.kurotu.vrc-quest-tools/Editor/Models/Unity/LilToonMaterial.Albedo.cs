@@ -21,25 +21,33 @@ namespace KRT.VRCQuestTools.Models.Unity
             {
                 return true;
             }
-            return Material.mainTexture != null;
+            return Material.mainTexture != null || UsesMatCapMaskForAlbedo(request);
         }
 
         /// <inheritdoc/>
         internal override AsyncCallbackRequest GenerateAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)
         {
-            if (!request.FoldEmission || request.TargetRendersMatcap)
+            if (Material.mainTexture == null && UsesMatCapMaskForAlbedo(request))
+            {
+                // The baked texture takes the size of the main texture, so bake a copy which has a white texture as large as
+                // the mask.
+                var whiteTexture = CreateWhiteTexture(MatCapMask.width, MatCapMask.height);
+                var texturedMat = new LilToonMaterial(new Material(Material));
+                texturedMat.Material.mainTexture = whiteTexture;
+                return texturedMat.GenerateAlbedo(request, (texture) =>
+                {
+                    UnityEngine.Object.DestroyImmediate(texturedMat.Material);
+                    UnityEngine.Object.DestroyImmediate(whiteTexture);
+                    completion?.Invoke(texture);
+                });
+            }
+
+            if (!request.FoldEmission)
             {
                 // Bake a copy which excludes what the target renders by itself.
                 var bakeMat = new LilToonMaterial(new Material(Material));
-                if (!request.FoldEmission)
-                {
-                    bakeMat.UseEmission = false;
-                    bakeMat.UseEmission2nd = false;
-                }
-                if (request.TargetRendersMatcap)
-                {
-                    bakeMat.Material.SetFloat("_VQT_UseToonStandardMatCap", 1);
-                }
+                bakeMat.UseEmission = false;
+                bakeMat.UseEmission2nd = false;
                 return bakeMat.BakeAlbedo(request, (texture) =>
                 {
                     UnityEngine.Object.DestroyImmediate(bakeMat.Material);
@@ -47,6 +55,11 @@ namespace KRT.VRCQuestTools.Models.Unity
                 });
             }
             return BakeAlbedo(request, completion);
+        }
+
+        private bool UsesMatCapMaskForAlbedo(AlbedoBakeRequest request)
+        {
+            return request.TargetRendersMatcap && MatCapMask != null && MatCapMainColorReplacement > 0.0f;
         }
 
         private AsyncCallbackRequest BakeAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)
