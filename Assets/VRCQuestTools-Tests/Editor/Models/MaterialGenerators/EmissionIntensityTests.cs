@@ -164,22 +164,27 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that the alpha of the main texture does not weaken the 2nd emission which multiplies the main color.
+        /// Test that the alpha of the main texture does not weaken an emission which multiplies the main color.
         /// </summary>
+        /// <param name="layer">Name of the emission layer in the shader properties.</param>
+        /// <param name="mainStrength">Main color strength of the emission.</param>
         [Test]
-        public void LilToon_Emission2ndIgnoresMainTextureAlpha()
+        public void LilToon_EmissionIgnoresMainTextureAlpha(
+            [Values("Emission", "Emission2nd")] string layer,
+            [Values(0.5f, 1.0f)] float mainStrength)
         {
             IgnoreIfLilToonIsUnavailable();
             var mainColor = new Color(0.5f, 0.5f, 0.5f, 0.3f);
             var source = CreateLilToon(Color.black, null);
             source.mainTexture = CreateTexture(mainColor);
             source.SetFloat("_UseEmission", 0);
-            source.SetFloat("_UseEmission2nd", 1);
-            source.SetColor("_Emission2ndColor", Color.white);
-            source.SetFloat("_Emission2ndMainStrength", 1.0f);
+            source.SetFloat($"_Use{layer}", 1);
+            source.SetColor($"_{layer}Color", Color.white);
+            source.SetFloat($"_{layer}MainStrength", mainStrength);
+            var expected = Color.Lerp(Color.white, mainColor.linear, mainStrength);
 
-            AssertEmission(mainColor.linear, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(true))), "Toon Standard");
-            AssertEmission(mainColor.linear * 2.0f, SampleLinear(Convert(source, new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f }).mainTexture), "Toon Lit");
+            AssertEmission(expected, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(true))), "Toon Standard");
+            AssertEmission(mainColor.linear + expected, SampleLinear(Convert(source, new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f }).mainTexture), "Toon Lit");
         }
 
         /// <summary>
