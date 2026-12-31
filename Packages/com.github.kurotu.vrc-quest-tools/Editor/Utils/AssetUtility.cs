@@ -118,17 +118,18 @@ namespace KRT.VRCQuestTools.Utils
         /// <param name="asset">Asset to save.</param>
         /// <param name="path">Path to save.</param>
         /// <param name="postCreateAction">Action to execute after AssetDatabase.CreateAsset() for further objects.</param>
-        /// <returns>Created asset.</returns>
+        /// <returns>Created asset. It is never null.</returns>
+        /// <exception cref="IOException">The created asset could not be loaded.</exception>
         /// <remarks>Do not use `asset` object after this method. Use the returned object.</remarks>
         internal static T CreateAsset<T>(T asset, string path, Action<T> postCreateAction = null)
             where T : UnityEngine.Object
         {
             if (!File.Exists(path))
             {
-                AssetDatabase.CreateAsset(asset, path);
+                asset = CreateImportedAsset(asset, path, postCreateAction != null);
                 postCreateAction?.Invoke(asset);
                 AssetDatabase.SaveAssets();
-                return AssetDatabase.LoadAssetAtPath<T>(path);
+                return LoadOrImportAsset<T>(path);
             }
 
             var file = Path.GetFileName(path);
@@ -141,7 +142,7 @@ namespace KRT.VRCQuestTools.Utils
                 {
                     Directory.CreateDirectory(tmpDir);
                 }
-                AssetDatabase.CreateAsset(asset, tmpPath);
+                asset = CreateImportedAsset(asset, tmpPath, postCreateAction != null);
                 postCreateAction?.Invoke(asset);
                 AssetDatabase.SaveAssets();
                 File.Copy(tmpPath, path, true);
@@ -171,8 +172,77 @@ namespace KRT.VRCQuestTools.Utils
             }
 
             AssetDatabase.Refresh();
-            var newAsset = AssetDatabase.LoadAssetAtPath<T>(path);
-            return newAsset;
+            return LoadOrImportAsset<T>(path);
+        }
+
+        /// <summary>
+        /// Loads an asset whose file was just written, and imports the file when Unity does not know it yet.
+        /// </summary>
+        /// <typeparam name="T">Type of asset.</typeparam>
+        /// <param name="path">Asset path.</param>
+        /// <returns>Loaded asset. It is never null.</returns>
+        /// <exception cref="IOException">The asset could not be loaded.</exception>
+        /// <remarks>
+        /// On rare occasions AssetDatabase.CreateAsset() writes a file but does not import it, without any error.
+        /// Then LoadAssetAtPath() returns null, which silently removes the asset from the converted avatar,
+        /// and AddObjectToAsset() crashes the editor.
+        /// </remarks>
+        internal static T LoadOrImportAsset<T>(string path)
+            where T : UnityEngine.Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null)
+            {
+                return asset;
+            }
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset == null)
+            {
+                throw new IOException($"Failed to load the created asset: {path}");
+            }
+            return asset;
+        }
+
+        /// <summary>
+        /// Calls AssetDatabase.CreateAsset() and makes sure that the file is imported.
+        /// </summary>
+        /// <typeparam name="T">Type of asset.</typeparam>
+        /// <param name="asset">Asset to save.</param>
+        /// <param name="path">Path of a new file.</param>
+        /// <param name="hasUnsavedReferences">Whether the asset can refer to objects which are not saved yet.</param>
+        /// <returns>Created asset.</returns>
+        private static T CreateImportedAsset<T>(T asset, string path, bool hasUnsavedReferences)
+            where T : UnityEngine.Object
+        {
+            // Importing the file later can replace the object with the content of the file, which lacks references to unsaved objects.
+            var name = asset.name;
+            var backup = hasUnsavedReferences ? UnityEngine.Object.Instantiate(asset) : null;
+            try
+            {
+                AssetDatabase.CreateAsset(asset, path);
+                if (AssetDatabase.LoadAssetAtPath<T>(path) != null)
+                {
+                    return asset;
+                }
+
+                var importedAsset = LoadOrImportAsset<T>(path);
+                if (backup != null)
+                {
+                    EditorUtility.CopySerialized(backup, importedAsset);
+                    importedAsset.name = name;
+                    EditorUtility.SetDirty(importedAsset);
+                }
+                return importedAsset;
+            }
+            finally
+            {
+                if (backup != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(backup);
+                }
+            }
         }
 
         /// <summary>

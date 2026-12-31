@@ -168,6 +168,53 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(0.0f, CreateMapping(material).GetRimIntensity());
         }
 
+        /// <summary>
+        /// Only a rim with the Multiply blend mode is not converted, because Toon Standard can only add the rim.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Replace, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="expected">Expected use of the rim.</param>
+        [TestCase(0, true)]
+        [TestCase(1, true)]
+        [TestCase(2, true)]
+        [TestCase(3, false)]
+        public void GetUseRimLighting_BlendMode_SkipsMultiply(int blendMode, bool expected)
+        {
+            using var material = CreateMaterial("Rim");
+            material.Object.SetFloat("_RimBlendMode", blendMode);
+
+            Assert.AreEqual(expected, CreateMapping(material).GetUseRimLighting());
+        }
+
+        /// <summary>
+        /// The 2nd rim is converted when the 1st rim is multiplied.
+        /// </summary>
+        [Test]
+        public void GetUseRimLighting_MultiplyInFirstSlot_UsesSecondSlot()
+        {
+            using var material = CreateMaterial("Rim");
+            material.Object.SetFloat("_RimBlendMode", 3);
+            material.Object.SetFloat("_EnableRim2Lighting", 1);
+            material.Object.SetFloat("_Rim2Style", 2);
+            material.Object.SetColor("_Rim2Color", Color.red);
+
+            var mapping = CreateMapping(material);
+            Assert.IsTrue(mapping.GetUseRimLighting());
+            Assert.AreEqual(Color.red, mapping.GetRimColor());
+        }
+
+        /// <summary>
+        /// The other rim styles have no blend mode, so a value left in the material is ignored.
+        /// </summary>
+        [Test]
+        public void GetUseRimLighting_OtherStyle_IgnoresBlendMode()
+        {
+            using var material = CreateMaterial("Rim");
+            material.Object.SetFloat("_RimStyle", 0);
+            material.Object.SetFloat("_RimBlendMode", 3);
+
+            Assert.IsTrue(CreateMapping(material).GetUseRimLighting());
+        }
+
         private static DisposableObject<Material> CreateMaterial(string slot)
         {
             var shader = Shader.Find(PoiyomiRimShader);

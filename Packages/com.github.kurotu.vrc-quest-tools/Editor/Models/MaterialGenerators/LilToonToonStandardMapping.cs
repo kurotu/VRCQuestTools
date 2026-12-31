@@ -186,7 +186,7 @@ namespace KRT.VRCQuestTools.Models
                 }
             }
 
-            if (lilMaterial.UseRimLight && Settings.useRimLighting)
+            if (GetUseRimLighting() && Settings.useRimLighting)
             {
                 newMaterial.UseRimLighting = true;
                 newMaterial.RimColor = GetRimColor();
@@ -692,7 +692,8 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override bool GetUseRimLighting()
         {
-            return lilMaterial.UseRimLight;
+            // Toon Standard can only add the rim, so a rim which darkens the edge would light it up instead.
+            return lilMaterial.UseRimLight && !lilMaterial.IsRimLightMultiplicative;
         }
 
         /// <inheritdoc/>

@@ -166,5 +166,40 @@ namespace KRT.VRCQuestTools.Utils
 
             AssetDatabase.DeleteAsset(path);
         }
+
+        /// <summary>
+        /// An asset file which Unity has not imported must be imported when it is loaded.
+        /// </summary>
+        [Test]
+        public void LoadOrImportAsset_FileNotImported_ImportsFile()
+        {
+            var sourcePath = $"Assets/test_tmp_{GUID.Generate()}.mat";
+            var path = $"Assets/test_tmp_{GUID.Generate()}.mat";
+            try
+            {
+                AssetDatabase.CreateAsset(new Material(Shader.Find("Standard")) { color = Color.red }, sourcePath);
+                System.IO.File.Copy(sourcePath, path);
+                Assert.IsNull(AssetDatabase.LoadAssetAtPath<Material>(path), "The file should not be imported yet.");
+
+                var material = AssetUtility.LoadOrImportAsset<Material>(path);
+
+                Assert.AreEqual(path, AssetDatabase.GetAssetPath(material));
+                Assert.AreEqual(Color.red, material.color);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(sourcePath);
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        /// <summary>
+        /// Null must not be returned for an asset which cannot be loaded, because callers would lose the asset silently.
+        /// </summary>
+        [Test]
+        public void LoadOrImportAsset_FileNotFound_Throws()
+        {
+            Assert.Throws<System.IO.IOException>(() => AssetUtility.LoadOrImportAsset<Material>($"Assets/test_tmp_{GUID.Generate()}.mat"));
+        }
     }
 }
