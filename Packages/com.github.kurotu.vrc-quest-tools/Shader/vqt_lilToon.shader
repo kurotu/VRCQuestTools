@@ -181,7 +181,9 @@
             float4 emissionRGB(fixed4 emiColor, float4 emi, float emiBlend, float4 emiMask, float3 albedo, float mainStrength) {
                 float4 ret = emi * emiColor * emiMask;
                 // The alpha of the main texture does not weaken the emission in lilToon.
-                ret.rgb = lerp(ret.rgb, ret.rgb * albedo, mainStrength) * emiBlend;
+                ret.rgb = lerp(ret.rgb, ret.rgb * albedo, mainStrength);
+                // The blend is how much the layer covers what is below it, so it must not darken the color.
+                ret.a *= emiBlend;
                 return ret;
             }
 

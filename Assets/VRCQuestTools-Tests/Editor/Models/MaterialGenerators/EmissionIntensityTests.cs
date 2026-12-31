@@ -164,6 +164,91 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the blend of an emission layer is how much the layer covers what is below it, in every blend mode.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: normal, 1: add, 2: screen, 3: multiply).</param>
+        /// <param name="blend">Blend of the layer.</param>
+        [Test]
+        public void LilToon_EmissionBlend(
+            [Values(0, 1, 2, 3)] int blendMode,
+            [Values(0.0f, 0.5f, 1.0f)] float blend)
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var below = new Color(0.6f, 0.4f, 0.1f, 1.0f);
+            var color = new Color(0.1f, 0.5f, 0.3f, 1.0f);
+            var blendedColors = new[] { color, below + color, below + color - (below * color), below * color };
+            var expected = Color.Lerp(below, blendedColors[blendMode], blend);
+            var toonLit = new ToonLitConvertSettings { generateQuestTextures = true, mainTextureBrightness = 1.0f };
+
+            // The 1st emission covers the main color. Only Toon Lit can represent it, because the others add the emission.
+            var source = CreateLilToon(color, null);
+            source.mainTexture = CreateTexture(below.gamma);
+            source.SetFloat("_EmissionBlendMode", blendMode);
+            source.SetFloat("_EmissionBlend", blend);
+            AssertEmission(expected, SampleLinear(Convert(source, toonLit).mainTexture), "1st, Toon Lit");
+
+            // The 2nd emission covers the 1st emission.
+            source = CreateLilToon(below, null);
+            source.color = Color.black;
+            source.SetFloat("_UseEmission2nd", 1);
+            source.SetColor("_Emission2ndColor", color);
+            source.SetFloat("_Emission2ndBlendMode", blendMode);
+            source.SetFloat("_Emission2ndBlend", blend);
+            source.SetFloat("_Emission2ndMainStrength", 0.0f);
+            AssertEmission(expected, SampleLinear(Convert(source, toonLit).mainTexture), "2nd, Toon Lit");
+            AssertEmission(expected, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(true))), "2nd, Toon Standard");
+            AssertEmission(expected, GetStandardLiteEmission(Convert(source, new StandardLiteConvertSettings())), "2nd, Standard Lite");
+        }
+
+        /// <summary>
+        /// Test that an emission layer which multiplies the main color does not glow.
+        /// </summary>
+        /// <param name="layer">Name of the emission layer in the shader properties.</param>
+        /// <param name="generateTextures">Whether to generate textures.</param>
+        [Test]
+        public void LilToon_MultiplyEmissionDoesNotGlow(
+            [Values("Emission", "Emission2nd")] string layer,
+            [Values] bool generateTextures)
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var mainColor = new Color(0.6f, 0.4f, 0.1f, 1.0f);
+            var color = new Color(0.1f, 0.5f, 0.3f, 1.0f);
+            var source = CreateLilToon(Color.black, null);
+            source.mainTexture = CreateTexture(mainColor.gamma);
+            source.SetFloat("_UseEmission", 0);
+            source.SetFloat($"_Use{layer}", 1);
+            source.SetColor($"_{layer}Color", color);
+            source.SetFloat($"_{layer}BlendMode", 3);
+            source.SetFloat($"_{layer}MainStrength", 0.0f);
+
+            AssertEmission(Color.black, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(generateTextures))), "Toon Standard");
+
+            var standardLite = Convert(source, new StandardLiteConvertSettings { generateQuestTextures = generateTextures });
+            Assert.IsFalse(new StandardLiteMaterialWrapper(standardLite).Emission);
+            if (generateTextures)
+            {
+                AssertEmission(mainColor * color, SampleLinear(standardLite.mainTexture), "Standard Lite main texture");
+            }
+        }
+
+        /// <summary>
+        /// Test that the 2nd emission is used without texture generation when the 1st emission does not glow.
+        /// </summary>
+        [Test]
+        public void LilToon_NoTextureGeneration_SkipsMultiplyEmission()
+        {
+            IgnoreIfLilToonIsUnavailable();
+            var color2nd = new Color(0.1f, 0.5f, 0.3f, 1.0f);
+            var source = CreateLilToon(Color.white, null);
+            source.SetFloat("_EmissionBlendMode", 3);
+            source.SetFloat("_UseEmission2nd", 1);
+            source.SetColor("_Emission2ndColor", color2nd);
+            source.SetFloat("_Emission2ndMainStrength", 0.0f);
+
+            AssertEmission(color2nd, GetToonStandardEmission(Convert(source, CreateToonStandardSettings(false))));
+        }
+
+        /// <summary>
         /// Test that the alpha of the main texture does not weaken an emission which multiplies the main color.
         /// </summary>
         /// <param name="layer">Name of the emission layer in the shader properties.</param>

@@ -15,8 +15,13 @@ namespace KRT.VRCQuestTools.Models.Unity
     /// </content>
     internal partial class LilToonMaterial : IEmissionSource
     {
+        /// <summary>
+        /// Value of the emission blend mode properties which multiplies what is below the layer.
+        /// </summary>
+        private const int EmissionBlendModeMultiply = 3;
+
         /// <inheritdoc/>
-        bool IEmissionSource.UseEmission => UseEmission || UseEmission2nd;
+        bool IEmissionSource.UseEmission => EmitsLight1st || EmitsLight2nd;
 
         /// <inheritdoc/>
         bool IEmissionSource.UseEmissionMap
@@ -85,8 +90,8 @@ namespace KRT.VRCQuestTools.Models.Unity
         {
             get
             {
-                // The maps, the masks and the alpha only darken the layers, and no blend mode exceeds the sum of the layers unless
-                // the sum already exceeds the intensity which any target can represent.
+                // The maps, the masks and the alpha only darken the layers, and no blend mode noticeably exceeds the sum of the
+                // layers unless the sum already exceeds the intensity which any target can represent.
                 var sum = Color.black;
                 if (UseEmission)
                 {
@@ -102,6 +107,18 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         /// <inheritdoc/>
         TextureUV IEmissionSource.EmissionMapUV => TextureUV.MeshUV0Identity;
+
+        /// <summary>
+        /// Gets a value indicating whether the 1st emission is enabled and emits light by itself. A layer which multiplies what
+        /// is below it only darkens it.
+        /// </summary>
+        internal bool EmitsLight1st => UseEmission && Mathf.RoundToInt(Material.GetFloat("_EmissionBlendMode")) != EmissionBlendModeMultiply;
+
+        /// <summary>
+        /// Gets a value indicating whether the 2nd emission is enabled and emits light by itself. A layer which multiplies what
+        /// is below it only darkens it.
+        /// </summary>
+        internal bool EmitsLight2nd => UseEmission2nd && Mathf.RoundToInt(Material.GetFloat("_Emission2ndBlendMode")) != EmissionBlendModeMultiply;
 
         /// <summary>
         /// Gets a value indicating whether an enabled emission layer multiplies the main color.
