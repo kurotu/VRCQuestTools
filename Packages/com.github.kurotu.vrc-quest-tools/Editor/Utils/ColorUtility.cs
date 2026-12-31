@@ -19,26 +19,6 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Converts HDR color to LDR color.
-        /// </summary>
-        /// <param name="color">HDR color.</param>
-        /// <returns>Converted LDR color if the color is HDR.</returns>
-        internal static Color HdrToLdr(Color color)
-        {
-            var maxColorComponent = color.maxColorComponent;
-            if (maxColorComponent > 1.0f)
-            {
-                var ldr = color / maxColorComponent;
-                ldr.a = color.a; // Preserve alpha
-                ldr.r = Mathf.Pow(ldr.r, 1.0f / 2.2f);
-                ldr.g = Mathf.Pow(ldr.g, 1.0f / 2.2f);
-                ldr.b = Mathf.Pow(ldr.b, 1.0f / 2.2f);
-                return ldr;
-            }
-            return color;
-        }
-
-        /// <summary>
         /// Gets a color property as the linear value which Unity passes to the shader.
         /// The value can exceed 1. The alpha is not converted.
         /// </summary>
