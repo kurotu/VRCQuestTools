@@ -418,9 +418,12 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <summary>
         /// Gets how much an additive matcap hides the base color (0-1) without the mask texture.
         /// The base color has to be darkened by this amount before the matcap is added.
+        /// The alpha of the matcap texture depends on the view, so its average is used.
         /// </summary>
         internal float MatcapBaseColorReplacement
-            => UseMatcap && !IsMatcapMultiplicative && !IsMatcapReplaceMultiplicative ? Mathf.Clamp01(MatcapReplace) * MatcapAlpha : 0.0f;
+            => UseMatcap && !IsMatcapMultiplicative && !IsMatcapReplaceMultiplicative
+                ? Mathf.Clamp01(MatcapReplace) * MatcapAlpha * TextureUtility.GetMatcapAverageAlpha(MatcapTexture)
+                : 0.0f;
 
         /// <summary>
         /// Gets the index of the active rim lighting slot, or -1 when no rim is enabled.

@@ -177,16 +177,12 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
                 (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
                 newMaterial.MatcapStrength = GetMatcapMaskStrength();
-                switch (lilMaterial.MatCapBlendingMode)
+                newMaterial.MatcapType = GetMapcapType();
+
+                // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
+                if (!GetUseMatcapMask())
                 {
-                    case LilToonMaterial.MatCapBlendMode.Normal:
-                    case LilToonMaterial.MatCapBlendMode.Add:
-                    case LilToonMaterial.MatCapBlendMode.Screen:
-                        newMaterial.MatcapType = ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
-                        break;
-                    case LilToonMaterial.MatCapBlendMode.Multiply:
-                        newMaterial.MatcapType = ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative;
-                        break;
+                    newMaterial.MainColor = DarkenReplacedMainColor(newMaterial.MainColor);
                 }
             }
 
@@ -313,12 +309,12 @@ namespace KRT.VRCQuestTools.Models
         internal override AsyncCallbackRequest GenerateMatcap(Action<Texture2D> completion)
         {
             var color = lilMaterial.MatCapColor;
-            if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Add || lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Screen)
+            if (!lilMaterial.IsMatCapMultiplicative)
             {
                 color = DarkenMatcapByAlbedoMix(color, lilMaterial.MatCapMainStrength);
             }
 
-            return BakeMatcap(lilMaterial.MatCapTex, color, completion);
+            return BakeMatcap(lilMaterial.MatCapTex, color, lilMaterial.IsMatCapMultiplicative, completion);
         }
 
         /// <inheritdoc/>
@@ -550,30 +546,18 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetMainColor()
         {
-            if (Settings.useMatcap && lilMaterial.UseMatCap && lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
-            {
-                if (!((IAlbedoSource)lilMaterial).RequiresAlbedoTexture(ToonStandardGenerator.CreateAlbedoBakeRequest(Settings)))
-                {
-                    return Color.black;
-                }
-            }
-            return lilMaterial.Material.color;
+            // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
+            return Settings.useMatcap
+                ? DarkenReplacedMainColor(lilMaterial.Material.color)
+                : lilMaterial.Material.color;
         }
 
         /// <inheritdoc/>
         internal override ToonStandardMaterialWrapper.MatcapTypeMode GetMapcapType()
         {
-            switch (lilMaterial.MatCapBlendingMode)
-            {
-                case LilToonMaterial.MatCapBlendMode.Normal:
-                case LilToonMaterial.MatCapBlendMode.Add:
-                case LilToonMaterial.MatCapBlendMode.Screen:
-                    return ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
-                case LilToonMaterial.MatCapBlendMode.Multiply:
-                    return ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative;
-                default:
-                    throw new ArgumentOutOfRangeException();
-            }
+            return lilMaterial.IsMatCapMultiplicative
+                ? ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative
+                : ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
         }
 
         /// <inheritdoc/>
@@ -587,7 +571,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetMatcapMaskStrength()
         {
-            return lilMaterial.MatCapBlend * lilMaterial.MatCapColor.a;
+            return lilMaterial.MatCapStrength;
         }
 
         /// <inheritdoc/>
@@ -736,6 +720,17 @@ namespace KRT.VRCQuestTools.Models
                 SpecularBorder = lilMaterial.SpecularBorder,
                 SpecularBlur = lilMaterial.SpecularBlur,
             };
+        }
+
+        /// <summary>
+        /// Darkens the main color where the matcap replaces it, because Toon Standard adds the matcap to it.
+        /// </summary>
+        /// <param name="mainColor">Main color in sRGB.</param>
+        /// <returns>Main color in sRGB.</returns>
+        private Color DarkenReplacedMainColor(Color mainColor)
+        {
+            var replacement = lilMaterial.MatCapMainColorReplacement;
+            return replacement > 0.0f ? ScaleRGB(mainColor.linear, 1.0f - replacement).gamma : mainColor;
         }
 
         /// <summary>

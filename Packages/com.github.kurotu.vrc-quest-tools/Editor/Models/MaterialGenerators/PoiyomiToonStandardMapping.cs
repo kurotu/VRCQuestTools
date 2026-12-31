@@ -312,7 +312,7 @@ namespace KRT.VRCQuestTools.Models
                 color = DarkenMatcapByAlbedoMix(color, poiyomiMaterial.MatcapAlbedoMix);
             }
 
-            return BakeMatcap(poiyomiMaterial.MatcapTexture, color, completion);
+            return BakeMatcap(poiyomiMaterial.MatcapTexture, color, poiyomiMaterial.IsMatcapMultiplicative, completion);
         }
 
         /// <inheritdoc/>

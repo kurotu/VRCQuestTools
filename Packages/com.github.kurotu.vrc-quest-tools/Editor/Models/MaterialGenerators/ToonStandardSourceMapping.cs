@@ -405,17 +405,20 @@ namespace KRT.VRCQuestTools.Models
 
         /// <summary>
         /// Bakes a matcap texture multiplied by a color. Each pixel is clamped to 1.
+        /// Toon Standard ignores the alpha of the matcap, so transparent pixels are changed to the color which has no effect.
         /// </summary>
         /// <param name="matcap">Matcap texture of the source. Null is treated as white.</param>
         /// <param name="linearColor">Linear color to multiply. The alpha is ignored.</param>
+        /// <param name="multiplicative">Whether the matcap multiplies the albedo, rather than being added to it.</param>
         /// <param name="completion">Completion action.</param>
         /// <returns>Request to wait.</returns>
-        protected AsyncCallbackRequest BakeMatcap(Texture matcap, Color linearColor, Action<Texture2D> completion)
+        protected AsyncCallbackRequest BakeMatcap(Texture matcap, Color linearColor, bool multiplicative, Action<Texture2D> completion)
         {
             var mat = new Material(Shader.Find("Hidden/VRCQuestTools/Multiply"));
             mat.SetTexture("_Texture0", matcap);
             linearColor.a = 1.0f;
             Utils.ColorUtility.SetLinearColor(mat, "_Texture0Color", linearColor);
+            mat.SetColor("_BackgroundColor", multiplicative ? Color.white : Color.black);
 
             var matcapWidth = matcap ? matcap.width : 4;
             var matcapHeight = matcap ? matcap.height : 4;

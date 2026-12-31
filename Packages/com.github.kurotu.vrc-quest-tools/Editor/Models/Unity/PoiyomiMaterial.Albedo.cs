@@ -93,20 +93,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             baker.SetVector("_VQT_MainTexUV", new Vector4(mainScale.x, mainScale.y, mainOffset.x, mainOffset.y));
         }
 
-        private static Texture2D CreateWhiteTexture(int width, int height)
-        {
-            var pixels = new Color32[width * height];
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                pixels[i] = new Color32(255, 255, 255, 255);
-            }
-
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            return texture;
-        }
-
         private bool UsesMatcapMaskForAlbedo(AlbedoBakeRequest request)
         {
             return request.TargetRendersMatcap && MatcapMask != null && MatcapBaseColorReplacement > 0.0f;

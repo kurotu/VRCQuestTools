@@ -199,5 +199,25 @@ namespace KRT.VRCQuestTools.Models.Unity
         protected virtual void SetAlbedoBakeProperties(Material baker, AlbedoBakeRequest request)
         {
         }
+
+        /// <summary>
+        /// Creates a white texture which stands in for a missing main texture, so that the albedo is baked in the given size.
+        /// </summary>
+        /// <param name="width">Width.</param>
+        /// <param name="height">Height.</param>
+        /// <returns>White texture. The caller has to destroy it.</returns>
+        protected static Texture2D CreateWhiteTexture(int width, int height)
+        {
+            var pixels = new Color32[width * height];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = new Color32(255, 255, 255, 255);
+            }
+
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
+        }
     }
 }

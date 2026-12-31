@@ -257,6 +257,21 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that a transparent matcap texture weakens the matcap and leaves the base color.
+        /// </summary>
+        [Test]
+        public void Replace_TransparentTexture_LeavesBaseColor()
+        {
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetTexture("_Matcap", CreateSolidTexture(new Color(1.0f, 1.0f, 1.0f, 0.25f)));
+
+            var result = Convert();
+
+            AssertColor(new Color(0.25f, 0.25f, 0.25f), SamplePixel(result.Matcap, 0.5f), "Matcap");
+            AssertColor(new Color(0.75f, 0.75f, 0.75f), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
         /// Test that a matcap with an inverted mask is dropped without texture generation.
         /// </summary>
         [Test]
