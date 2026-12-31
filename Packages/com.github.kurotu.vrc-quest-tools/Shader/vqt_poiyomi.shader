@@ -29,6 +29,11 @@
         _Shadow3rdColor ("Shadow 3rd Color", Color) = (0, 0, 0, 0)
         _Shadow3rdBorder ("Shadow 3rd Border", Range(0, 1)) = 0.5
         _Shadow3rdBlur ("Shadow 3rd Blur", Range(0, 1)) = 0.1
+        _ShadowBorderColor ("Shadow Border Color", Color) = (1, 0, 0, 1)
+        _ShadowBorderRange ("Shadow Border Range", Range(0, 1)) = 0
+        [Enum(Strength, 0, Flat, 1)] _ShadowMaskType ("Shadow Map Type", Int) = 0
+        _ShadowStrengthMask ("Shadow Strength Mask", 2D) = "white" { }
+        [ToggleUI] _LightingMulitlayerNonLinear ("Non Linear Lightmap", Float) = 1
 
         // _LightingMode == 2
         // apply realistic and tint
@@ -123,6 +128,7 @@
             #include "UnityCG.cginc"
             #include "UnityStandardUtils.cginc"
             #include "cginc/vqt_common.cginc"
+            #include "cginc/vqt_poiyomi_shadow.cginc"
 
             struct appdata
             {
@@ -155,18 +161,14 @@
             sampler2D _ShadowColorTex;
             float4 _ShadowColorTex_ST;
             float4 _ShadowColor;
-            float _ShadowBorder;
-            float _ShadowBlur;
             sampler2D _Shadow2ndColorTex;
             float4 _Shadow2ndColorTex_ST;
             float4 _Shadow2ndColor;
-            float _Shadow2ndBorder;
-            float _Shadow2ndBlur;
             sampler2D _Shadow3rdColorTex;
             float4 _Shadow3rdColorTex_ST;
             float4 _Shadow3rdColor;
-            float _Shadow3rdBorder;
-            float _Shadow3rdBlur;
+            float _ShadowMaskType;
+            UNITY_DECLARE_TEX2D_NOSAMPLER(_ShadowStrengthMask); // Direct3D 11 allows only 16 samplers.
 
             float3 _1st_ShadeColor;
             sampler2D _1st_ShadeMap;
@@ -235,38 +237,23 @@
               return tex2D(tex, newUV);
             }
 
+            float4 poiShadowLayerColor(sampler2D tex, float2 uv, float4 color) {
+                // The color texture is transparent when it is not set.
+                float4 shadowTex = tex2D(tex, uv);
+                return float4(lerp(float3(1, 1, 1), shadowTex.rgb, shadowTex.a) * color.rgb, color.a);
+            }
+
             float4 poiMultiLayerMath(float4 baseColor, float2 uv, float light) {
-                float4 shadow = 1;
-                float shadow1BorderMax = _ShadowBorder + _ShadowBlur / 2;
-                float shadow1BorderMin = _ShadowBorder - _ShadowBlur / 2;
-                if (light > shadow1BorderMax) {
-                    return baseColor;
-                }
-
-                if (_ShadowColor.a > 0) {
-                    float4 shadowTex = tex2D(_ShadowColorTex, uv);
-                    float3 color = _ShadowColor.rgb * shadowTex.rgb;
-                    shadow.rgb = lerp(color, shadow.rgb, saturate((light - shadow1BorderMin) / _ShadowBlur));
-                }
-
-                if (_Shadow2ndColor.a > 0) {
-                    float shadow2BorderMax = _Shadow2ndBorder + _Shadow2ndBlur / 2;
-                    float shadow2BorderMin = _Shadow2ndBorder - _Shadow2ndBlur / 2;
-                    float4 shadowTex = tex2D(_Shadow2ndColorTex, uv);
-                    float3 color = _Shadow2ndColor.rgb * shadowTex.rgb;
-                    shadow.rgb = lerp(color, shadow.rgb, saturate((light - shadow2BorderMin) / _Shadow2ndBlur));
-                }
-
-                if (_Shadow3rdColor.a > 0) {
-                    float shadow3BorderMax = _Shadow3rdBorder + _Shadow3rdBlur / 2;
-                    float shadow3BorderMin = _Shadow3rdBorder - _Shadow3rdBlur / 2;
-                    float4 shadowTex = tex2D(_Shadow3rdColorTex, uv);
-                    float3 color = _Shadow3rdColor.rgb * shadowTex.rgb;
-                    shadow.rgb = lerp(color, shadow.rgb, saturate((light - shadow3BorderMin) / _Shadow3rdBlur));
+                float4 color1 = poiShadowLayerColor(_ShadowColorTex, uv, _ShadowColor);
+                float4 color2 = poiShadowLayerColor(_Shadow2ndColorTex, uv, _Shadow2ndColor);
+                float4 color3 = poiShadowLayerColor(_Shadow3rdColorTex, uv, _Shadow3rdColor);
+                float strength = _ShadowStrength;
+                if (_ShadowMaskType == 0) {
+                    strength *= UNITY_SAMPLE_TEX2D_SAMPLER(_ShadowStrengthMask, _MainTex, uv).r;
                 }
 
                 float4 result = baseColor;
-                result.rgb *= shadow.rgb;
+                result.rgb *= vqt_poiMultilayerShadow(light, color1, color2, color3, strength);
                 return result;
             }
 

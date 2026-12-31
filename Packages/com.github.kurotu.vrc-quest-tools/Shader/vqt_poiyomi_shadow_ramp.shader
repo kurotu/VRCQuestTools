@@ -23,6 +23,9 @@ Shader "Hidden/VRCQuestTools/Poiyomi/ShadowRamp"
         _Shadow3rdColor("Shadow 3rd Color", Color) = (0, 0, 0, 0)
         _Shadow3rdBorder("Shadow 3rd Border", Range(0, 1)) = 0.25
         _Shadow3rdBlur("Shadow 3rd Blur", Range(0, 1)) = 0.1
+        _ShadowBorderColor("Shadow Border Color", Color) = (1, 0, 0, 1)
+        _ShadowBorderRange("Shadow Border Range", Range(0, 1)) = 0
+        _LightingMulitlayerNonLinear("Non Linear Lightmap", Float) = 1
 
         // Mode 4 - ShadeMap (texture sampling omitted; pure color values used for ramp)
         _1st_ShadeColor("1st Shade Color", Color) = (1, 1, 1)
@@ -47,6 +50,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/ShadowRamp"
             #pragma fragment frag
 
             #include "UnityCG.cginc"
+            #include "cginc/vqt_poiyomi_shadow.cginc"
 
             struct appdata
             {
@@ -68,14 +72,8 @@ Shader "Hidden/VRCQuestTools/Poiyomi/ShadowRamp"
             float _ShadowOffset;
 
             float4 _ShadowColor;
-            float _ShadowBorder;
-            float _ShadowBlur;
             float4 _Shadow2ndColor;
-            float _Shadow2ndBorder;
-            float _Shadow2ndBlur;
             float4 _Shadow3rdColor;
-            float _Shadow3rdBorder;
-            float _Shadow3rdBlur;
 
             float3 _1st_ShadeColor;
             float3 _2nd_ShadeColor;
@@ -111,32 +109,8 @@ Shader "Hidden/VRCQuestTools/Poiyomi/ShadowRamp"
                     }
                     else if (_LightingMode < 1.5)
                     {
-                        // Mode 1: Multilayer Math
-                        float3 shadow = float3(1, 1, 1);
-
-                        float s1Max = _ShadowBorder + _ShadowBlur / 2;
-                        float s1Min = _ShadowBorder - _ShadowBlur / 2;
-                        if (light < s1Max && _ShadowColor.a > 0)
-                        {
-                            float blend = saturate((light - s1Min) / max(_ShadowBlur, 0.0001));
-                            shadow = lerp(_ShadowColor.rgb, shadow, blend);
-                        }
-
-                        if (_Shadow2ndColor.a > 0)
-                        {
-                            float b2Min = _Shadow2ndBorder - _Shadow2ndBlur / 2;
-                            float blend2 = saturate((light - b2Min) / max(_Shadow2ndBlur, 0.0001));
-                            shadow = lerp(_Shadow2ndColor.rgb, shadow, blend2);
-                        }
-
-                        if (_Shadow3rdColor.a > 0)
-                        {
-                            float b3Min = _Shadow3rdBorder - _Shadow3rdBlur / 2;
-                            float blend3 = saturate((light - b3Min) / max(_Shadow3rdBlur, 0.0001));
-                            shadow = lerp(_Shadow3rdColor.rgb, shadow, blend3);
-                        }
-
-                        shadowTint = lerp(float3(1, 1, 1), shadow, _ShadowStrength);
+                        // Mode 1: Multilayer Math (textures are not sampled because the ramp has no UV of the mesh)
+                        shadowTint = vqt_poiMultilayerShadow(light, _ShadowColor, _Shadow2ndColor, _Shadow3rdColor, _ShadowStrength);
                     }
                     else if (_LightingMode < 4.5)
                     {
