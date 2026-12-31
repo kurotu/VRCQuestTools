@@ -241,24 +241,6 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <param name="m">This material wrapper.</param>
         public static implicit operator Material(StandardLiteMaterialWrapper m) => m.material;
 
-        /// <summary>
-        /// Converts a color whose components are in linear space to the value to assign to a material color
-        /// property, which Unity linearizes before passing to the shader when the project uses linear color space.
-        /// </summary>
-        /// <param name="linear">Color in linear space.</param>
-        /// <returns>Color to assign to a material property.</returns>
-        internal static Color ToMaterialColor(Color linear)
-        {
-            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
-            {
-                var a = linear.a;
-                var c = linear.gamma;
-                c.a = a;
-                return c;
-            }
-            return linear;
-        }
-
         private void SetKeyword(string keyword, bool enabled)
         {
             if (enabled)

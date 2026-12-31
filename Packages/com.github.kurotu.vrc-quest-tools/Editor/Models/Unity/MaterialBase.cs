@@ -132,6 +132,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             {
                 baker.Object.parent = null;
                 baker.Object.shader = AlbedoBakeShader;
+                Utils.ColorUtility.CopyLinearColors(Material, baker.Object);
                 baker.Object.SetFloat("_VQT_MainTexBrightness", request.Brightness);
                 baker.Object.SetFloat("_VQT_GenerateShadow", request.ShadeFromNormalMap ? 1 : 0);
                 SetAlbedoBakeProperties(baker.Object, request);

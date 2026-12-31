@@ -183,13 +183,13 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Gets the material color of a constant emission. Standard Lite has no emission strength, so it is folded into the color in linear space.
+        /// Gets the material color of a constant emission. Standard Lite has no emission strength, so it is folded into the color, and emission brighter than 1 is darkened to it.
         /// </summary>
         private static Color GetConstantEmissionColor(IEmissionSource emissionSource)
         {
-            var linear = emissionSource.EmissionColor.linear * emissionSource.EmissionStrength;
+            var linear = emissionSource.EmissionColor * emissionSource.EmissionStrength;
             linear.a = 1.0f;
-            return StandardLiteMaterialWrapper.ToMaterialColor(linear);
+            return Utils.ColorUtility.LinearToLdr(linear);
         }
 
         /// <summary>
@@ -271,7 +271,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.Emission = true;
                 if (emissionSource.UseEmissionMap)
                 {
-                    Func<Action<Texture2D>, AsyncCallbackRequest> bakeEmission = (compl) => BakeInMainTextureSpace((c) => emissionSource.GenerateEmissionMap(albedoRequest, settings.maxTextureSize, c), emissionSource.EmissionMapUV, mainST, false, compl);
+                    Func<Action<Texture2D>, AsyncCallbackRequest> bakeEmission = (compl) => BakeInMainTextureSpace((c) => emissionSource.GenerateEmissionMap(albedoRequest, settings.maxTextureSize, 1.0f, c), emissionSource.EmissionMapUV, mainST, false, compl);
                     var applyEmission = MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, emissionSource.GetEmissionMapSourceTextures(), (t) => newMaterial.EmissionMap = t);
                     MaterialGeneratorUtility.GenerateTexture(material.Material, settings, "emission", saveTextureAsPng, texturesPath, bakeEmission, applyEmission, emissionSource.GetEmissionMapPlatformOverride(), forEditorPreview).WaitForCompletion();
                     newMaterial.EmissionColor = Color.white;

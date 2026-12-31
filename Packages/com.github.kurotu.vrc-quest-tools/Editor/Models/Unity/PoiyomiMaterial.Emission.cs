@@ -62,10 +62,17 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        float IEmissionSource.EmissionMapIntensity =>
+            GetEnabledEmissionChannels()
+                .Select(i => GetEmissionColorByIndex(i) * GetEmissionStrengthByIndex(i))
+                .Aggregate(Color.black, (sum, color) => sum + color)
+                .maxColorComponent;
+
+        /// <inheritdoc/>
         TextureUV IEmissionSource.EmissionMapUV => TextureUV.MeshUV0Identity;
 
         /// <inheritdoc/>
-        AsyncCallbackRequest IEmissionSource.GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
+        AsyncCallbackRequest IEmissionSource.GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, float whiteIntensity, Action<Texture2D> completion)
         {
             Texture2D main = null;
             ((IAlbedoSource)this).GenerateAlbedo(albedo, (tex) =>
@@ -88,6 +95,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTextureScale("_VQT_AlbedoTex", MainTextureScale);
             bakeMat.SetTextureOffset("_VQT_AlbedoTex", MainTextureOffset);
             SetEmissionBakeProperties(bakeMat);
+            bakeMat.SetFloat("_VQT_WhiteIntensity", whiteIntensity);
 
             var (sourceWidth, sourceHeight) = GetEmissionSourceSize(main);
             var platformOverride = ((IEmissionSource)this).GetEmissionMapPlatformOverride();
@@ -322,13 +330,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             return GetFloatProperty(index == 0 ? "_EmissionMaskInvert" : $"_EmissionMaskInvert{index}") > 0.5f;
         }
 
-        private static Color NormalizeHdrColor(Color color)
-        {
-            color = Utils.ColorUtility.HdrToLdr(color);
-            color.a = Mathf.Min(color.a, 1.0f);
-            return color;
-        }
-
         private static bool IsEmissionChannelTexturized(bool enabled, Texture map, Texture mask, bool baseColorAsMap)
             => enabled && (map != null || mask != null || baseColorAsMap);
 
@@ -351,7 +352,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_EmissionMap", EmissionMap0);
             bakeMat.SetTextureScale("_EmissionMap", EmissionMapTextureScale0);
             bakeMat.SetTextureOffset("_EmissionMap", EmissionMapTextureOffset0);
-            bakeMat.SetColor("_EmissionColor", NormalizeHdrColor(EmissionColor0));
+            Utils.ColorUtility.SetLinearColor(bakeMat, "_EmissionColor", EmissionColor0);
             bakeMat.SetTexture("_EmissionMask", EmissionMask0);
             bakeMat.SetTextureScale("_EmissionMask", EmissionMaskTextureScale0);
             bakeMat.SetTextureOffset("_EmissionMask", EmissionMaskTextureOffset0);
@@ -363,7 +364,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_EmissionMap1", EmissionMap1);
             bakeMat.SetTextureScale("_EmissionMap1", EmissionMapTextureScale1);
             bakeMat.SetTextureOffset("_EmissionMap1", EmissionMapTextureOffset1);
-            bakeMat.SetColor("_EmissionColor1", NormalizeHdrColor(EmissionColor1));
+            Utils.ColorUtility.SetLinearColor(bakeMat, "_EmissionColor1", EmissionColor1);
             bakeMat.SetTexture("_EmissionMask1", EmissionMask1);
             bakeMat.SetTextureScale("_EmissionMask1", EmissionMaskTextureScale1);
             bakeMat.SetTextureOffset("_EmissionMask1", EmissionMaskTextureOffset1);
@@ -375,7 +376,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_EmissionMap2", EmissionMap2);
             bakeMat.SetTextureScale("_EmissionMap2", EmissionMapTextureScale2);
             bakeMat.SetTextureOffset("_EmissionMap2", EmissionMapTextureOffset2);
-            bakeMat.SetColor("_EmissionColor2", NormalizeHdrColor(EmissionColor2));
+            Utils.ColorUtility.SetLinearColor(bakeMat, "_EmissionColor2", EmissionColor2);
             bakeMat.SetTexture("_EmissionMask2", EmissionMask2);
             bakeMat.SetTextureScale("_EmissionMask2", EmissionMaskTextureScale2);
             bakeMat.SetTextureOffset("_EmissionMask2", EmissionMaskTextureOffset2);
@@ -387,7 +388,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTexture("_EmissionMap3", EmissionMap3);
             bakeMat.SetTextureScale("_EmissionMap3", EmissionMapTextureScale3);
             bakeMat.SetTextureOffset("_EmissionMap3", EmissionMapTextureOffset3);
-            bakeMat.SetColor("_EmissionColor3", NormalizeHdrColor(EmissionColor3));
+            Utils.ColorUtility.SetLinearColor(bakeMat, "_EmissionColor3", EmissionColor3);
             bakeMat.SetTexture("_EmissionMask3", EmissionMask3);
             bakeMat.SetTextureScale("_EmissionMask3", EmissionMaskTextureScale3);
             bakeMat.SetTextureOffset("_EmissionMask3", EmissionMaskTextureOffset3);

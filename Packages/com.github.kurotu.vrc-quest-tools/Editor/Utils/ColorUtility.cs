@@ -19,26 +19,6 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Converts HDR color to LDR color.
-        /// </summary>
-        /// <param name="color">HDR color.</param>
-        /// <returns>Converted LDR color if the color is HDR.</returns>
-        internal static Color HdrToLdr(Color color)
-        {
-            var maxColorComponent = color.maxColorComponent;
-            if (maxColorComponent > 1.0f)
-            {
-                var ldr = color / maxColorComponent;
-                ldr.a = color.a; // Preserve alpha
-                ldr.r = Mathf.Pow(ldr.r, 1.0f / 2.2f);
-                ldr.g = Mathf.Pow(ldr.g, 1.0f / 2.2f);
-                ldr.b = Mathf.Pow(ldr.b, 1.0f / 2.2f);
-                return ldr;
-            }
-            return color;
-        }
-
-        /// <summary>
         /// Gets a color property as the linear value which Unity passes to the shader.
         /// The value can exceed 1. The alpha is not converted.
         /// </summary>
@@ -60,6 +40,63 @@ namespace KRT.VRCQuestTools.Utils
         internal static void SetLinearColor(Material material, string propertyName, Color linearColor)
         {
             material.SetColor(propertyName, IsLinearizedByUnity(material.shader, propertyName) ? linearColor.gamma : linearColor);
+        }
+
+        /// <summary>
+        /// Copies the color properties which both materials have, so that the destination shader receives the same linear
+        /// values as the source shader. Assigning another shader to a material keeps the property values, so a color looks
+        /// different when only one of the shaders has the [HDR] attribute.
+        /// </summary>
+        /// <param name="source">Source material.</param>
+        /// <param name="destination">Destination material.</param>
+        internal static void CopyLinearColors(Material source, Material destination)
+        {
+            var shader = destination.shader;
+            for (var i = 0; i < shader.GetPropertyCount(); i++)
+            {
+                if (shader.GetPropertyType(i) != ShaderPropertyType.Color)
+                {
+                    continue;
+                }
+
+                var name = shader.GetPropertyName(i);
+                var sourceIndex = source.shader.FindPropertyIndex(name);
+                if (sourceIndex >= 0 && source.shader.GetPropertyType(sourceIndex) == ShaderPropertyType.Color)
+                {
+                    SetLinearColor(destination, name, GetLinearColor(source, name));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Limits the brightest component of a linear color, keeping the hue.
+        /// </summary>
+        /// <param name="linearColor">Linear color.</param>
+        /// <param name="maxIntensity">Maximum value of the components.</param>
+        /// <returns>Linear color. The alpha is not changed.</returns>
+        internal static Color LimitIntensity(Color linearColor, float maxIntensity)
+        {
+            var intensity = linearColor.maxColorComponent;
+            if (intensity <= maxIntensity)
+            {
+                return linearColor;
+            }
+
+            var limited = linearColor * (maxIntensity / intensity);
+            limited.a = linearColor.a;
+            return limited;
+        }
+
+        /// <summary>
+        /// Converts a linear color to the value of a color property without [HDR], whose components do not exceed 1.
+        /// A brighter color is darkened, keeping the hue. The alpha is not converted.
+        /// </summary>
+        /// <param name="linearColor">Linear color.</param>
+        /// <returns>Color to assign to a material property.</returns>
+        internal static Color LinearToLdr(Color linearColor)
+        {
+            var ldr = LimitIntensity(linearColor, 1.0f);
+            return QualitySettings.activeColorSpace == ColorSpace.Linear ? ldr.gamma : ldr;
         }
 
         /// <summary>

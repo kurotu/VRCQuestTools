@@ -942,9 +942,9 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(emissionMap.Object, resultWrapper.EmissionMap, "The 2nd emission map should be used.");
             AssertVector2(new Vector2(2.0f, 1.0f), resultWrapper.EmissionMapTextureScale, "The 2nd emission map scale should be used.");
             AssertVector2(new Vector2(0.5f, 0.0f), resultWrapper.EmissionMapTextureOffset, "The 2nd emission map offset should be used.");
-            Assert.AreEqual(emission2ndColor.r, resultWrapper.EmissionColor.r, 0.001f, "The 2nd emission color should be used.");
-            Assert.AreEqual(emission2ndColor.g, resultWrapper.EmissionColor.g, 0.001f, "The 2nd emission color should be used.");
-            Assert.AreEqual(emission2ndColor.b, resultWrapper.EmissionColor.b, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.r, resultWrapper.EmissionColor.linear.r, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.g, resultWrapper.EmissionColor.linear.g, 0.001f, "The 2nd emission color should be used.");
+            Assert.AreEqual(emission2ndColor.b, resultWrapper.EmissionColor.linear.b, 0.001f, "The 2nd emission color should be used.");
         }
 
         /// <summary>
@@ -1265,9 +1265,9 @@ namespace KRT.VRCQuestTools.Models
             {
                 Assert.IsNull(resultWrapper.EmissionMap, "A weak main color strength does not use the main texture.");
 
-                // The main color still tints the emission color by the main color strength.
-                var expected = Color.Lerp(Color.white, new Color(1.0f, 0.5f, 0.25f, 1.0f), mainStrength);
-                var color = resultWrapper.EmissionColor;
+                // The main color still tints the emission color by the main color strength, in linear space as lilToon does.
+                var expected = Color.Lerp(Color.white, new Color(1.0f, 0.5f, 0.25f, 1.0f).linear, mainStrength);
+                var color = resultWrapper.EmissionColor.linear;
                 Assert.AreEqual(expected.r, color.r, 1e-3f, "The emission color should be partly tinted by the main color (R).");
                 Assert.AreEqual(expected.g, color.g, 1e-3f, "The emission color should be partly tinted by the main color (G).");
                 Assert.AreEqual(expected.b, color.b, 1e-3f, "The emission color should be partly tinted by the main color (B).");

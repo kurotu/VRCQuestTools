@@ -60,7 +60,7 @@ namespace KRT.VRCQuestTools.Models
             newMaterial.MainTexture = poiyomiMaterial.Material.mainTexture;
             newMaterial.MainTextureScale = poiyomiMaterial.MainTextureScale;
             newMaterial.MainTextureOffset = poiyomiMaterial.MainTextureOffset;
-            newMaterial.MainColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.Material.color);
+            newMaterial.MainColor = Utils.ColorUtility.LinearToLdr(Utils.ColorUtility.GetLinearColor(poiyomiMaterial.Material, "_Color"));
 
             // Vertex color: Poiyomi blends vertex color by amount (_MainVertexColoring Range 0-1),
             // but ToonStandard only has a boolean toggle. Enable when blend > 50%.
@@ -109,8 +109,12 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(emissionChannel);
                 newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(emissionChannel);
                 newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
-                newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.GetEmissionColorByIndex(emissionChannel));
-                newMaterial.EmissionStrength = poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel);
+                var emissionColor = poiyomiMaterial.GetEmissionColorByIndex(emissionChannel);
+                if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(emissionChannel))
+                {
+                    emissionColor *= GetMainColorTint(poiyomiMaterial.Material, 1.0f);
+                }
+                newMaterial.SetEmission(emissionColor, poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel));
                 FillMissingEmissionMap(newMaterial, emissionChannel);
             }
             else
@@ -203,7 +207,7 @@ namespace KRT.VRCQuestTools.Models
             if (GetUseRimLighting() && Settings.useRimLighting)
             {
                 newMaterial.UseRimLighting = true;
-                newMaterial.RimColor = Utils.ColorUtility.HdrToLdr(GetRimColor());
+                newMaterial.RimColor = GetRimColor();
                 newMaterial.RimAlbedoTint = GetRimAlbedoTint();
                 newMaterial.RimIntensity = GetRimIntensity();
                 newMaterial.RimRange = GetRimRange();
@@ -619,12 +623,12 @@ namespace KRT.VRCQuestTools.Models
             if (poiyomiMaterial.RimStyle == 2)
             {
                 // Style 2 (LilToon) uses separate _RimColor property (HDR).
-                color = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.RimColorLilToon);
+                color = Utils.ColorUtility.LinearToLdr(poiyomiMaterial.RimColorLilToon);
             }
             else
             {
                 // Styles 0 and 1 share _RimLightColor.
-                color = poiyomiMaterial.RimLightColor;
+                color = Utils.ColorUtility.LinearToLdr(poiyomiMaterial.RimLightColor);
                 color.a = 1.0f;
             }
 
@@ -663,9 +667,8 @@ namespace KRT.VRCQuestTools.Models
                 case 2:
                 {
                     // LilToon style: mirrors LilToon mapping, modulated by color alpha.
-                    var ldrColor = Utils.ColorUtility.HdrToLdr(poiyomiMaterial.RimColorLilToon);
                     var intensity = GetRimEnvironmental() ? 0.5f * poiyomiMaterial.RimEnableLighting : 0.5f;
-                    return intensity * ldrColor.a;
+                    return intensity * poiyomiMaterial.RimColorLilToon.a;
                 }
 
                 default:
@@ -924,11 +927,11 @@ namespace KRT.VRCQuestTools.Models
         /// <summary>
         /// Gives an emission channel without an emission map the texture which shapes its emission: the mask, which limits
         /// where the channel glows, or else the base color for Base Color as Map. Toon Standard multiplies only one emission
-        /// map, so a channel with an emission map keeps it, and Base Color as Map keeps only the main color then.
+        /// map, so a channel with an emission map keeps it. The caller applies the main color of Base Color as Map to the
+        /// emission color.
         /// </summary>
         private void FillMissingEmissionMap(ToonStandardMaterialWrapper newMaterial, int channel)
         {
-            var baseColorAsMap = poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel);
             if (poiyomiMaterial.GetEmissionMapByIndex(channel) == null)
             {
                 // Poiyomi masks by one component of the mask, while Toon Standard multiplies the whole RGB of the emission
@@ -948,16 +951,10 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.EmissionMap = mask;
                     (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
                 }
-                else if (baseColorAsMap)
+                else if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
                 {
-                    UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset, poiyomiMaterial.Material.color);
-                    return;
+                    UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
                 }
-            }
-
-            if (baseColorAsMap)
-            {
-                newMaterial.EmissionColor *= GetMainColorTint(poiyomiMaterial.Material.color, 1.0f);
             }
         }
 

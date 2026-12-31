@@ -3,6 +3,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
     Properties
     {
         _VQT_AlbedoTex("Albedo Texture", 2D) = "black" {}
+        _VQT_WhiteIntensity("White Intensity", Float) = 1
 
         _UseEmission("Use Emission", Int) = 0
         [HDR]_EmissionColor("Color", Color) = (1,1,1,1)
@@ -52,12 +53,14 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
 
             #include "UnityCG.cginc"
             #include "UnityStandardUtils.cginc"
+            #include "cginc/vqt_common.cginc"
 
             sampler2D _VQT_AlbedoTex;
             float4 _VQT_AlbedoTex_ST;
+            float _VQT_WhiteIntensity;
 
             uint _UseEmission;
-            fixed4 _EmissionColor;
+            float4 _EmissionColor;
             sampler2D _EmissionMap;
             float4 _EmissionMap_ST;
             fixed4 _EmissionMap_ScrollRotate;
@@ -73,7 +76,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
             float _EmissionMainStrength;
 
             uint _UseEmission2nd;
-            fixed4 _Emission2ndColor;
+            float4 _Emission2ndColor;
             sampler2D _Emission2ndMap;
             float4 _Emission2ndMap_ST;
             fixed4 _Emission2ndMap_ScrollRotate;
@@ -96,7 +99,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                 return tex2D(tex, newUV);
             }
 
-            float4 emissionRGB(fixed4 emiColor, float4 emi, float emiBlend, float4 emiMask, float4 albedo, float mainStrength) {
+            float4 emissionRGB(float4 emiColor, float4 emi, float emiBlend, float4 emiMask, float4 albedo, float mainStrength) {
                 float4 emi_tmp = emi * emiColor;
                 float4 ret = lerp(emi_tmp, emi_tmp * albedo, mainStrength) * emiMask;
                 ret.rgb *= emiBlend;
@@ -152,7 +155,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
             fixed4 frag(v2f i) : SV_Target
             {
                 float4 albedo = sampleTex2D(_VQT_AlbedoTex, i.uv_Albedo, 0);
-                fixed4 col = fixed4(0, 0, 0, 1);
+                float4 col = float4(0, 0, 0, 1);
 
                 if (_UseEmission) {
                     float angle;
@@ -186,7 +189,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                     col = compose(col, emi, _Emission2ndBlendMode);
                 }
 
-                return col;
+                return fixed4(vqt_encodeEmission(col.rgb, _VQT_WhiteIntensity), col.a);
             }
             ENDCG
         }
