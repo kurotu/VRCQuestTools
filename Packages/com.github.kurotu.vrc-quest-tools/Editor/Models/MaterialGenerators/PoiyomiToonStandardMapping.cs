@@ -524,7 +524,7 @@ namespace KRT.VRCQuestTools.Models
                     // Takes "Invert Smoothness" into account; the inverted map is baked with the multiplier.
                     return ((IPhysicalSpecularSource)poiyomiMaterial).Smoothness;
                 case SpecularSource.StylizedLilToon:
-                    return poiyomiMaterial.StylizedSmoothness;
+                    return GetLilToonStyleSpecular().GetGlossStrength();
                 case SpecularSource.StylizedUnityChan:
                     // UnityChan toon specular has no PBR smoothness; approximate from highlight size
                     // (larger highlight ≈ rougher ≈ lower gloss).
@@ -612,7 +612,7 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.StylizedLilToon:
-                    return poiyomiMaterial.StylizedReflectance;
+                    return GetLilToonStyleSpecular().GetReflectance();
                 case SpecularSource.StylizedUnityChan:
                     return Mathf.Clamp01(poiyomiMaterial.StylizedSpecularStrength);
                 default:
@@ -725,7 +725,7 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.StylizedLilToon:
-                    return Mathf.Clamp01(1.0f - poiyomiMaterial.StylizedSpecularBlur);
+                    return GetLilToonStyleSpecular().GetSharpness();
                 case SpecularSource.StylizedUnityChan:
                     return Mathf.Clamp01(1.0f - poiyomiMaterial.StylizedSpecularFeather);
                 default:
@@ -806,6 +806,28 @@ namespace KRT.VRCQuestTools.Models
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// Gets the specular of Stylized Reflections in lilToon mode.
+        /// </summary>
+        /// <returns>Specular.</returns>
+        private LilToonStyleSpecular GetLilToonStyleSpecular()
+        {
+            var color = poiyomiMaterial.StylizedReflectionColor;
+            return new LilToonStyleSpecular
+            {
+                Smoothness = poiyomiMaterial.StylizedSmoothness,
+
+                // Poiyomi uses pow(_Reflectance, 2.2).
+                LinearReflectance = Mathf.Pow(poiyomiMaterial.StylizedReflectance, 2.2f),
+                ColorWeight = Utils.ColorUtility.GetRec709Grayscale(color.linear) * color.a,
+                ApplySpecular = poiyomiMaterial.StylizedApplySpecular,
+                ApplyReflection = poiyomiMaterial.StylizedApplyReflection,
+                SpecularToon = poiyomiMaterial.StylizedSpecularToon,
+                SpecularBorder = poiyomiMaterial.StylizedSpecularBorder,
+                SpecularBlur = poiyomiMaterial.StylizedSpecularBlur,
+            };
         }
 
         /// <summary>

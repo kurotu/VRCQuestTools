@@ -395,6 +395,16 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float SpecularBlur => Material.GetFloat("_SpecularBlur");
 
         /// <summary>
+        /// Gets a value indicating whether the specular highlight is toon.
+        /// </summary>
+        internal bool SpecularToon => Material.GetFloat("_SpecularToon") > 0.5f;
+
+        /// <summary>
+        /// Gets the border of the toon specular highlight.
+        /// </summary>
+        internal float SpecularBorder => Material.GetFloat("_SpecularBorder");
+
+        /// <summary>
         /// Gets a value indicating whether to use matcap.
         /// </summary>
         internal bool UseMatCap => Material.GetFloat("_UseMatCap") > 0.5f;

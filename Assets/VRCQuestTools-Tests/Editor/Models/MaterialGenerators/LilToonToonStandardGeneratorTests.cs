@@ -1143,6 +1143,33 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// The toon highlight of lilToon is kept with and without texture generation, also when the reflection color is not white.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [Test]
+        public void GenerateMaterial_ToonHighlightIsKept([Values] bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseReflection", 1);
+            sourceMaterial.Object.SetFloat("_Smoothness", 0.7f);
+            sourceMaterial.Object.SetColor("_ReflectionColor", new Color(0.8f, 0.8f, 0.8f, 1.0f));
+
+            var resultMat = GenerateMaterial(sourceMaterial.Object, generateQuestTextures, useSpecular: true);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var wrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.IsNull(wrapper.GlossMap, "The color should not lower the gloss, which would erase the highlight.");
+            Assert.AreEqual(1.0f, wrapper.Sharpness, 0.001f, "The edge should be sharp.");
+            Assert.AreEqual(0.73f, wrapper.Reflectance, 0.02f);
+            Assert.AreEqual(0.75f, wrapper.GlossStrength, 0.02f);
+        }
+
+        /// <summary>
         /// Test that Metallic/Gloss maps derive their ReflectionColor scalar from the
         /// sRGB-decoded (linear) luminance, not the raw Inspector (gamma) value.
         /// </summary>
@@ -1161,6 +1188,9 @@ namespace KRT.VRCQuestTools.Models
             using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
             sourceMaterial.Object.SetFloat("_UseReflection", 1);
             sourceMaterial.Object.SetColor("_ReflectionColor", reflectionColor);
+
+            // The toon highlight does not bake the color into the gloss map.
+            sourceMaterial.Object.SetFloat("_SpecularToon", 0);
 
             var resultMat = GenerateMaterial(sourceMaterial.Object, true, useSpecular: true);
             using var resultMaterial = DisposableObject.New(resultMat);

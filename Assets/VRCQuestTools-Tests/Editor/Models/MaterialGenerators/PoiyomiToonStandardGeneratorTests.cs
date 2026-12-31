@@ -1004,7 +1004,8 @@ namespace KRT.VRCQuestTools.Models
             sourceMaterial.Object.SetFloat("_StylizedReflectionMode", 1.0f); // lilToon
             sourceMaterial.Object.SetFloat("_Metallic", 0.7f);
             sourceMaterial.Object.SetFloat("_Smoothness", 0.3f);
-            sourceMaterial.Object.SetFloat("_Reflectance", 0.9f);
+            sourceMaterial.Object.SetFloat("_Reflectance", 0.3f);
+            sourceMaterial.Object.SetFloat("_SpecularToon", 0.0f); // Realistic
 
             var settings = new ToonStandardConvertSettings
             {
@@ -1023,7 +1024,7 @@ namespace KRT.VRCQuestTools.Models
             Assert.IsTrue(wrapper.UseSpecular, "Specular should be enabled.");
             Assert.AreEqual(Mathf.Pow(0.7f, 2.2f), wrapper.MetallicStrength, 0.01f, "Metallic should come from Stylized (lilToon) as a linear value, not Mochie.");
             Assert.AreEqual(0.3f, wrapper.GlossStrength, 0.01f, "Gloss should come from Stylized (lilToon), not Mochie.");
-            Assert.AreEqual(0.9f, wrapper.Reflectance, 0.01f, "Reflectance should come from Stylized (lilToon).");
+            Assert.AreEqual(Mathf.Sqrt(Mathf.Pow(0.3f, 2.2f) / 0.16f), wrapper.Reflectance, 0.01f, "Reflectance should come from Stylized (lilToon) with the same f0.");
         }
 
         /// <summary>
