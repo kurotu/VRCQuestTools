@@ -20,6 +20,7 @@ namespace KRT.VRCQuestTools.Models
     internal class LilToonToonStandardMapping : ToonStandardSourceMapping
     {
         private readonly LilToonMaterial lilMaterial;
+        private readonly Lazy<(Color Color, float Intensity)> rimLight;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LilToonToonStandardMapping"/> class.
@@ -31,6 +32,12 @@ namespace KRT.VRCQuestTools.Models
             : base(settings, sharedBlackTexture)
         {
             this.lilMaterial = material;
+            rimLight = new Lazy<(Color Color, float Intensity)>(() =>
+            {
+                var texture = lilMaterial.RimColorTex;
+                var averageTexture = texture != null ? TextureUtility.GetAverageColor(texture, pixel => ScaleRGB(pixel, pixel.a)) : Color.white;
+                return GetLilToonRimLight(lilMaterial.RimLightColor, averageTexture);
+            });
         }
 
         /// <summary>
@@ -177,10 +184,10 @@ namespace KRT.VRCQuestTools.Models
             if (lilMaterial.UseRimLight && Settings.useRimLighting)
             {
                 newMaterial.UseRimLighting = true;
-                newMaterial.RimColor = Utils.ColorUtility.LinearToLdr(lilMaterial.RimLightColor);
-                newMaterial.RimAlbedoTint = lilMaterial.RimMainStrength;
-                newMaterial.RimRange = Mathf.Pow(1.0f - lilMaterial.RimLightBorder, lilMaterial.RimFresnelPower);
-                newMaterial.RimSoftness = lilMaterial.RimLightBlur;
+                newMaterial.RimColor = GetRimColor();
+                newMaterial.RimAlbedoTint = GetRimAlbedoTint();
+                newMaterial.RimRange = GetRimRange();
+                newMaterial.RimSoftness = GetRimSoftness();
                 newMaterial.RimEnvironmental = GetRimEnvironmental();
                 newMaterial.RimIntensity = GetRimIntensity();
             }
@@ -611,37 +618,32 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetRimColor()
         {
-            var color = Utils.ColorUtility.LinearToLdr(lilMaterial.RimLightColor);
-            color.a = 1.0f;
-            return color;
+            return rimLight.Value.Color;
         }
 
         /// <inheritdoc/>
         internal override bool GetRimEnvironmental()
         {
-            return lilMaterial.RimEnableLighting > 0.0f;
+            // Toon Standard cannot apply the lighting partially.
+            return lilMaterial.RimEnableLighting >= 0.5f;
         }
 
         /// <inheritdoc/>
         internal override float GetRimIntensity()
         {
-            var intensity = GetRimEnvironmental()
-                ? 0.5f * lilMaterial.RimEnableLighting
-                : 0.5f;
-            intensity *= lilMaterial.RimLightColor.a;
-            return intensity;
+            return rimLight.Value.Intensity;
         }
 
         /// <inheritdoc/>
         internal override float GetRimRange()
         {
-            return Mathf.Pow(1.0f - lilMaterial.RimLightBorder, lilMaterial.RimFresnelPower);
+            return GetLilToonRimShape(lilMaterial.RimLightBorder, lilMaterial.RimLightBlur, lilMaterial.RimFresnelPower).Range;
         }
 
         /// <inheritdoc/>
         internal override float GetRimSoftness()
         {
-            return lilMaterial.RimLightBlur;
+            return GetLilToonRimShape(lilMaterial.RimLightBorder, lilMaterial.RimLightBlur, lilMaterial.RimFresnelPower).Softness;
         }
 
         /// <inheritdoc/>

@@ -560,6 +560,41 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
+        /// Gets the average color of a texture. The texture is downscaled first, so the average is approximate.
+        /// </summary>
+        /// <param name="texture">Texture. It does not have to be readable.</param>
+        /// <param name="selector">Converts the linear color of each pixel before averaging.</param>
+        /// <returns>Average of the converted colors.</returns>
+        internal static Color GetAverageColor(Texture texture, Func<Color, Color> selector)
+        {
+            const int maxSize = 64;
+            var (width, height) = AspectFitReduction(texture.width, texture.height, maxSize);
+            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var readable = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var prev = RenderTexture.active;
+            try
+            {
+                DownscaleBlit(texture, true, rt);
+                RenderTexture.active = rt;
+                readable.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+
+                var pixels = readable.GetPixels();
+                var sum = Color.clear;
+                foreach (var pixel in pixels)
+                {
+                    sum += selector(pixel.linear);
+                }
+                return sum / pixels.Length;
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(readable);
+            }
+        }
+
+        /// <summary>
         /// Request readback of a render texture.
         /// </summary>
         /// <param name="renderTexture">Render texture to readback.</param>

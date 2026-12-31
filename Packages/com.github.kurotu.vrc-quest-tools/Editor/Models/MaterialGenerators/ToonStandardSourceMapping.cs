@@ -324,6 +324,56 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Splits a lilToon rim light into the color and the intensity of Toon Standard. lilToon adds the color as it is, so
+        /// the intensity is 1 for an opaque color. Toon Standard cannot add more than 1, so a brighter rim is limited to it.
+        /// </summary>
+        /// <param name="linearColor">Linear rim color, whose alpha is the strength. The color can exceed 1.</param>
+        /// <param name="averageTexture">
+        /// Average linear color of the rim texture multiplied by its alpha. Toon Standard has no rim texture, so it is applied
+        /// to the whole rim.
+        /// </param>
+        /// <returns>Rim color in sRGB and rim intensity.</returns>
+        protected static (Color Color, float Intensity) GetLilToonRimLight(Color linearColor, Color averageTexture)
+        {
+            var textureBrightness = averageTexture.maxColorComponent;
+            var tint = textureBrightness > 0.0f ? averageTexture / textureBrightness : Color.white;
+            var color = linearColor * tint;
+            color.a = 1.0f;
+
+            // An HDR color with a low alpha is not brighter than 1 as a whole, so the excess goes to the intensity.
+            var intensity = linearColor.a * textureBrightness * Mathf.Max(1.0f, color.maxColorComponent);
+            return (Utils.ColorUtility.LinearToLdr(color), Mathf.Clamp01(intensity));
+        }
+
+        /// <summary>
+        /// Fits the rim range and softness of Toon Standard to a lilToon rim light.
+        /// </summary>
+        /// <remarks>
+        /// With x = 1 - NdotV, lilToon ramps linearly from border - blur / 2 to border + blur / 2 over pow(x, fresnelPower),
+        /// while Toon Standard uses smoothstep(1 - range - softness, 1 - range + softness, x). Both ramps end at the same x
+        /// and have the same value where lilToon reaches 25%. The start of the lilToon ramp is not used, because it is far
+        /// from where the rim becomes visible when it is close to 0.
+        /// </remarks>
+        /// <param name="border">Border of lilToon.</param>
+        /// <param name="blur">Blur of lilToon.</param>
+        /// <param name="fresnelPower">Fresnel power of lilToon.</param>
+        /// <returns>Rim range and softness.</returns>
+        protected static (float Range, float Softness) GetLilToonRimShape(float border, float blur, float fresnelPower)
+        {
+            const float matchedLevel = 0.25f;
+            const float smoothstepAtMatchedLevel = 0.32635f; // smoothstep(0, 1, 0.32635) = 0.25
+            const float minSoftness = 0.01f; // smoothstep is undefined for 0.
+
+            var power = 1.0f / Mathf.Max(fresnelPower, 0.01f);
+            var rampStart = Mathf.Clamp01(border - (blur * 0.5f));
+            var rampEnd = Mathf.Clamp01(border + (blur * 0.5f));
+            var end = Mathf.Pow(rampEnd, power);
+            var matched = Mathf.Pow(Mathf.Lerp(rampStart, rampEnd, matchedLevel), power);
+            var softness = Mathf.Clamp((end - matched) / (2.0f * (1.0f - smoothstepAtMatchedLevel)), minSoftness, 1.0f);
+            return (Mathf.Clamp01(1.0f - end + softness), softness);
+        }
+
+        /// <summary>
         /// Uses the main texture as the emission map for an untextured emission which is multiplied by the main color,
         /// because Toon Standard multiplies only the emission map and the emission color.
         /// </summary>

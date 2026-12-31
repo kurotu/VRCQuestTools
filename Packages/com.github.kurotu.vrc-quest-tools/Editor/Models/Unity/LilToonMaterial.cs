@@ -450,6 +450,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Color RimLightColor => Utils.ColorUtility.GetLinearColor(Material, "_RimColor");
 
         /// <summary>
+        /// Gets the rim light color texture. lilToon multiplies the rim light by its color and alpha. lilToonLite has no such texture.
+        /// </summary>
+        internal Texture RimColorTex => Material.HasProperty("_RimColorTex") ? Material.GetTexture("_RimColorTex") : null;
+
+        /// <summary>
         /// Gets the rim light main color strength.
         /// </summary>
         internal float RimMainStrength => Material.GetFloat("_RimMainStrength");

@@ -977,9 +977,42 @@ namespace KRT.VRCQuestTools.Models
             var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
             Assert.IsTrue(resultWrapper.UseRimLighting, "Rim lighting should be enabled.");
             Assert.IsTrue(resultWrapper.RimEnvironmental, "Rim environmental should be enabled.");
-            Assert.AreEqual(0.5f * 0.6f * 0.5f, resultWrapper.RimIntensity, 0.001f, "Rim intensity should be 0.5 * _RimEnableLighting * _RimColor.a.");
+            Assert.AreEqual(0.5f, resultWrapper.RimIntensity, 0.001f, "Rim intensity should be _RimColor.a.");
+            Assert.AreEqual(0.212f, resultWrapper.RimRange, 0.001f, "Rim range should be fitted to the ramp of lilToon.");
+            Assert.AreEqual(0.158f, resultWrapper.RimSoftness, 0.001f, "Rim softness should be fitted to the ramp of lilToon.");
             Assert.IsTrue(resultWrapper.UseMatcap, "Matcap should be enabled.");
             Assert.AreEqual(0.8f * 0.5f, resultWrapper.MatcapStrength, 0.001f, "Matcap strength should be _MatCapBlend * _MatCapColor.a.");
+        }
+
+        /// <summary>
+        /// Test that the rim light is weakened by the average of the rim color texture multiplied by its alpha.
+        /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_RimColorTexture_WeakensRim(bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var texture = DisposableObject.New(TextureUtility.CreateColorTexture(new Color32(255, 0, 0, 128)));
+            texture.Object.Apply();
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseRim", 1);
+            sourceMaterial.Object.SetColor("_RimColor", Color.white);
+            sourceMaterial.Object.SetTexture("_RimColorTex", texture.Object);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useRimLighting = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.AreEqual(0.5f, resultWrapper.RimIntensity, 0.01f, "Rim intensity should be the average of the texture.");
+            Assert.AreEqual(1.0f, resultWrapper.RimColor.r, 0.01f, "Rim color should be tinted by the texture.");
+            Assert.AreEqual(0.0f, resultWrapper.RimColor.g, 0.01f, "Rim color should be tinted by the texture.");
+            Assert.AreEqual(0.0f, resultWrapper.RimColor.b, 0.01f, "Rim color should be tinted by the texture.");
         }
 
         /// <summary>
