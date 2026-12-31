@@ -25,6 +25,9 @@
 - lilToon マテリアルを Toon Lit または MatCap Lit に変換すると、ノーマルマップから生成する影の色が lilToon と異なる問題を修正。2影や3影が重なる部分が暗くなりすぎる、使用していない2影と3影の境界に暗い帯が出る、1影色のアルファによって影が薄くなる、という違いがありました。手動変換済みのアバターは、再変換すると見た目が変わります。
 - lilToon マテリアルと、Stylized Reflections を lilToon モードで使う Poiyomi マテリアルを Toon Standard に変換すると、メタリックが強くなりすぎる問題を修正。
 - Poiyomi マテリアルを Toon Standard に変換するとき、Packed Maps のチャンネルが White の場合や、Invert Metallic または Invert Smoothness が有効な場合に、メタリックとスムースネスが正しく変換されない問題を修正。
+- Poiyomi マテリアルを Toon Standard に変換すると、マットキャップがほとんど見えなくなる問題を修正。Replace、Multiply、Add、Mixed、Screen、Unlit Add の量と、Intensity、Base Color Mix、マットキャップの色のアルファが反映され、Replace ではメインテクスチャが隠れるようになります。マットキャップを使う Poiyomi マテリアルは、再変換すると見た目が変わります。
+- 白以外のマットキャップの色を設定した lilToon マテリアルと Poiyomi マテリアルを Toon Standard に変換すると、マットキャップが本来より暗くなる問題を修正。
+- Poiyomi マテリアルを Toon Standard に変換すると、マットキャップのマスクの Invert が反映されない問題を修正。テクスチャを生成しない場合、マスクを反転したマットキャップは変換されません。
 - AO マップの強度がすべて 0 の Poiyomi マテリアルを変換すると、Occlusion が適用される問題を修正。
 - 発光のチャンネルを2つ以上使う Poiyomi マテリアルを Toon Standard に変換すると、発光の色が白になる問題を修正。
 - Base Color as Map を使う Poiyomi マテリアルを Toon Standard に変換すると、発光にメインテクスチャの色や細部が反映されない問題を修正。

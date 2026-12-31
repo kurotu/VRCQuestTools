@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the shadow baked from the normal map of lilToon materials not matching lilToon's shadow colors in Toon Lit and MatCap Lit conversion. Areas where the 2nd or 3rd shadow overlaps were too dark, a dark band appeared at the border of unused 2nd and 3rd shadows, and the alpha of the 1st shadow color weakened the shadow. Manually converted avatars look different after they are converted again.
 - Fixed metallic of lilToon materials and Poiyomi materials with lilToon-style stylized reflections being too strong in Toon Standard conversion.
 - Fixed wrong metallic and smoothness in Toon Standard conversion of Poiyomi materials when a Packed Maps channel is White, or Invert Metallic or Invert Smoothness is enabled.
+- Fixed matcaps of Poiyomi materials being almost invisible in Toon Standard conversion. The matcap now follows the amounts of Replace, Multiply, Add, Mixed, Screen and Unlit Add, and Intensity, Base Color Mix and the alpha of its color. Replace now hides the main texture. Poiyomi materials with a matcap look different after they are converted again.
+- Fixed matcaps of lilToon and Poiyomi materials becoming darker than intended in Toon Standard conversion when the matcap color is not white.
+- Fixed Invert of the matcap mask of Poiyomi materials being ignored in Toon Standard conversion. Without texture generation, a matcap with an inverted mask is not converted.
 - Fixed Poiyomi materials whose AO map strengths are all 0 being converted with occlusion.
 - Fixed the emission color of Poiyomi materials with two or more emission channels being replaced with white in Toon Standard conversion.
 - Fixed the emission of Poiyomi materials using Base Color as Map not following the colors and detail of the main texture in Toon Standard conversion.

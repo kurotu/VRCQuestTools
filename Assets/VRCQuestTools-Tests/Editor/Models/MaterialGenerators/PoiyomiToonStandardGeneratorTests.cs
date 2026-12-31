@@ -954,8 +954,8 @@ namespace KRT.VRCQuestTools.Models
             sourceMaterial.Object.SetFloat("_MatcapEnable", 0.0f);
             sourceMaterial.Object.SetFloat("_Matcap2Enable", 1.0f);
             sourceMaterial.Object.SetTexture("_Matcap2", matcapTex.Object);
-            sourceMaterial.Object.SetFloat("_Matcap2Intensity", 2.5f); // -> strength 2.5/5 = 0.5
-            sourceMaterial.Object.SetFloat("_Matcap2Replace", 1.0f);
+            sourceMaterial.Object.SetFloat("_Matcap2Intensity", 2.5f);
+            sourceMaterial.Object.SetFloat("_Matcap2Replace", 0.5f);
 
             var settings = new ToonStandardConvertSettings
             {
@@ -973,7 +973,7 @@ namespace KRT.VRCQuestTools.Models
             var wrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(wrapper.UseMatcap, "Matcap should be enabled from slot 1.");
             Assert.AreEqual(matcapTex.Object, wrapper.Matcap, "Matcap texture should come from slot 1.");
-            Assert.AreEqual(0.5f, wrapper.MatcapStrength, 0.01f, "Matcap strength should come from slot 1 intensity.");
+            Assert.AreEqual(0.5f, wrapper.MatcapStrength, 0.01f, "Matcap strength should come from slot 1 blending.");
         }
 
         /// <summary>

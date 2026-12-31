@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace KRT.VRCQuestTools.Utils
 {
@@ -35,6 +36,54 @@ namespace KRT.VRCQuestTools.Utils
                 return ldr;
             }
             return color;
+        }
+
+        /// <summary>
+        /// Gets a color property as the linear value which Unity passes to the shader.
+        /// The value can exceed 1. The alpha is not converted.
+        /// </summary>
+        /// <param name="material">Material.</param>
+        /// <param name="propertyName">Color property name.</param>
+        /// <returns>Linear color.</returns>
+        internal static Color GetLinearColor(Material material, string propertyName)
+        {
+            var color = material.GetColor(propertyName);
+            return IsLinearizedByUnity(material.shader, propertyName) ? color.linear : color;
+        }
+
+        /// <summary>
+        /// Sets a color property so that Unity passes the linear value to the shader as it is.
+        /// </summary>
+        /// <param name="material">Material.</param>
+        /// <param name="propertyName">Color property name.</param>
+        /// <param name="linearColor">Linear color. The value can exceed 1. The alpha is not converted.</param>
+        internal static void SetLinearColor(Material material, string propertyName, Color linearColor)
+        {
+            material.SetColor(propertyName, IsLinearizedByUnity(material.shader, propertyName) ? linearColor.gamma : linearColor);
+        }
+
+        /// <summary>
+        /// Gets whether Unity converts the color property from sRGB to linear when it passes the value to the shader.
+        /// Unity passes [HDR] colors as they are, but still converts the ones which also have [Gamma].
+        /// </summary>
+        /// <param name="shader">Shader which has the property.</param>
+        /// <param name="propertyName">Color property name.</param>
+        /// <returns>True when Unity converts the color.</returns>
+        private static bool IsLinearizedByUnity(Shader shader, string propertyName)
+        {
+            if (QualitySettings.activeColorSpace != ColorSpace.Linear)
+            {
+                return false;
+            }
+
+            var index = shader.FindPropertyIndex(propertyName);
+            if (index < 0)
+            {
+                return true;
+            }
+
+            var flags = shader.GetPropertyFlags(index);
+            return (flags & ShaderPropertyFlags.HDR) == 0 || (flags & ShaderPropertyFlags.Gamma) != 0;
         }
     }
 }

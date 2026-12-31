@@ -180,6 +180,7 @@ namespace KRT.VRCQuestTools.Models
             yield return new CharacterizationCase("ToonStandard_Standard_Emission", SourceRequirement.None, _ => LoadFixtureMaterial("Standard_Emission.mat"), () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Basic", SourceRequirement.LilToon, CreateLilToonBasic, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Full", SourceRequirement.LilToon, CreateLilToonFull, () => ToonStandard());
+            yield return new CharacterizationCase("ToonStandard_lilToon_MatcapMultiply", SourceRequirement.LilToon, CreateLilToonMatcapMultiply, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_Tiling", SourceRequirement.LilToon, CreateLilToonTiling, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_lilToon_NoBake", SourceRequirement.LilToon, CreateLilToonFull, () => ToonStandard(false));
             yield return new CharacterizationCase("ToonStandard_lilToon_NoShadowRamp", SourceRequirement.LilToon, CreateLilToonFull, () =>
@@ -190,6 +191,7 @@ namespace KRT.VRCQuestTools.Models
             });
             yield return new CharacterizationCase("ToonStandard_Poiyomi_Full", SourceRequirement.Poiyomi, CreatePoiyomiFull, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_Poiyomi_Stylized", SourceRequirement.Poiyomi, CreatePoiyomiStylized, () => ToonStandard());
+            yield return new CharacterizationCase("ToonStandard_Poiyomi_MatcapReplace", SourceRequirement.Poiyomi, CreatePoiyomiMatcapReplace, () => ToonStandard());
             yield return new CharacterizationCase("ToonStandard_Poiyomi_NoBake", SourceRequirement.Poiyomi, CreatePoiyomiFull, () => ToonStandard(false));
 
             // Standard Lite.
@@ -250,6 +252,17 @@ namespace KRT.VRCQuestTools.Models
             return material;
         }
 
+        private static Material CreateLilToonMatcapMultiply(List<Object> disposables)
+        {
+            var material = CreateLilToonBasic(disposables);
+            material.SetFloat("_UseMatCap", 1);
+            material.SetTexture("_MatCapTex", LoadTexture(MatcapTexture));
+            material.SetColor("_MatCapColor", new Color(1.0f, 0.7f, 0.5f, 0.9f));
+            material.SetFloat("_MatCapBlendMode", 3);
+            material.SetFloat("_MatCapMainStrength", 0.5f);
+            return material;
+        }
+
         private static Material CreateLilToonTiling(List<Object> disposables)
         {
             var material = CreateLilToonFull(disposables);
@@ -289,6 +302,10 @@ namespace KRT.VRCQuestTools.Models
             material.SetFloat("_MatcapEnable", 1);
             material.SetTexture("_Matcap", LoadTexture(MatcapTexture));
 
+            // Add keeps the main texture, while Replace (default) would turn it black. CreatePoiyomiMatcapReplace covers Replace.
+            material.SetFloat("_MatcapReplace", 0);
+            material.SetFloat("_MatcapAdd", 1);
+
             material.SetFloat("_EnableRimLighting", 1);
 
             // The rim softness comes from _RimSharpness in Poiyomi 9 and from _RimBlur in Poiyomi 10, whose defaults differ.
@@ -302,6 +319,18 @@ namespace KRT.VRCQuestTools.Models
             {
                 material.SetFloat("_RimBlur", 0.54f);
             }
+            return material;
+        }
+
+        private static Material CreatePoiyomiMatcapReplace(List<Object> disposables)
+        {
+            var material = new Material(Shader.Find(PoiyomiShaderName));
+            material.mainTexture = LoadTexture(AlbedoTexture);
+            material.SetFloat("_MatcapEnable", 1);
+            material.SetTexture("_Matcap", LoadTexture(MatcapTexture));
+            material.SetColor("_MatcapColor", new Color(1.0f, 0.7f, 0.5f, 0.9f));
+            material.SetFloat("_MatcapIntensity", 1.5f);
+            material.SetTexture("_MatcapMask", LoadTexture("linear_gradation.png"));
             return material;
         }
 

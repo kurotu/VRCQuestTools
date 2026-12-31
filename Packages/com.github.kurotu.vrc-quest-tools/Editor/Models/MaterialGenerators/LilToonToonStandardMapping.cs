@@ -296,47 +296,13 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override AsyncCallbackRequest GenerateMatcap(Action<Texture2D> completion)
         {
-            var mat = new Material(Shader.Find("Hidden/VRCQuestTools/Multiply"));
-            mat.SetTexture("_Texture0", lilMaterial.MatCapTex);
             var color = lilMaterial.MatCapColor;
-            color = Utils.ColorUtility.HdrToLdr(color);
-            switch (lilMaterial.MatCapBlendingMode)
+            if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Add || lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Screen)
             {
-                case LilToonMaterial.MatCapBlendMode.Add:
-                case LilToonMaterial.MatCapBlendMode.Screen:
-                    var attenuation = 0.8f;
-                    color.r *= Mathf.Lerp(color.r, 0.0f, lilMaterial.MatCapMainStrength * attenuation);
-                    color.g *= Mathf.Lerp(color.g, 0.0f, lilMaterial.MatCapMainStrength * attenuation);
-                    color.b *= Mathf.Lerp(color.b, 0.0f, lilMaterial.MatCapMainStrength * attenuation);
-                    break;
-                case LilToonMaterial.MatCapBlendMode.Normal:
-                case LilToonMaterial.MatCapBlendMode.Multiply:
-                    color.r *= Mathf.Lerp(color.r, 1.0f, lilMaterial.MatCapMainStrength);
-                    color.g *= Mathf.Lerp(color.g, 1.0f, lilMaterial.MatCapMainStrength);
-                    color.b *= Mathf.Lerp(color.b, 1.0f, lilMaterial.MatCapMainStrength);
-                    break;
+                color = DarkenMatcapByAlbedoMix(color, lilMaterial.MatCapMainStrength);
             }
-            color.a = 1.0f;
-            mat.SetColor("_Texture0Color", color);
 
-            var matcapWidth = lilMaterial.MatCapTex ? lilMaterial.MatCapTex.width : 4;
-            var matcapHeight = lilMaterial.MatCapTex ? lilMaterial.MatCapTex.height : 4;
-
-            // Check platform override settings from source texture
-            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(lilMaterial.MatCapTex);
-            var matcapLimit = TextureUtility.NormalizeMaxTextureSize((int)Settings.matcapMaxTextureSize) ?? (int)Settings.maxTextureSize;
-            var maxTextureSize = platformOverride?.MaxTextureSize ?? matcapLimit;
-
-            var (width, height) = TextureUtility.AspectFitReduction(matcapWidth, matcapHeight, maxTextureSize);
-            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
-            Graphics.Blit(null, rt, mat);
-
-            return TextureUtility.RequestReadbackRenderTexture(rt, true, false, (tex) =>
-            {
-                UnityEngine.Object.DestroyImmediate(mat);
-                RenderTexture.ReleaseTemporary(rt);
-                completion?.Invoke(tex);
-            });
+            return BakeMatcap(lilMaterial.MatCapTex, color, completion);
         }
 
         /// <inheritdoc/>
