@@ -128,7 +128,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.Name = material.Material.name;
                 var masks = new List<MaskType>();
 
-                var albedoRequest = CreateAlbedoBakeRequest(Settings);
+                var albedoRequest = CreateAlbedoBakeRequest(Settings, material);
                 if (albedoSource.RequiresAlbedoTexture(albedoRequest))
                 {
                     var mainPlatformOverride = albedoSource.GetAlbedoPlatformOverride(albedoRequest);
@@ -351,11 +351,15 @@ namespace KRT.VRCQuestTools.Models
 
         /// <summary>
         /// Creates the albedo bake request which reproduces the main texture for Toon Standard.
+        /// Emission is folded into the albedo when Toon Standard does not render it from the source, which includes an emission
+        /// that emits no light but changes the main color.
         /// </summary>
         /// <param name="settings">Convert settings.</param>
+        /// <param name="material">Source material.</param>
         /// <returns>Albedo bake request.</returns>
-        internal static AlbedoBakeRequest CreateAlbedoBakeRequest(ToonStandardConvertSettings settings)
+        internal static AlbedoBakeRequest CreateAlbedoBakeRequest(ToonStandardConvertSettings settings, MaterialBase material)
         {
+            var hasNoLight = material is IEmissionSource emissionSource && !emissionSource.UseEmission;
             return new AlbedoBakeRequest
             {
                 GenerateQuestTextures = settings.generateQuestTextures,
@@ -363,7 +367,7 @@ namespace KRT.VRCQuestTools.Models
                 MobileTextureFormat = settings.mobileTextureFormat,
                 Brightness = 1.0f,
                 ShadeFromNormalMap = !settings.useNormalMap,
-                FoldEmission = !settings.useEmission,
+                FoldEmission = !settings.useEmission || hasNoLight,
                 TargetRendersMatcap = settings.useMatcap,
             };
         }

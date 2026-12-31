@@ -89,8 +89,10 @@ namespace KRT.VRCQuestTools.Models
 
             if (((IEmissionSource)lilMaterial).UseEmission && Settings.useEmission)
             {
-                // Toon Standard has one emission slot without texture generation; the 1st emission takes priority.
-                if (lilMaterial.UseEmission)
+                // Toon Standard has one emission slot without texture generation; the 1st emission takes priority unless
+                // it only darkens the main color.
+                var use1st = lilMaterial.EmitsLight1st;
+                if (use1st)
                 {
                     newMaterial.EmissionMap = lilMaterial.EmissionMap;
                     newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
@@ -108,9 +110,9 @@ namespace KRT.VRCQuestTools.Models
                 // layer mostly multiplies the main color. A partial main color strength is approximated by whichever of the
                 // main color and the plain emission color is closer. When the main texture is not the emission map, the
                 // main color still tints the emission by the main color strength.
-                var layerMap = lilMaterial.UseEmission ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
-                var blendMask = lilMaterial.UseEmission ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
-                var mainStrength = lilMaterial.UseEmission ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
+                var layerMap = use1st ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
+                var blendMask = use1st ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
+                var mainStrength = use1st ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
                 Color mainTint;
                 if (layerMap == null && blendMask == null && mainStrength >= 0.5f)
                 {
@@ -121,7 +123,7 @@ namespace KRT.VRCQuestTools.Models
                 {
                     if (layerMap == null && blendMask != null)
                     {
-                        var maskUV = lilMaterial.UseEmission
+                        var maskUV = use1st
                             ? new TextureUV(TextureUVBasis.MainUV, lilMaterial.EmissionBlendMaskTextureScale, lilMaterial.EmissionBlendMaskTextureOffset)
                             : new TextureUV(TextureUVBasis.MainUV, lilMaterial.Emission2ndBlendMaskTextureScale, lilMaterial.Emission2ndBlendMaskTextureOffset);
                         newMaterial.EmissionMap = blendMask;
@@ -131,13 +133,13 @@ namespace KRT.VRCQuestTools.Models
                 }
 
                 // lilToon applies the layer by its blend times the alpha of its color.
-                var layerColor = lilMaterial.UseEmission ? lilMaterial.EmissionColor : lilMaterial.Emission2ndColor;
-                var layerBlend = lilMaterial.UseEmission ? lilMaterial.EmissionBlend : lilMaterial.Emission2ndBlend;
+                var layerColor = use1st ? lilMaterial.EmissionColor : lilMaterial.Emission2ndColor;
+                var layerBlend = use1st ? lilMaterial.EmissionBlend : lilMaterial.Emission2ndBlend;
                 newMaterial.SetEmission(layerColor * mainTint, layerBlend * layerColor.a);
 
                 // The emission map keeps its own UV set, while the blend mask and the main texture use UV0 like the main
                 // texture. Toon Standard has UV0 and UV1 only, so UV2, UV3 and rim UV stay at UV0.
-                var layerUVMode = lilMaterial.UseEmission ? lilMaterial.EmissionMapUVMode : lilMaterial.Emission2ndMapUVMode;
+                var layerUVMode = use1st ? lilMaterial.EmissionMapUVMode : lilMaterial.Emission2ndMapUVMode;
                 newMaterial.EmissionUVMap = layerMap != null && layerUVMode == 1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0;
             }
             else

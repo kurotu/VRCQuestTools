@@ -882,7 +882,8 @@ namespace KRT.VRCQuestTools.Models.Unity
                 var activeRT = RenderTexture.active;
                 try
                 {
-                    Graphics.Blit(srcTexture, rt, hsvgMaterial);
+                    // Blit overrides the main texture with its source, so the empty texture, which is gray, must not be passed.
+                    Graphics.Blit(cannotBake1st ? Texture2D.whiteTexture : srcTexture, rt, hsvgMaterial);
                     return rt;
                 }
                 finally
