@@ -179,7 +179,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                     float4 emi = sampleTex2D(_Emission2ndMap, i.uv_Emission2ndMap, angle);
                     angle = _Emission2ndBlendMask_ScrollRotate.b;
                     float4 emiMask = sampleTex2D(_Emission2ndBlendMask, i.uv_Emission2ndBlendMask, angle);
-                    emi.rgb = emissionRGB(_Emission2ndColor, emi, _Emission2ndBlend, emiMask, albedo, _Emission2ndMainStrength);
+                    // The alpha of the main texture does not weaken the emission in lilToon.
+                    emi = emissionRGB(_Emission2ndColor, emi, _Emission2ndBlend, emiMask, float4(albedo.rgb, 1), _Emission2ndMainStrength);
                     if (_Emission2ndUseGrad) {
                         // Use first color
                         fixed4 c = _Emission2ndGradTex.Sample(sampler_Emission2ndGradTex, 0);
