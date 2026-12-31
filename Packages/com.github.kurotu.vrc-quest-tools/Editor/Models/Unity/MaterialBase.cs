@@ -135,6 +135,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                 Utils.ColorUtility.CopyLinearColors(Material, baker.Object);
                 baker.Object.SetFloat("_VQT_MainTexBrightness", request.Brightness);
                 baker.Object.SetFloat("_VQT_GenerateShadow", request.ShadeFromNormalMap ? 1 : 0);
+                SetAlbedoBakeProperties(baker.Object, request);
 
                 // Reset _MainTex UV tiling on the baker so the bake produces the raw texture appearance
                 // (no embedded tiling). UV tiling is applied at runtime via mainTextureScale/Offset on
@@ -188,6 +189,15 @@ namespace KRT.VRCQuestTools.Models.Unity
 
                 return TextureUtility.BakeTexture(bakeMainTexture, true, width, height, true, baker.Object, completion);
             }
+        }
+
+        /// <summary>
+        /// Sets the properties of the albedo bake shader which the source material does not have.
+        /// </summary>
+        /// <param name="baker">Material of the albedo bake shader.</param>
+        /// <param name="request">Bake request.</param>
+        protected virtual void SetAlbedoBakeProperties(Material baker, AlbedoBakeRequest request)
+        {
         }
     }
 }

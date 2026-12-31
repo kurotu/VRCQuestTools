@@ -99,6 +99,12 @@
         // [ToggleUI]_EmissionMaskInvert3 ("Invert 3", Float) = 0
         _EmissionStrength3 ("Emission Strength 3", Range(0, 20)) = 0
 
+        _VQT_MatcapReplacement("VQT Matcap Replacement", Range(0, 1)) = 0
+        _VQT_MatcapMask("VQT Matcap Mask", 2D) = "white" {}
+        _VQT_MatcapMaskUV("VQT Matcap Mask Tiling and Offset", Vector) = (1, 1, 0, 0)
+        [Enum(R, 0, G, 1, B, 2, A, 3)]_VQT_MatcapMaskChannel("VQT Matcap Mask Channel", Float) = 0
+        [ToggleUI]_VQT_MatcapMaskInvert("VQT Matcap Mask Invert", Float) = 0
+        _VQT_MainTexUV("VQT Main Texture Tiling and Offset", Vector) = (1, 1, 0, 0)
         _VQT_MainTexBrightness("VQT Main Texture Brightness", Range(0, 1)) = 1
         _VQT_GenerateShadow("VQT Generate Shadow", Int) = 1
     }
@@ -131,7 +137,7 @@
                 float4 vertex : SV_POSITION;
             };
 
-            sampler2D _MainTex;
+            UNITY_DECLARE_TEX2D(_MainTex);
             float4 _MainTex_ST;
             fixed4 _Color;
 
@@ -212,6 +218,12 @@
             // float _EmissionMaskInvert3;
             float _EmissionStrength3;
 
+            float _VQT_MatcapReplacement;
+            UNITY_DECLARE_TEX2D_NOSAMPLER(_VQT_MatcapMask); // Up to 16 samplers are available.
+            float4 _VQT_MatcapMaskUV;
+            float _VQT_MatcapMaskChannel;
+            float _VQT_MatcapMaskInvert;
+            float4 _VQT_MainTexUV;
             float _VQT_MainTexBrightness;
             uint _VQT_GenerateShadow;
 
@@ -352,6 +364,15 @@
                 return mask.a;
             }
 
+            float matcapMask(float2 uv) {
+                // The main texture is baked without tiling, while the mask is on the mesh UV.
+                float2 mainScale = _VQT_MainTexUV.xy == 0 ? 1 : _VQT_MainTexUV.xy;
+                float2 meshUV = (uv - _VQT_MainTexUV.zw) / mainScale;
+                float4 mask = UNITY_SAMPLE_TEX2D_SAMPLER(_VQT_MatcapMask, _MainTex, meshUV * _VQT_MatcapMaskUV.xy + _VQT_MatcapMaskUV.zw);
+                float value = mask[(uint)_VQT_MatcapMaskChannel];
+                return _VQT_MatcapMaskInvert > 0.5 ? 1 - value : value;
+            }
+
             v2f vert (appdata v)
             {
                 v2f o;
@@ -363,7 +384,7 @@
 
             fixed4 frag (v2f i) : SV_Target
             {
-                fixed4 col = tex2D(_MainTex, i.uv);
+                fixed4 col = UNITY_SAMPLE_TEX2D(_MainTex, i.uv);
                 col *= _Color;
 
                 if (_VQT_GenerateShadow && _ShadingEnabled) {
@@ -371,6 +392,10 @@
                 }
 
                 col.rgb *= _VQT_MainTexBrightness;
+
+                if (_VQT_MatcapReplacement > 0) {
+                    col.rgb *= 1 - saturate(matcapMask(i.uv) * _VQT_MatcapReplacement);
+                }
 
                 if (_EnableEmission) {
                     float4 emi = sampleTex2D(_EmissionMap, i.uv, 0.0f);

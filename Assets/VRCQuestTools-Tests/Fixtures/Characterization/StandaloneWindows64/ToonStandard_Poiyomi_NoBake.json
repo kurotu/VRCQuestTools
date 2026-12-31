@@ -220,7 +220,7 @@
             "name": "_MatcapStrength",
             "type": "Range",
             "values": [
-                0.20000000298023225
+                1.0
             ],
             "textureIndex": -1
         },

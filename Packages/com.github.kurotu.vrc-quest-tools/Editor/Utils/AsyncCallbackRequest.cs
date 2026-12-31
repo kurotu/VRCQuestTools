@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.ExceptionServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -67,6 +68,8 @@ namespace KRT.VRCQuestTools.Utils
     internal class TextureGPUReadbackRequest : AsyncCallbackRequest
     {
         private AsyncGPUReadbackRequest request;
+        private ExceptionDispatchInfo exception;
+        private bool isWaiting;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TextureGPUReadbackRequest"/> class.
@@ -92,38 +95,60 @@ namespace KRT.VRCQuestTools.Utils
             var height = renderTexture.height;
             request = AsyncGPUReadback.Request(renderTexture, 0, TextureFormat.RGBA32, (req) =>
             {
-                if (req.hasError)
+                try
                 {
-                    throw new InvalidOperationException("AsyncGPUReadback error");
+                    var result = CreateTexture(req, renderTexture, width, height, useMipmap, linear);
+                    completion?.Invoke(result);
                 }
-                var result = new Texture2D(width, height, TextureFormat.RGBA32, useMipmap, linear);
-                if (useMipmap)
+                catch (Exception e)
                 {
-                    var mipmapCount = renderTexture.mipmapCount;
-                    for (int i = 0; i < mipmapCount; i++)
+                    // Unity only logs exceptions thrown from the readback callback, so keep it to rethrow from WaitForCompletion().
+                    exception = ExceptionDispatchInfo.Capture(e);
+                    if (!isWaiting)
                     {
-                        using (var data = req.GetData<Color32>(i))
-                        {
-                            result.SetPixelData(data, i);
-                        }
+                        // Unity completed the request by itself. Log the exception in case nobody waits for the request.
+                        Debug.LogException(e);
                     }
                 }
-                else
-                {
-                    using (var data = req.GetData<Color32>())
-                    {
-                        result.LoadRawTextureData(data);
-                    }
-                }
-                result.Apply(true, true);
-                completion?.Invoke(result);
             });
         }
 
         /// <inheritdoc/>
+        /// <remarks>Rethrows the exception when the readback or the completion callback failed.</remarks>
         internal override void WaitForCompletion()
         {
+            isWaiting = true;
             request.WaitForCompletion();
+            exception?.Throw();
+        }
+
+        private static Texture2D CreateTexture(AsyncGPUReadbackRequest req, RenderTexture renderTexture, int width, int height, bool useMipmap, bool linear)
+        {
+            if (req.hasError)
+            {
+                throw new InvalidOperationException("AsyncGPUReadback error");
+            }
+            var result = new Texture2D(width, height, TextureFormat.RGBA32, useMipmap, linear);
+            if (useMipmap)
+            {
+                var mipmapCount = renderTexture.mipmapCount;
+                for (int i = 0; i < mipmapCount; i++)
+                {
+                    using (var data = req.GetData<Color32>(i))
+                    {
+                        result.SetPixelData(data, i);
+                    }
+                }
+            }
+            else
+            {
+                using (var data = req.GetData<Color32>())
+                {
+                    result.LoadRawTextureData(data);
+                }
+            }
+            result.Apply(true, true);
+            return result;
         }
     }
 

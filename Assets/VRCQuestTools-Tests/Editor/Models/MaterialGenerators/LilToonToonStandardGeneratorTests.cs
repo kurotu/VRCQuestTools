@@ -983,6 +983,47 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the matcap color is multiplied to the matcap texture without being squared.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="mainStrength">Main color strength.</param>
+        /// <param name="attenuation">Expected linear attenuation by the main color strength.</param>
+        [TestCase(0, 0.0f, 1.0f)]
+        [TestCase(0, 1.0f, 1.0f)]
+        [TestCase(1, 0.0f, 1.0f)]
+        [TestCase(1, 0.5f, 0.3185f)]
+        [TestCase(2, 0.0f, 1.0f)]
+        [TestCase(3, 0.0f, 1.0f)]
+        [TestCase(3, 1.0f, 1.0f)]
+        public void GenerateMaterial_MatcapColor_NotSquared(int blendMode, float mainStrength, float attenuation)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            var color = new Color(1.0f, 0.5f, 0.75f, 1.0f);
+            sourceMaterial.Object.SetFloat("_UseMatCap", 1);
+            sourceMaterial.Object.SetTexture("_MatCapTex", Texture2D.whiteTexture);
+            sourceMaterial.Object.SetColor("_MatCapColor", color);
+            sourceMaterial.Object.SetFloat("_MatCapBlendMode", blendMode);
+            sourceMaterial.Object.SetFloat("_MatCapMainStrength", mainStrength);
+
+            var settings = CreateFeatureSettings(true);
+            settings.useMatcap = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            var matcap = SampleCenterPixel((Texture2D)new ToonStandardMaterialWrapper(resultMaterial.Object).Matcap);
+            Assert.AreEqual(color.linear.r * attenuation, matcap.r, 0.02f, "Matcap color (R)");
+            Assert.AreEqual(color.linear.g * attenuation, matcap.g, 0.02f, "Matcap color (G)");
+            Assert.AreEqual(color.linear.b * attenuation, matcap.b, 0.02f, "Matcap color (B)");
+        }
+
+        /// <summary>
         /// Test that OcclusionStrength becomes zero when shadow strength is zero.
         /// </summary>
         [Test]

@@ -299,6 +299,31 @@ namespace KRT.VRCQuestTools.Models
         internal abstract (int MaxTextureSize, TextureFormat Format)? GetPackedMaskPlatformOverride(TexturePack pack);
 
         /// <summary>
+        /// Darkens the color of an additive matcap which is multiplied by the albedo in the source shader, because Toon
+        /// Standard cannot multiply an additive matcap by the albedo.
+        /// </summary>
+        /// <param name="linearColor">Linear color of the matcap.</param>
+        /// <param name="albedoMix">Ratio by which the matcap is multiplied by the albedo (0-1).</param>
+        /// <returns>Linear color.</returns>
+        protected static Color DarkenMatcapByAlbedoMix(Color linearColor, float albedoMix)
+        {
+            // The attenuation is defined for sRGB values.
+            const float attenuation = 0.8f;
+            return ScaleRGB(linearColor, Mathf.GammaToLinearSpace(1.0f - (Mathf.Clamp01(albedoMix) * attenuation)));
+        }
+
+        /// <summary>
+        /// Multiplies RGB of a color.
+        /// </summary>
+        /// <param name="color">Color.</param>
+        /// <param name="scale">Scale.</param>
+        /// <returns>Scaled color with the same alpha.</returns>
+        protected static Color ScaleRGB(Color color, float scale)
+        {
+            return new Color(color.r * scale, color.g * scale, color.b * scale, color.a);
+        }
+
+        /// <summary>
         /// Uses the main texture as the emission map for an untextured emission which is multiplied by the main color,
         /// because Toon Standard multiplies only the emission map and the emission color.
         /// </summary>
@@ -326,6 +351,40 @@ namespace KRT.VRCQuestTools.Models
             var tint = Color.Lerp(Color.white, mainTint, Mathf.Clamp01(strength));
             tint.a = 1.0f;
             return tint;
+        }
+
+        /// <summary>
+        /// Bakes a matcap texture multiplied by a color. Each pixel is clamped to 1.
+        /// </summary>
+        /// <param name="matcap">Matcap texture of the source. Null is treated as white.</param>
+        /// <param name="linearColor">Linear color to multiply. The alpha is ignored.</param>
+        /// <param name="completion">Completion action.</param>
+        /// <returns>Request to wait.</returns>
+        protected AsyncCallbackRequest BakeMatcap(Texture matcap, Color linearColor, Action<Texture2D> completion)
+        {
+            var mat = new Material(Shader.Find("Hidden/VRCQuestTools/Multiply"));
+            mat.SetTexture("_Texture0", matcap);
+            linearColor.a = 1.0f;
+            Utils.ColorUtility.SetLinearColor(mat, "_Texture0Color", linearColor);
+
+            var matcapWidth = matcap ? matcap.width : 4;
+            var matcapHeight = matcap ? matcap.height : 4;
+
+            // Check platform override settings from source texture
+            var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(matcap);
+            var matcapLimit = TextureUtility.NormalizeMaxTextureSize((int)Settings.matcapMaxTextureSize) ?? (int)Settings.maxTextureSize;
+            var maxTextureSize = platformOverride?.MaxTextureSize ?? matcapLimit;
+
+            var (width, height) = TextureUtility.AspectFitReduction(matcapWidth, matcapHeight, maxTextureSize);
+            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(null, rt, mat);
+
+            return TextureUtility.RequestReadbackRenderTexture(rt, true, false, (tex) =>
+            {
+                UnityEngine.Object.DestroyImmediate(mat);
+                RenderTexture.ReleaseTemporary(rt);
+                completion?.Invoke(tex);
+            });
         }
     }
 }

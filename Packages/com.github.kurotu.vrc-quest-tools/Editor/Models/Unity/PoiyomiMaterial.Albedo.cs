@@ -17,44 +17,50 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <inheritdoc/>
         internal override bool RequiresAlbedoTexture(AlbedoBakeRequest request)
         {
-            return Material.mainTexture != null || (((IEmissionSource)this).UseEmission && request.FoldEmission);
+            return Material.mainTexture != null || (((IEmissionSource)this).UseEmission && request.FoldEmission) || UsesMatcapMaskForAlbedo(request);
+        }
+
+        /// <inheritdoc/>
+        internal override Texture[] GetAlbedoSourceTextures(AlbedoBakeRequest request)
+        {
+            return Material.mainTexture == null && UsesMatcapMaskForAlbedo(request)
+                ? new[] { MatcapMask }
+                : base.GetAlbedoSourceTextures(request);
         }
 
         /// <inheritdoc/>
         internal override AsyncCallbackRequest GenerateAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)
         {
-            if (!request.FoldEmission || request.TargetRendersMatcap)
+            if (Material.mainTexture == null && UsesMatcapMaskForAlbedo(request))
+            {
+                // The baked texture takes the size of the main texture, so bake a copy which has a white texture as large as
+                // the mask.
+                var whiteTexture = CreateWhiteTexture(MatcapMask.width, MatcapMask.height);
+                var texturedMat = new PoiyomiMaterial(new Material(Material));
+                texturedMat.Material.mainTexture = whiteTexture;
+                return texturedMat.GenerateAlbedo(request, (texture) =>
+                {
+                    UnityEngine.Object.DestroyImmediate(texturedMat.Material);
+                    UnityEngine.Object.DestroyImmediate(whiteTexture);
+                    completion?.Invoke(texture);
+                });
+            }
+
+            if (!request.FoldEmission)
             {
                 // Bake a copy which excludes what the target renders by itself.
                 var bakeMat = new PoiyomiMaterial(new Material(Material));
-                if (!request.FoldEmission)
-                {
-                    // Emission is baked separately into the emission map, so it must not be baked into the
-                    // main texture. The EnableEmissionN setter no-ops on locked Poiyomi shaders where
-                    // the toggle property was stripped, which would leave emission enabled after the shader is
-                    // swapped to the bake shader (Hidden/VRCQuestTools/Poiyomi declares _EnableEmission*),
-                    // double-counting emission. Write 0 directly to the bake shader's properties instead so the
-                    // value persists through the swap regardless of whether the source shader is locked.
-                    bakeMat.Material.SetFloat("_EnableEmission", 0.0f);
-                    bakeMat.Material.SetFloat("_EnableEmission1", 0.0f);
-                    bakeMat.Material.SetFloat("_EnableEmission2", 0.0f);
-                    bakeMat.Material.SetFloat("_EnableEmission3", 0.0f);
-                }
 
-                if (request.TargetRendersMatcap)
-                {
-                    // Disable both matcap slots so neither is baked into the main texture,
-                    // regardless of which slot is the active one.
-                    if (bakeMat.Material.HasProperty("_MatcapEnable"))
-                    {
-                        bakeMat.Material.SetFloat("_MatcapEnable", 0.0f);
-                    }
-
-                    if (bakeMat.Material.HasProperty("_Matcap2Enable"))
-                    {
-                        bakeMat.Material.SetFloat("_Matcap2Enable", 0.0f);
-                    }
-                }
+                // Emission is baked separately into the emission map, so it must not be baked into the
+                // main texture. The EnableEmissionN setter no-ops on locked Poiyomi shaders where
+                // the toggle property was stripped, which would leave emission enabled after the shader is
+                // swapped to the bake shader (Hidden/VRCQuestTools/Poiyomi declares _EnableEmission*),
+                // double-counting emission. Write 0 directly to the bake shader's properties instead so the
+                // value persists through the swap regardless of whether the source shader is locked.
+                bakeMat.Material.SetFloat("_EnableEmission", 0.0f);
+                bakeMat.Material.SetFloat("_EnableEmission1", 0.0f);
+                bakeMat.Material.SetFloat("_EnableEmission2", 0.0f);
+                bakeMat.Material.SetFloat("_EnableEmission3", 0.0f);
 
                 return bakeMat.BakeAlbedo(request, (texture) =>
                 {
@@ -64,6 +70,46 @@ namespace KRT.VRCQuestTools.Models.Unity
             }
 
             return BakeAlbedo(request, completion);
+        }
+
+        /// <inheritdoc/>
+        protected override void SetAlbedoBakeProperties(Material baker, AlbedoBakeRequest request)
+        {
+            if (!request.TargetRendersMatcap)
+            {
+                return;
+            }
+
+            // The target adds the matcap to the albedo, so darken the albedo where the matcap replaces it.
+            var mainScale = MainTextureScale;
+            var mainOffset = MainTextureOffset;
+            var maskScale = MatcapMaskTextureScale;
+            var maskOffset = MatcapMaskTextureOffset;
+            baker.SetFloat("_VQT_MatcapReplacement", MatcapBaseColorReplacement);
+            baker.SetTexture("_VQT_MatcapMask", MatcapMask);
+            baker.SetVector("_VQT_MatcapMaskUV", new Vector4(maskScale.x, maskScale.y, maskOffset.x, maskOffset.y));
+            baker.SetFloat("_VQT_MatcapMaskChannel", MatcapMaskChannel);
+            baker.SetFloat("_VQT_MatcapMaskInvert", MatcapMaskInvert ? 1.0f : 0.0f);
+            baker.SetVector("_VQT_MainTexUV", new Vector4(mainScale.x, mainScale.y, mainOffset.x, mainOffset.y));
+        }
+
+        private static Texture2D CreateWhiteTexture(int width, int height)
+        {
+            var pixels = new Color32[width * height];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = new Color32(255, 255, 255, 255);
+            }
+
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private bool UsesMatcapMaskForAlbedo(AlbedoBakeRequest request)
+        {
+            return request.TargetRendersMatcap && MatcapMask != null && MatcapBaseColorReplacement > 0.0f;
         }
 
         private AsyncCallbackRequest BakeAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)
