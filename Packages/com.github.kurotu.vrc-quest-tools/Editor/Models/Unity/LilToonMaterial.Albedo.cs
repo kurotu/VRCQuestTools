@@ -59,7 +59,7 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         private bool UsesMatCapMaskForAlbedo(AlbedoBakeRequest request)
         {
-            return request.TargetRendersMatcap && MatCapMask != null && MatCapMainColorReplacement > 0.0f;
+            return request.TargetRendersMatcap && MatCapMask != null && MatCapMainColorScale != Color.white;
         }
 
         private AsyncCallbackRequest BakeAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)

@@ -31,6 +31,12 @@ namespace KRT.VRCQuestTools.Models
             TestUtils.AssertIgnoreOnMissingShader("lilToon");
             TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
 
+            var version = AssetUtility.LilToonVersion;
+            if (version < new SemVer(1, 10, 0) || version >= new SemVer(3, 0, 0))
+            {
+                Assert.Ignore($"lilToon version {version} is not supported.");
+            }
+
             // A cached bake of the same material would hide what the bake produces now.
             CacheManager.Texture.Clear();
 
@@ -131,31 +137,35 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that a matcap which is mostly multiplied by the main color becomes a multiplicative matcap.
+        /// Test that the main color strength moves the matcap into the main color gradually.
         /// </summary>
         /// <param name="generateTextures">Whether to generate textures.</param>
-        [TestCase(true)]
-        [TestCase(false)]
-        public void Normal_MainStrength_ConvertsToMultiplicative(bool generateTextures)
+        /// <param name="mainStrength">Main color strength.</param>
+        [Test]
+        public void Normal_MainStrength_MovesMatcapToMainColor([Values(true, false)] bool generateTextures, [Values(0.0f, 0.49f, 0.51f, 1.0f)] float mainStrength)
         {
+            // The average color of the matcap is the same as its color.
+            var gray = Mathf.LinearToGammaSpace(0.5f);
             source.mainTexture = CreateSolidTexture(Color.white);
-            source.SetFloat("_MatCapMainStrength", 1.0f);
+            source.SetFloat("_MatCapMainStrength", mainStrength);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(gray, gray, gray)));
 
             var result = Convert(generateTextures);
 
-            Assert.AreEqual(ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative, result.MatcapType);
-            AssertColor(Color.white, GetAlbedo(result, 0.5f), "Albedo");
+            var albedo = 0.5f * mainStrength;
+            Assert.AreEqual(ToonStandardMaterialWrapper.MatcapTypeMode.Additive, result.MatcapType);
+            Assert.AreEqual(1.0f - mainStrength, result.MatcapStrength, 0.001f);
+            AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
         }
 
         /// <summary>
         /// Test that a transparent matcap texture weakens the matcap and leaves the main color.
         /// </summary>
-        /// <param name="mainStrength">Main color strength. 1 converts the matcap to a multiplicative one.</param>
-        /// <param name="matcap">Expected brightness of the matcap.</param>
+        /// <param name="mainStrength">Main color strength.</param>
         /// <param name="albedo">Expected brightness of the albedo.</param>
-        [TestCase(0.0f, 0.125f, 0.75f)]
-        [TestCase(1.0f, 0.875f, 1.0f)]
-        public void Normal_TransparentTexture_LeavesMainColor(float mainStrength, float matcap, float albedo)
+        [TestCase(0.0f, 0.75f)]
+        [TestCase(1.0f, 0.875f)]
+        public void Normal_TransparentTexture_LeavesMainColor(float mainStrength, float albedo)
         {
             var gray = Mathf.LinearToGammaSpace(0.5f);
             source.mainTexture = CreateSolidTexture(Color.white);
@@ -164,7 +174,7 @@ namespace KRT.VRCQuestTools.Models
 
             var result = Convert();
 
-            AssertColor(new Color(matcap, matcap, matcap), SamplePixel(result.Matcap, 0.5f), "Matcap");
+            AssertColor(new Color(0.125f, 0.125f, 0.125f), SamplePixel(result.Matcap, 0.5f), "Matcap");
             AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
         }
 

@@ -182,7 +182,7 @@ namespace KRT.VRCQuestTools.Models
                 // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
                 if (!GetUseMatcapMask())
                 {
-                    newMaterial.MainColor = DarkenReplacedMainColor(newMaterial.MainColor);
+                    newMaterial.MainColor = ScaleReplacedMainColor(newMaterial.MainColor);
                 }
             }
 
@@ -309,7 +309,7 @@ namespace KRT.VRCQuestTools.Models
         internal override AsyncCallbackRequest GenerateMatcap(Action<Texture2D> completion)
         {
             var color = lilMaterial.MatCapColor;
-            if (!lilMaterial.IsMatCapMultiplicative)
+            if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Add || lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Screen)
             {
                 color = DarkenMatcapByAlbedoMix(color, lilMaterial.MatCapMainStrength);
             }
@@ -317,7 +317,7 @@ namespace KRT.VRCQuestTools.Models
             if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
             {
                 // The main color is hidden only by the opaque part, so the transparent part must have no effect.
-                return BakeMatcap(lilMaterial.MatCapTex, color, lilMaterial.IsMatCapMultiplicative ? Color.white : Color.black, completion);
+                return BakeMatcap(lilMaterial.MatCapTex, color, Color.black, completion);
             }
 
             return BakeMatcap(lilMaterial.MatCapTex, color, completion);
@@ -554,16 +554,24 @@ namespace KRT.VRCQuestTools.Models
         {
             // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
             return Settings.useMatcap
-                ? DarkenReplacedMainColor(lilMaterial.Material.color)
+                ? ScaleReplacedMainColor(lilMaterial.Material.color)
                 : lilMaterial.Material.color;
         }
 
         /// <inheritdoc/>
         internal override ToonStandardMaterialWrapper.MatcapTypeMode GetMapcapType()
         {
-            return lilMaterial.IsMatCapMultiplicative
-                ? ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative
-                : ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
+            switch (lilMaterial.MatCapBlendingMode)
+            {
+                case LilToonMaterial.MatCapBlendMode.Normal:
+                case LilToonMaterial.MatCapBlendMode.Add:
+                case LilToonMaterial.MatCapBlendMode.Screen:
+                    return ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
+                case LilToonMaterial.MatCapBlendMode.Multiply:
+                    return ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative;
+                default:
+                    throw new ArgumentOutOfRangeException();
+            }
         }
 
         /// <inheritdoc/>
@@ -577,7 +585,10 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetMatcapMaskStrength()
         {
-            return lilMaterial.MatCapStrength;
+            // The part which the normal mode multiplies by the main color is included in the main color instead.
+            return lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal
+                ? lilMaterial.MatCapStrength * (1.0f - Mathf.Clamp01(lilMaterial.MatCapMainStrength))
+                : lilMaterial.MatCapStrength;
         }
 
         /// <inheritdoc/>
@@ -730,14 +741,20 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Darkens the main color where the matcap replaces it, because Toon Standard adds the matcap to it.
+        /// Scales the main color where the matcap replaces it, because Toon Standard adds the matcap to it.
         /// </summary>
         /// <param name="mainColor">Main color in sRGB.</param>
         /// <returns>Main color in sRGB.</returns>
-        private Color DarkenReplacedMainColor(Color mainColor)
+        private Color ScaleReplacedMainColor(Color mainColor)
         {
-            var replacement = lilMaterial.MatCapMainColorReplacement;
-            return replacement > 0.0f ? ScaleRGB(mainColor.linear, 1.0f - replacement).gamma : mainColor;
+            var scale = lilMaterial.MatCapMainColorScale;
+            if (scale == Color.white)
+            {
+                return mainColor;
+            }
+            var color = (mainColor.linear * scale).gamma;
+            color.a = mainColor.a;
+            return color;
         }
 
         /// <summary>

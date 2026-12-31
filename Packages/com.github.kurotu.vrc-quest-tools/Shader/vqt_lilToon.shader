@@ -65,7 +65,7 @@
 
         _VQT_MainTexBrightness("VQT Main Texture Brightness", Range(0, 1)) = 1
         _VQT_GenerateShadow("VQT Generate Shadow", Int) = 1
-        _VQT_MatCapReplacement("VQT MatCap Replacement", Range(0, 1)) = 0
+        _VQT_MatCapMainColorScale("VQT MatCap Main Color Scale", Vector) = (1, 1, 1, 1)
     }
     SubShader
     {
@@ -162,7 +162,7 @@
 
             float _VQT_MainTexBrightness;
             uint _VQT_GenerateShadow;
-            float _VQT_MatCapReplacement;
+            float4 _VQT_MatCapMainColorScale;
 
             float4 sampleTex2D(sampler2D tex, float2 uv, float angle) {
                 half angleCos           = cos(angle);
@@ -247,11 +247,11 @@
                 albedo.rgb *= _VQT_MainTexBrightness;
                 fixed4 col = albedo;
 
-                // Toon Standard adds the matcap to the albedo, so darken the albedo where the matcap replaces it.
+                // Toon Standard adds the matcap to the albedo, so scale the albedo where the matcap replaces it.
                 // The mask is converted to grayscale in the same way as the mask texture for Toon Standard.
-                if (_VQT_MatCapReplacement > 0) {
+                if (any(_VQT_MatCapMainColorScale.rgb != 1)) {
                     float matCapMask = dot(tex2D(_MatCapBlendMask, i.uv_MatCapBlendMask).rgb, float3(0.2126, 0.7152, 0.0722));
-                    col.rgb *= 1 - matCapMask * _VQT_MatCapReplacement;
+                    col.rgb *= lerp(1, _VQT_MatCapMainColorScale.rgb, matCapMask);
                 }
 
                 if (_UseEmission) {

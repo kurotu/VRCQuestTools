@@ -5,7 +5,6 @@ using System.Linq;
 using KRT.VRCQuestTools.Models;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
 
 namespace KRT.VRCQuestTools.Utils
 {
@@ -578,19 +577,19 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Gets the average alpha of a matcap texture in the circle which is displayed on a sphere. The corners are never displayed.
+        /// Gets the average color of a matcap texture in the circle which is displayed on a sphere. The corners are never displayed.
         /// </summary>
         /// <param name="matcap">Matcap texture. It does not have to be readable. Null is treated as white.</param>
-        /// <returns>Average alpha (0-1).</returns>
-        internal static float GetMatcapAverageAlpha(Texture matcap)
+        /// <returns>Average linear color. RGB is multiplied by the alpha of each pixel.</returns>
+        internal static Color GetMatcapAverageColor(Texture matcap)
         {
-            if (matcap == null || !GraphicsFormatUtility.HasAlphaChannel(matcap.graphicsFormat))
+            if (matcap == null)
             {
-                return 1.0f;
+                return Color.white;
             }
 
             var (pixels, width, height) = GetDownscaledPixels(matcap);
-            var sum = 0.0f;
+            var sum = Color.clear;
             var count = 0;
             for (var i = 0; i < pixels.Length; i++)
             {
@@ -598,11 +597,12 @@ namespace KRT.VRCQuestTools.Utils
                 var y = ((((i / width) + 0.5f) / height) * 2.0f) - 1.0f;
                 if ((x * x) + (y * y) <= 1.0f)
                 {
-                    sum += pixels[i].a;
+                    var pixel = pixels[i].linear;
+                    sum += new Color(pixel.r * pixel.a, pixel.g * pixel.a, pixel.b * pixel.a, pixel.a);
                     count++;
                 }
             }
-            return count > 0 ? sum / count : 1.0f;
+            return sum / count;
         }
 
         /// <summary>

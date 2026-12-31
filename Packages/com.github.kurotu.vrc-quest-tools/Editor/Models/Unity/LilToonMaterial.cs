@@ -450,27 +450,31 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal MatCapBlendMode MatCapBlendingMode => (MatCapBlendMode)Material.GetFloat("_MatCapBlendMode");
 
         /// <summary>
-        /// Gets a value indicating whether the matcap mostly multiplies the main color, rather than being added to it.
-        /// The normal mode replaces the main color with the matcap multiplied by the main color when the main color strength is
-        /// 1, which is the same as the multiply mode.
-        /// </summary>
-        internal bool IsMatCapMultiplicative => MatCapBlendingMode == MatCapBlendMode.Multiply
-            || (MatCapBlendingMode == MatCapBlendMode.Normal && MatCapMainStrength >= 0.5f);
-
-        /// <summary>
         /// Gets the opacity of the matcap (0-1) without the mask texture.
         /// </summary>
         internal float MatCapStrength => Mathf.Clamp01(MatCapBlend * MatCapColor.a);
 
         /// <summary>
-        /// Gets how much an additive matcap hides the main color (0-1) without the mask texture.
-        /// The main color has to be darkened by this amount before the matcap is added.
-        /// The alpha of the matcap texture depends on the view, so its average is used.
+        /// Gets the linear color to multiply the main color by before Toon Standard adds the matcap, without the mask texture.
+        /// The normal mode replaces the main color with the matcap, which is multiplied by the main color depending on the main
+        /// color strength. Toon Standard cannot do both in one matcap, so the multiplied part is approximated by the average color
+        /// of the matcap texture. The alpha of the texture is averaged for the same reason.
         /// </summary>
-        internal float MatCapMainColorReplacement
-            => UseMatCap && MatCapBlendingMode == MatCapBlendMode.Normal && !IsMatCapMultiplicative
-                ? MatCapStrength * TextureUtility.GetMatcapAverageAlpha(MatCapTex)
-                : 0.0f;
+        internal Color MatCapMainColorScale
+        {
+            get
+            {
+                if (!UseMatCap || MatCapBlendingMode != MatCapBlendMode.Normal)
+                {
+                    return Color.white;
+                }
+
+                var average = TextureUtility.GetMatcapAverageColor(MatCapTex);
+                var multiplied = average * MatCapColor * (MatCapStrength * Mathf.Clamp01(MatCapMainStrength));
+                var remaining = 1.0f - (MatCapStrength * average.a);
+                return new Color(remaining + multiplied.r, remaining + multiplied.g, remaining + multiplied.b, 1.0f);
+            }
+        }
 
         /// <summary>
         /// Gets a value indicating whether to use rim light.
@@ -976,7 +980,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                 baker.Object.shader = lilBaker;
                 baker.Object.SetFloat("_VQT_MainTexBrightness", request.Brightness);
                 baker.Object.SetFloat("_VQT_GenerateShadow", request.ShadeFromNormalMap ? 1 : 0);
-                baker.Object.SetFloat("_VQT_MatCapReplacement", request.TargetRendersMatcap ? MatCapMainColorReplacement : 0.0f);
+                baker.Object.SetVector("_VQT_MatCapMainColorScale", request.TargetRendersMatcap ? MatCapMainColorScale : Color.white);
                 baker.Object.mainTexture = main;
                 baker.Object.mainTextureOffset = new Vector2(0.0f, 0.0f);
                 baker.Object.mainTextureScale = new Vector2(1.0f, 1.0f);
