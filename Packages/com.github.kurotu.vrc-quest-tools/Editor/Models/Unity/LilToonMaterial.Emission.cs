@@ -81,6 +81,26 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
+        float IEmissionSource.EmissionMapIntensity
+        {
+            get
+            {
+                // The maps, the masks and the alpha only darken the layers, and no blend mode exceeds the sum of the layers unless
+                // the sum already exceeds the intensity which any target can represent.
+                var sum = Color.black;
+                if (UseEmission)
+                {
+                    sum += EmissionColor * EmissionBlend;
+                }
+                if (UseEmission2nd)
+                {
+                    sum += Emission2ndColor * Emission2ndBlend;
+                }
+                return sum.maxColorComponent;
+            }
+        }
+
+        /// <inheritdoc/>
         TextureUV IEmissionSource.EmissionMapUV => TextureUV.MeshUV0Identity;
 
         /// <summary>
@@ -89,7 +109,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         private bool UseMainColorInEmission => (UseEmission && EmissionMainStrength > 0.0f) || (UseEmission2nd && Emission2ndMainStrength > 0.0f);
 
         /// <inheritdoc/>
-        AsyncCallbackRequest IEmissionSource.GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
+        AsyncCallbackRequest IEmissionSource.GenerateEmissionMap(AlbedoBakeRequest albedo, TextureSizeLimit maxTextureSize, float whiteIntensity, Action<Texture2D> completion)
         {
             Texture2D main = null;
             var mTask = ((IAlbedoSource)this).GenerateAlbedo(albedo, (tex) =>
@@ -101,10 +121,9 @@ namespace KRT.VRCQuestTools.Models.Unity
             var bakeMat = new Material(Material);
             bakeMat.parent = null;
             bakeMat.shader = Shader.Find("Hidden/VRCQuestTools/lilToon/Emission");
-            var bakeMatWrapper = new LilToonMaterial(bakeMat);
-            bakeMatWrapper.Material.SetTexture("_VQT_AlbedoTex", main);
-            bakeMatWrapper.EmissionColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.EmissionColor);
-            bakeMatWrapper.Emission2ndColor = Utils.ColorUtility.HdrToLdr(bakeMatWrapper.Emission2ndColor);
+            Utils.ColorUtility.CopyLinearColors(Material, bakeMat);
+            bakeMat.SetTexture("_VQT_AlbedoTex", main);
+            bakeMat.SetFloat("_VQT_WhiteIntensity", whiteIntensity);
 
             // The bake renders mesh UV0, as the baked emission map is used. lilToon samples the albedo and the blend masks
             // on the main texture UV, so apply the main texture tiling to them. The emission maps keep their own tiling.

@@ -57,7 +57,7 @@ namespace KRT.VRCQuestTools.Models
             newMaterial.MainTexture = lilMaterial.Material.mainTexture;
             newMaterial.MainTextureScale = lilMaterial.MainTextureScale;
             newMaterial.MainTextureOffset = lilMaterial.MainTextureOffset;
-            newMaterial.MainColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Material.color);
+            newMaterial.MainColor = Utils.ColorUtility.LinearToLdr(Utils.ColorUtility.GetLinearColor(lilMaterial.Material, "_Color"));
 
             if (((INormalMapSource)lilMaterial).UseNormalMap && Settings.useNormalMap)
             {
@@ -88,14 +88,12 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.EmissionMap = lilMaterial.EmissionMap;
                     newMaterial.EmissionMapTextureScale = lilMaterial.EmissionMapTextureScale;
                     newMaterial.EmissionMapTextureOffset = lilMaterial.EmissionMapTextureOffset;
-                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.EmissionColor);
                 }
                 else
                 {
                     newMaterial.EmissionMap = lilMaterial.Emission2ndMap;
                     newMaterial.EmissionMapTextureScale = lilMaterial.Emission2ndMapTextureScale;
                     newMaterial.EmissionMapTextureOffset = lilMaterial.Emission2ndMapTextureOffset;
-                    newMaterial.EmissionColor = Utils.ColorUtility.HdrToLdr(lilMaterial.Emission2ndColor);
                 }
 
                 // Toon Standard multiplies only one emission map, so a layer without an emission map takes the texture which
@@ -106,9 +104,11 @@ namespace KRT.VRCQuestTools.Models
                 var layerMap = lilMaterial.UseEmission ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
                 var blendMask = lilMaterial.UseEmission ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
                 var mainStrength = lilMaterial.UseEmission ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
+                Color mainTint;
                 if (layerMap == null && blendMask == null && mainStrength >= 0.5f)
                 {
-                    UseMainTextureAsEmissionMap(newMaterial, lilMaterial.Material.mainTexture, lilMaterial.MainTextureScale, lilMaterial.MainTextureOffset, lilMaterial.Material.color);
+                    UseMainTextureAsEmissionMap(newMaterial, lilMaterial.Material.mainTexture, lilMaterial.MainTextureScale, lilMaterial.MainTextureOffset);
+                    mainTint = GetMainColorTint(lilMaterial.Material, 1.0f);
                 }
                 else
                 {
@@ -120,13 +120,13 @@ namespace KRT.VRCQuestTools.Models
                         newMaterial.EmissionMap = blendMask;
                         (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = maskUV.ToMeshUV0Tiling(MainTextureST);
                     }
-                    newMaterial.EmissionColor *= GetMainColorTint(lilMaterial.Material.color, mainStrength);
+                    mainTint = GetMainColorTint(lilMaterial.Material, mainStrength);
                 }
 
                 // lilToon applies the layer by its blend times the alpha of its color.
                 var layerColor = lilMaterial.UseEmission ? lilMaterial.EmissionColor : lilMaterial.Emission2ndColor;
                 var layerBlend = lilMaterial.UseEmission ? lilMaterial.EmissionBlend : lilMaterial.Emission2ndBlend;
-                newMaterial.EmissionStrength = layerBlend * layerColor.a;
+                newMaterial.SetEmission(layerColor * mainTint, layerBlend * layerColor.a);
 
                 // The emission map keeps its own UV set, while the blend mask and the main texture use UV0 like the main
                 // texture. Toon Standard has UV0 and UV1 only, so UV2, UV3 and rim UV stay at UV0.
@@ -186,7 +186,7 @@ namespace KRT.VRCQuestTools.Models
             if (lilMaterial.UseRimLight && Settings.useRimLighting)
             {
                 newMaterial.UseRimLighting = true;
-                newMaterial.RimColor = Utils.ColorUtility.HdrToLdr(lilMaterial.RimLightColor);
+                newMaterial.RimColor = Utils.ColorUtility.LinearToLdr(lilMaterial.RimLightColor);
                 newMaterial.RimAlbedoTint = lilMaterial.RimMainStrength;
                 newMaterial.RimRange = Mathf.Pow(1.0f - lilMaterial.RimLightBorder, lilMaterial.RimFresnelPower);
                 newMaterial.RimSoftness = lilMaterial.RimLightBlur;
@@ -620,7 +620,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetRimColor()
         {
-            var color = lilMaterial.RimLightColor;
+            var color = Utils.ColorUtility.LinearToLdr(lilMaterial.RimLightColor);
             color.a = 1.0f;
             return color;
         }

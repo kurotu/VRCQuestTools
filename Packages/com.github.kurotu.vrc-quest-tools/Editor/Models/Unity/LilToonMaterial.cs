@@ -231,13 +231,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Vector2 EmissionMapTextureOffset => Material.GetTextureOffset("_EmissionMap");
 
         /// <summary>
-        /// Gets or sets the emission color.
+        /// Gets the emission color in linear space.
         /// </summary>
-        internal Color EmissionColor
-        {
-            get => Material.GetColor("_EmissionColor");
-            set => Material.SetColor("_EmissionColor", value);
-        }
+        internal Color EmissionColor => Utils.ColorUtility.GetLinearColor(Material, "_EmissionColor");
 
         /// <summary>
         /// Gets the emission blend mask texture.
@@ -294,13 +290,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Vector2 Emission2ndMapTextureOffset => Material.GetTextureOffset("_Emission2ndMap");
 
         /// <summary>
-        /// Gets or sets the 2nd emission color.
+        /// Gets the 2nd emission color in linear space.
         /// </summary>
-        internal Color Emission2ndColor
-        {
-            get => Material.GetColor("_Emission2ndColor");
-            set => Material.SetColor("_Emission2ndColor", value);
-        }
+        internal Color Emission2ndColor => Utils.ColorUtility.GetLinearColor(Material, "_Emission2ndColor");
 
         /// <summary>
         /// Gets the 2nd emission blend mask texture.
@@ -463,9 +455,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal bool UseRimLight => Material.GetFloat("_UseRim") > 0.5f;
 
         /// <summary>
-        /// Gets the rim light color.
+        /// Gets the rim light color in linear space.
         /// </summary>
-        internal Color RimLightColor => Material.GetColor("_RimColor");
+        internal Color RimLightColor => Utils.ColorUtility.GetLinearColor(Material, "_RimColor");
 
         /// <summary>
         /// Gets the rim light main color strength.

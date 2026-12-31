@@ -10,6 +10,11 @@ namespace KRT.VRCQuestTools.Models.Unity
     /// </summary>
     internal class ToonStandardMaterialWrapper
     {
+        /// <summary>
+        /// Maximum value of <see cref="EmissionStrength"/>.
+        /// </summary>
+        internal const float MaxEmissionStrength = 2.0f;
+
         private readonly Material material;
 
         /// <summary>
@@ -309,6 +314,29 @@ namespace KRT.VRCQuestTools.Models.Unity
         {
             get => material.GetFloat("_EmissionStrength");
             set => material.SetFloat("_EmissionStrength", value);
+        }
+
+        /// <summary>
+        /// Sets the emission color and the emission strength from an emission which may be brighter than the color can represent.
+        /// The excess goes to the strength. Emission brighter than <see cref="MaxEmissionStrength"/> is darkened to it, keeping the hue.
+        /// </summary>
+        /// <param name="linearColor">Emission color in linear space.</param>
+        /// <param name="strength">Emission strength multiplied to the color.</param>
+        internal void SetEmission(Color linearColor, float strength)
+        {
+            var intensity = Mathf.Max(linearColor.maxColorComponent, 1.0f);
+            var color = Utils.ColorUtility.LimitIntensity(linearColor, 1.0f);
+            strength *= intensity;
+            if (strength > MaxEmissionStrength)
+            {
+                // A dark color can still take the strength which exceeds the maximum.
+                var alpha = color.a;
+                color *= strength / MaxEmissionStrength;
+                color.a = alpha;
+                strength = MaxEmissionStrength;
+            }
+            EmissionColor = Utils.ColorUtility.LinearToLdr(color);
+            EmissionStrength = strength;
         }
 
         /// <summary>

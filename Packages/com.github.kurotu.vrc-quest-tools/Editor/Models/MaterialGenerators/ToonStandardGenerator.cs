@@ -190,16 +190,19 @@ namespace KRT.VRCQuestTools.Models
                     if (emissionSource.UseEmissionMap)
                     {
                         var emissionPlatformOverride = emissionSource.GetEmissionMapPlatformOverride();
-                        MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "emission", saveTextureAsPng, texturesPath, (compl) => emissionSource.GenerateEmissionMap(albedoRequest, Settings.maxTextureSize, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, emissionSource.GetEmissionMapSourceTextures(), (t) =>
+
+                        // The emission map cannot represent emission brighter than 1, so the strength does.
+                        var emissionStrength = Mathf.Clamp(emissionSource.EmissionMapIntensity, 1.0f, ToonStandardMaterialWrapper.MaxEmissionStrength);
+                        MaterialGeneratorUtility.GenerateTexture(material.Material, Settings, "emission", saveTextureAsPng, texturesPath, (compl) => emissionSource.GenerateEmissionMap(albedoRequest, Settings.maxTextureSize, emissionStrength, compl), MaterialGeneratorUtility.ReportSourceTexture(textureGenerated, emissionSource.GetEmissionMapSourceTextures(), (t) =>
                         {
                             newMaterial.EmissionMap = t;
                             newMaterial.EmissionColor = new Color(1, 1, 1, 1);
+                            newMaterial.EmissionStrength = emissionStrength;
                         }), emissionPlatformOverride, forEditorPreview).WaitForCompletion();
                     }
                     else
                     {
-                        newMaterial.EmissionColor = emissionSource.EmissionColor;
-                        newMaterial.EmissionStrength = emissionSource.EmissionStrength;
+                        newMaterial.SetEmission(emissionSource.EmissionColor, emissionSource.EmissionStrength);
                     }
                 }
                 else

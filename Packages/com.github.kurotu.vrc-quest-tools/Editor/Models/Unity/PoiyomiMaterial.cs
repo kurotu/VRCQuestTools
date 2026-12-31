@@ -137,24 +137,24 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal Texture EmissionMap3 => GetTextureProperty("_EmissionMap3");
 
         /// <summary>
-        /// Gets emission color 0.
+        /// Gets emission color 0 in linear space.
         /// </summary>
-        internal Color EmissionColor0 => GetColorProperty("_EmissionColor");
+        internal Color EmissionColor0 => GetLinearColorProperty("_EmissionColor");
 
         /// <summary>
-        /// Gets emission color 1.
+        /// Gets emission color 1 in linear space.
         /// </summary>
-        internal Color EmissionColor1 => GetColorProperty("_EmissionColor1");
+        internal Color EmissionColor1 => GetLinearColorProperty("_EmissionColor1");
 
         /// <summary>
-        /// Gets emission color 2.
+        /// Gets emission color 2 in linear space.
         /// </summary>
-        internal Color EmissionColor2 => GetColorProperty("_EmissionColor2");
+        internal Color EmissionColor2 => GetLinearColorProperty("_EmissionColor2");
 
         /// <summary>
-        /// Gets emission color 3.
+        /// Gets emission color 3 in linear space.
         /// </summary>
-        internal Color EmissionColor3 => GetColorProperty("_EmissionColor3");
+        internal Color EmissionColor3 => GetLinearColorProperty("_EmissionColor3");
 
         /// <summary>
         /// Gets emission mask 0.
@@ -456,9 +456,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal int RimStyle => (int)GetFloatProperty(RimProp("Style"));
 
         /// <summary>
-        /// Gets rim light color (styles 0 and 1).
+        /// Gets rim light color (styles 0 and 1) in linear space.
         /// </summary>
-        internal Color RimLightColor => GetColorProperty(RimProp("LightColor"));
+        internal Color RimLightColor => GetLinearColorProperty(RimProp("LightColor"));
 
         // ---- Style 0 (Poiyomi) ----
 
@@ -507,9 +507,9 @@ namespace KRT.VRCQuestTools.Models.Unity
         // ---- Style 2 (LilToon) ----
 
         /// <summary>
-        /// Gets rim color for LilToon style (style 2 only, HDR).
+        /// Gets rim color for LilToon style (style 2 only, HDR) in linear space.
         /// </summary>
-        internal Color RimColorLilToon => GetColorProperty(RimProp("Color"));
+        internal Color RimColorLilToon => GetLinearColorProperty(RimProp("Color"));
 
         /// <summary>
         /// Gets rim border (style 2 only, Range 0-1).
@@ -907,6 +907,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <returns>Property value or default(Color) when absent.</returns>
         private Color GetColorProperty(string name)
             => Material.HasProperty(name) ? Material.GetColor(name) : default;
+
+        /// <summary>
+        /// Gets a Color property from the material in linear space, or default(Color) when the property is absent.
+        /// </summary>
+        /// <param name="name">Property name.</param>
+        /// <returns>Color which the shader receives, or default(Color) when absent.</returns>
+        private Color GetLinearColorProperty(string name)
+            => Material.HasProperty(name) ? Utils.ColorUtility.GetLinearColor(Material, name) : default;
 
         /// <summary>
         /// Sets a float property only when it exists on the material.
