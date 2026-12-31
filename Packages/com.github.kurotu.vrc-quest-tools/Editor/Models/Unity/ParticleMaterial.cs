@@ -127,9 +127,9 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         /// <summary>
         /// Gets a value indicating whether emission should be baked additively.
-        /// Only applies to materials converted to the Additive shader.
+        /// Does not apply to materials converted to the Multiply shader, which cannot brighten the background.
         /// </summary>
-        internal bool BakeEmission => DestinationShaderName == AdditiveShaderName && HasEmission();
+        internal bool BakeEmission => DestinationShaderName != MultiplyShaderName && HasEmission();
 
         /// <inheritdoc/>
         internal override Shader AlbedoBakeShader => Shader.Find("Hidden/VRCQuestTools/Particle");
@@ -356,6 +356,11 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         private bool HasEmission()
         {
+            // The standard particle shaders keep the emission color and map while the emission is turned off.
+            if (Material.shader.keywordSpace.FindKeyword("_EMISSION").isValid && !Material.IsKeywordEnabled("_EMISSION"))
+            {
+                return false;
+            }
             if (Material.HasProperty("_EmissionColor"))
             {
                 var color = Material.GetColor("_EmissionColor");

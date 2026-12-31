@@ -13,7 +13,7 @@ Shader "Hidden/VRCQuestTools/Particle"
         _VQT_Cutoff ("VQT Cutoff", Range(0, 1)) = 0
         _VQT_AlphaToOne ("VQT Alpha To One", Float) = 0
         _VQT_Emission ("VQT Emission", Float) = 0
-        _EmissionMap ("Emission", 2D) = "black" {}
+        _EmissionMap ("Emission", 2D) = "white" {}
         [HDR]_EmissionColor ("EmissionColor", Color) = (0,0,0,1)
     }
     SubShader
@@ -66,7 +66,7 @@ Shader "Hidden/VRCQuestTools/Particle"
             {
                 fixed4 col = tex2D(_MainTex, i.uv) * _VQT_Tint;
 
-                // Additive emission (Additive destination only).
+                // Additive emission (Additive and Toon Lit destinations only).
                 if (_VQT_Emission > 0.5)
                 {
                     col.rgb += tex2D(_EmissionMap, i.uv).rgb * _EmissionColor.rgb;

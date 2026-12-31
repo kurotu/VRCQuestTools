@@ -380,6 +380,7 @@ namespace KRT.VRCQuestTools.Models
             source.mainTexture = CreateTexture(Color.white);
             source.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             source.SetFloat("_DstBlend", (float)BlendMode.One);
+            source.EnableKeyword("_EMISSION");
             source.SetTexture("_EmissionMap", CreateTexture(Color.white));
             source.SetColor("_EmissionColor", color);
 
