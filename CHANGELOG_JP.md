@@ -22,6 +22,7 @@
 - Toon Standard への変換で、メタリック、グロス、Occlusion、マットキャップのマスクの値が本来より低くなる問題を修正。テクスチャキャッシュを再利用したときと、手動変換のときに発生していました。手動変換済みのアバターは、変換し直すと見た目が変わります。
 - メインテクスチャにタイリングやオフセットを設定した lilToon マテリアルを Toon Standard に変換すると、ノーマルマップ、Occlusion、メタリック、グロス、マットキャップのマスクのタイリングが lilToon と異なる問題を修正。
 - 2影色や影色のアルファを使う lilToon マテリアルを変換すると、Occlusion の暗さが lilToon の影色と異なる問題を修正。
+- lilToon マテリアルを Toon Lit または MatCap Lit に変換すると、ノーマルマップから生成する影の色が lilToon と異なる問題を修正。2影や3影が重なる部分が暗くなりすぎる、使用していない2影と3影の境界に暗い帯が出る、1影色のアルファによって影が薄くなる、という違いがありました。手動変換済みのアバターは、再変換すると見た目が変わります。
 - lilToon マテリアルと、Stylized Reflections を lilToon モードで使う Poiyomi マテリアルを Toon Standard に変換すると、メタリックが強くなりすぎる問題を修正。
 - Poiyomi マテリアルを Toon Standard に変換するとき、Packed Maps のチャンネルが White の場合や、Invert Metallic または Invert Smoothness が有効な場合に、メタリックとスムースネスが正しく変換されない問題を修正。
 - AO マップの強度がすべて 0 の Poiyomi マテリアルを変換すると、Occlusion が適用される問題を修正。

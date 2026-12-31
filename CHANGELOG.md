@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed metallic, gloss, occlusion and matcap mask values becoming lower than intended in Toon Standard conversion. It happened when the texture cache was reused, and always in manual conversion. Manually converted avatars look different after they are converted again.
 - Fixed normal map, occlusion, metallic, gloss and matcap mask textures being tiled differently from lilToon in Toon Standard conversion when the main texture of the lilToon material has tiling or offset.
 - Fixed occlusion converted from lilToon materials not matching the darkness of lilToon's shadow colors when the 2nd shadow color or the alpha of the shadow color is used.
+- Fixed the shadow baked from the normal map of lilToon materials not matching lilToon's shadow colors in Toon Lit and MatCap Lit conversion. Areas where the 2nd or 3rd shadow overlaps were too dark, a dark band appeared at the border of unused 2nd and 3rd shadows, and the alpha of the 1st shadow color weakened the shadow. Manually converted avatars look different after they are converted again.
 - Fixed metallic of lilToon materials and Poiyomi materials with lilToon-style stylized reflections being too strong in Toon Standard conversion.
 - Fixed wrong metallic and smoothness in Toon Standard conversion of Poiyomi materials when a Packed Maps channel is White, or Invert Metallic or Invert Smoothness is enabled.
 - Fixed Poiyomi materials whose AO map strengths are all 0 being converted with occlusion.
