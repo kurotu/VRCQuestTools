@@ -425,18 +425,19 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <summary>
         /// Gets the index of the active rim lighting slot, or -1 when no rim is enabled.
         /// Poiyomi has two rim slots (slot 0 = "_Rim*", slot 1 = "_Rim2*"), but ToonStandard
-        /// provides only one. The lowest-numbered enabled slot is selected.
+        /// provides only one. The lowest-numbered enabled slot is selected. A slot which multiplies the rim
+        /// to the base color is skipped, because Toon Standard can only add the rim.
         /// </summary>
         internal int ActiveRimSlot
         {
             get
             {
-                if (GetBoolPropertyWithFallback("_EnableRimLighting", "_RimStyle"))
+                if (GetBoolPropertyWithFallback("_EnableRimLighting", "_RimStyle") && !IsMultiplicativeRim("_Rim"))
                 {
                     return 0;
                 }
 
-                if (GetBoolPropertyWithFallback("_EnableRim2Lighting", "_Rim2Style"))
+                if (GetBoolPropertyWithFallback("_EnableRim2Lighting", "_Rim2Style") && !IsMultiplicativeRim("_Rim2"))
                 {
                     return 1;
                 }
@@ -446,7 +447,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <summary>
-        /// Gets a value indicating whether rim lighting is enabled.
+        /// Gets a value indicating whether rim lighting which can be converted is enabled.
         /// </summary>
         internal bool UseRimLighting => ActiveRimSlot >= 0;
 
@@ -948,6 +949,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <returns>The resolved property name.</returns>
         private string RimProp(string suffix)
             => (ActiveRimSlot == 1 ? "_Rim2" : "_Rim") + suffix;
+
+        /// <summary>
+        /// Gets whether the rim of a slot is multiplied to the base color. Only the LilToon style (2) has the blend mode.
+        /// </summary>
+        /// <param name="prefix">Property prefix of the slot.</param>
+        /// <returns>True when the rim is multiplied.</returns>
+        private bool IsMultiplicativeRim(string prefix)
+            => (int)GetFloatProperty(prefix + "Style") == 2 && (int)GetFloatProperty(prefix + "BlendMode") == 3;
 
         /// <summary>
         /// Resolves a matcap property name for the active matcap slot.

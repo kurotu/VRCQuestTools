@@ -1016,6 +1016,34 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that a rim light with the Multiply blend mode is not converted, because Toon Standard can only add the rim.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (1: Add, 3: Multiply).</param>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        /// <param name="expected">Expected use of the rim.</param>
+        [TestCase(1, false, true)]
+        [TestCase(1, true, true)]
+        [TestCase(3, false, false)]
+        [TestCase(3, true, false)]
+        public void GenerateMaterial_RimBlendMode_SkipsMultiply(int blendMode, bool generateQuestTextures, bool expected)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat("_UseRim", 1);
+            sourceMaterial.Object.SetFloat("_RimBlendMode", blendMode);
+
+            var settings = CreateFeatureSettings(generateQuestTextures);
+            settings.useRimLighting = true;
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+
+            Assert.AreEqual(expected, new ToonStandardMaterialWrapper(resultMaterial.Object).UseRimLighting);
+        }
+
+        /// <summary>
         /// Test that the matcap color is multiplied to the matcap texture without being squared.
         /// </summary>
         /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>

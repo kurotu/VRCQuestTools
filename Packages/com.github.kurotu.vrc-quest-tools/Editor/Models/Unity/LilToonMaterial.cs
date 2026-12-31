@@ -455,6 +455,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal bool UseRimLight => Material.GetFloat("_UseRim") > 0.5f;
 
         /// <summary>
+        /// Gets a value indicating whether the rim light is multiplied to the base color, which darkens the edge. lilToonLite has no blend mode and always adds the rim light.
+        /// </summary>
+        internal bool IsRimLightMultiplicative => Material.HasProperty("_RimBlendMode") && (int)Material.GetFloat("_RimBlendMode") == 3;
+
+        /// <summary>
         /// Gets the rim light color in linear space.
         /// </summary>
         internal Color RimLightColor => Utils.ColorUtility.GetLinearColor(Material, "_RimColor");
