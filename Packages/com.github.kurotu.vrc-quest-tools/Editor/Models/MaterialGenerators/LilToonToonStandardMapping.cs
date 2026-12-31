@@ -179,16 +179,12 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
                 (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
                 newMaterial.MatcapStrength = GetMatcapMaskStrength();
-                switch (lilMaterial.MatCapBlendingMode)
+                newMaterial.MatcapType = GetMapcapType();
+
+                // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
+                if (!GetUseMatcapMask())
                 {
-                    case LilToonMaterial.MatCapBlendMode.Normal:
-                    case LilToonMaterial.MatCapBlendMode.Add:
-                    case LilToonMaterial.MatCapBlendMode.Screen:
-                        newMaterial.MatcapType = ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
-                        break;
-                    case LilToonMaterial.MatCapBlendMode.Multiply:
-                        newMaterial.MatcapType = ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative;
-                        break;
+                    newMaterial.MainColor = ScaleReplacedMainColor(newMaterial.MainColor);
                 }
             }
 
@@ -318,6 +314,12 @@ namespace KRT.VRCQuestTools.Models
             if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Add || lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Screen)
             {
                 color = DarkenMatcapByAlbedoMix(color, lilMaterial.MatCapMainStrength);
+            }
+
+            if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
+            {
+                // The main color is hidden only by the opaque part, so the transparent part must have no effect.
+                return BakeMatcap(lilMaterial.MatCapTex, color, Color.black, completion);
             }
 
             return BakeMatcap(lilMaterial.MatCapTex, color, completion);
@@ -552,14 +554,10 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override Color GetMainColor()
         {
-            if (Settings.useMatcap && lilMaterial.UseMatCap && lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
-            {
-                if (!((IAlbedoSource)lilMaterial).RequiresAlbedoTexture(ToonStandardGenerator.CreateAlbedoBakeRequest(Settings, lilMaterial)))
-                {
-                    return Color.black;
-                }
-            }
-            return lilMaterial.Material.color;
+            // Called only without an albedo texture, so there is no matcap mask which limits the replacement.
+            return Settings.useMatcap
+                ? ScaleReplacedMainColor(lilMaterial.Material.color)
+                : lilMaterial.Material.color;
         }
 
         /// <inheritdoc/>
@@ -589,7 +587,10 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetMatcapMaskStrength()
         {
-            return lilMaterial.MatCapBlend * lilMaterial.MatCapColor.a;
+            // The part which the normal mode multiplies by the main color is included in the main color instead.
+            return lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal
+                ? lilMaterial.MatCapStrength * (1.0f - Mathf.Clamp01(lilMaterial.MatCapMainStrength))
+                : lilMaterial.MatCapStrength;
         }
 
         /// <inheritdoc/>
@@ -739,6 +740,23 @@ namespace KRT.VRCQuestTools.Models
                 SpecularBorder = lilMaterial.SpecularBorder,
                 SpecularBlur = lilMaterial.SpecularBlur,
             };
+        }
+
+        /// <summary>
+        /// Scales the main color where the matcap replaces it, because Toon Standard adds the matcap to it.
+        /// </summary>
+        /// <param name="mainColor">Main color in sRGB.</param>
+        /// <returns>Main color in sRGB.</returns>
+        private Color ScaleReplacedMainColor(Color mainColor)
+        {
+            var scale = lilMaterial.MatCapMainColorScale;
+            if (scale == Color.white)
+            {
+                return mainColor;
+            }
+            var color = (mainColor.linear * scale).gamma;
+            color.a = mainColor.a;
+            return color;
         }
 
         /// <summary>

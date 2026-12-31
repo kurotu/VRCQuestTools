@@ -567,31 +567,42 @@ namespace KRT.VRCQuestTools.Utils
         /// <returns>Average of the converted colors.</returns>
         internal static Color GetAverageColor(Texture texture, Func<Color, Color> selector)
         {
-            const int maxSize = 64;
-            var (width, height) = AspectFitReduction(texture.width, texture.height, maxSize);
-            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var readable = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var prev = RenderTexture.active;
-            try
+            var (pixels, _, _) = GetDownscaledPixels(texture);
+            var sum = Color.clear;
+            foreach (var pixel in pixels)
             {
-                DownscaleBlit(texture, true, rt);
-                RenderTexture.active = rt;
-                readable.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                sum += selector(pixel.linear);
+            }
+            return sum / pixels.Length;
+        }
 
-                var pixels = readable.GetPixels();
-                var sum = Color.clear;
-                foreach (var pixel in pixels)
-                {
-                    sum += selector(pixel.linear);
-                }
-                return sum / pixels.Length;
-            }
-            finally
+        /// <summary>
+        /// Gets the average color of a matcap texture in the circle which is displayed on a sphere. The corners are never displayed.
+        /// </summary>
+        /// <param name="matcap">Matcap texture. It does not have to be readable. Null is treated as white.</param>
+        /// <returns>Average linear color. RGB is multiplied by the alpha of each pixel.</returns>
+        internal static Color GetMatcapAverageColor(Texture matcap)
+        {
+            if (matcap == null)
             {
-                RenderTexture.active = prev;
-                RenderTexture.ReleaseTemporary(rt);
-                UnityEngine.Object.DestroyImmediate(readable);
+                return Color.white;
             }
+
+            var (pixels, width, height) = GetDownscaledPixels(matcap);
+            var sum = Color.clear;
+            var count = 0;
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var x = ((((i % width) + 0.5f) / width) * 2.0f) - 1.0f;
+                var y = ((((i / width) + 0.5f) / height) * 2.0f) - 1.0f;
+                if ((x * x) + (y * y) <= 1.0f)
+                {
+                    var pixel = pixels[i].linear;
+                    sum += new Color(pixel.r * pixel.a, pixel.g * pixel.a, pixel.b * pixel.a, pixel.a);
+                    count++;
+                }
+            }
+            return sum / count;
         }
 
         /// <summary>
@@ -1125,6 +1136,34 @@ namespace KRT.VRCQuestTools.Utils
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Gets the sRGB pixels of a texture downscaled to 64px or less.
+        /// </summary>
+        /// <param name="texture">Texture. It does not have to be readable.</param>
+        /// <returns>Pixels and their size.</returns>
+        private static (Color[] Pixels, int Width, int Height) GetDownscaledPixels(Texture texture)
+        {
+            const int maxSize = 64;
+            var (width, height) = AspectFitReduction(texture.width, texture.height, maxSize);
+            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var readable = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var prev = RenderTexture.active;
+            try
+            {
+                DownscaleBlit(texture, true, rt);
+                RenderTexture.active = rt;
+                readable.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+
+                return (readable.GetPixels(), width, height);
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(readable);
+            }
         }
 
         /// <summary>

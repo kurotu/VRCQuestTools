@@ -450,6 +450,33 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal MatCapBlendMode MatCapBlendingMode => (MatCapBlendMode)Material.GetFloat("_MatCapBlendMode");
 
         /// <summary>
+        /// Gets the opacity of the matcap (0-1) without the mask texture.
+        /// </summary>
+        internal float MatCapStrength => Mathf.Clamp01(MatCapBlend * MatCapColor.a);
+
+        /// <summary>
+        /// Gets the linear color to multiply the main color by before Toon Standard adds the matcap, without the mask texture.
+        /// The normal mode replaces the main color with the matcap, which is multiplied by the main color depending on the main
+        /// color strength. Toon Standard cannot do both in one matcap, so the multiplied part is approximated by the average color
+        /// of the matcap texture. The alpha of the texture is averaged for the same reason.
+        /// </summary>
+        internal Color MatCapMainColorScale
+        {
+            get
+            {
+                if (!UseMatCap || MatCapBlendingMode != MatCapBlendMode.Normal)
+                {
+                    return Color.white;
+                }
+
+                var average = TextureUtility.GetMatcapAverageColor(MatCapTex);
+                var multiplied = average * MatCapColor * (MatCapStrength * Mathf.Clamp01(MatCapMainStrength));
+                var remaining = 1.0f - (MatCapStrength * average.a);
+                return new Color(remaining + multiplied.r, remaining + multiplied.g, remaining + multiplied.b, 1.0f);
+            }
+        }
+
+        /// <summary>
         /// Gets a value indicating whether to use rim light.
         /// </summary>
         internal bool UseRimLight => Material.GetFloat("_UseRim") > 0.5f;
@@ -505,6 +532,11 @@ namespace KRT.VRCQuestTools.Models.Unity
             if (Material.mainTexture != null)
             {
                 textures.Add(Material.mainTexture);
+            }
+            else if (UsesMatCapMaskForAlbedo(request))
+            {
+                // The baked texture takes the size of the mask.
+                textures.Add(MatCapMask);
             }
 
             // Include Main2nd if enabled
@@ -949,6 +981,7 @@ namespace KRT.VRCQuestTools.Models.Unity
                 baker.Object.shader = lilBaker;
                 baker.Object.SetFloat("_VQT_MainTexBrightness", request.Brightness);
                 baker.Object.SetFloat("_VQT_GenerateShadow", request.ShadeFromNormalMap ? 1 : 0);
+                baker.Object.SetVector("_VQT_MatCapMainColorScale", request.TargetRendersMatcap ? MatCapMainColorScale : Color.white);
                 baker.Object.mainTexture = main;
                 baker.Object.mainTextureOffset = new Vector2(0.0f, 0.0f);
                 baker.Object.mainTextureScale = new Vector2(1.0f, 1.0f);

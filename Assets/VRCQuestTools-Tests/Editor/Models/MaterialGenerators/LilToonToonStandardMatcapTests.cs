@@ -1,0 +1,269 @@
+// <copyright file="LilToonToonStandardMatcapTests.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
+using System.Collections.Generic;
+using KRT.VRCQuestTools.Models.Unity;
+using KRT.VRCQuestTools.Utils;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace KRT.VRCQuestTools.Models
+{
+    /// <summary>
+    /// Tests for the normal blend mode of lilToon matcap to Toon Standard conversion.
+    /// </summary>
+    public class LilToonToonStandardMatcapTests
+    {
+        // Block compression changes solid colors slightly.
+        private const float TextureTolerance = 0.02f;
+
+        private readonly List<Object> objects = new List<Object>();
+        private Material source;
+
+        /// <summary>
+        /// Creates a lilToon material whose matcap replaces the main color.
+        /// </summary>
+        [SetUp]
+        public void SetUp()
+        {
+            TestUtils.AssertIgnoreOnMissingShader("lilToon");
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            var version = AssetUtility.LilToonVersion;
+            if (version < new SemVer(1, 10, 0) || version >= new SemVer(3, 0, 0))
+            {
+                Assert.Ignore($"lilToon version {version} is not supported.");
+            }
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
+            source = Track(new Material(Shader.Find("lilToon")));
+            source.SetFloat("_UseMatCap", 1.0f);
+            source.SetFloat("_MatCapBlendMode", 0.0f);
+        }
+
+        /// <summary>
+        /// Destroys the created objects.
+        /// </summary>
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var obj in objects)
+            {
+                Object.DestroyImmediate(obj);
+            }
+            objects.Clear();
+        }
+
+        /// <summary>
+        /// Test that the main color remains only as much as the matcap leaves it.
+        /// </summary>
+        /// <param name="generateTextures">Whether to generate textures.</param>
+        /// <param name="hasMainTexture">Whether the source has a main texture.</param>
+        /// <param name="blend">Matcap blend.</param>
+        /// <param name="alpha">Alpha of the matcap color.</param>
+        /// <param name="strength">Expected strength of the matcap.</param>
+        [TestCase(true, true, 1.0f, 1.0f, 1.0f)]
+        [TestCase(true, true, 0.5f, 1.0f, 0.5f)]
+        [TestCase(true, true, 0.5f, 0.5f, 0.25f)]
+        [TestCase(true, false, 1.0f, 1.0f, 1.0f)]
+        [TestCase(true, false, 0.5f, 0.5f, 0.25f)]
+        [TestCase(false, true, 0.5f, 0.5f, 0.25f)]
+        [TestCase(false, false, 0.5f, 0.5f, 0.25f)]
+        public void Normal_ReplacesMainColor(bool generateTextures, bool hasMainTexture, float blend, float alpha, float strength)
+        {
+            source.mainTexture = hasMainTexture ? CreateSolidTexture(Color.white) : null;
+            source.SetFloat("_MatCapBlend", blend);
+            source.SetColor("_MatCapColor", new Color(1.0f, 1.0f, 1.0f, alpha));
+
+            var result = Convert(generateTextures);
+
+            var rest = 1.0f - strength;
+            Assert.AreEqual(ToonStandardMaterialWrapper.MatcapTypeMode.Additive, result.MatcapType);
+            Assert.AreEqual(strength, result.MatcapStrength, 0.001f);
+            AssertColor(new Color(rest, rest, rest), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that the main color is hidden only where the mask displays the matcap.
+        /// </summary>
+        /// <param name="hasMainTexture">Whether the source has a main texture.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Normal_Masked_HidesMainColorInMask(bool hasMainTexture)
+        {
+            source.mainTexture = hasMainTexture ? CreateSolidTexture(Color.white, 32) : null;
+            source.SetTexture("_MatCapBlendMask", CreateMask());
+
+            var result = Convert();
+
+            AssertColor(Color.white, GetAlbedo(result, 0.25f), "Albedo out of the mask");
+            AssertColor(Color.black, GetAlbedo(result, 0.75f), "Albedo in the mask");
+        }
+
+        /// <summary>
+        /// Test that the main color cannot follow the mask without texture generation, so it is not changed.
+        /// </summary>
+        [Test]
+        public void Normal_Masked_NonBake_KeepsMainColor()
+        {
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetTexture("_MatCapBlendMask", CreateMask());
+
+            AssertColor(Color.white, GetAlbedo(Convert(false), 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that other blend modes and a disabled matcap do not darken the main color.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="useSourceMatcap">Whether the source uses matcap.</param>
+        /// <param name="convertMatcap">Whether the conversion supports matcap.</param>
+        [TestCase(0, false, true)]
+        [TestCase(0, true, false)]
+        [TestCase(1, true, true)]
+        [TestCase(2, true, true)]
+        [TestCase(3, true, true)]
+        public void NoReplacement_KeepsMainColor(int blendMode, bool useSourceMatcap, bool convertMatcap)
+        {
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_UseMatCap", useSourceMatcap ? 1.0f : 0.0f);
+            source.SetFloat("_MatCapBlendMode", blendMode);
+
+            AssertColor(Color.white, GetAlbedo(Convert(useMatcap: convertMatcap), 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that the main color strength moves the matcap into the main color gradually.
+        /// </summary>
+        /// <param name="generateTextures">Whether to generate textures.</param>
+        /// <param name="mainStrength">Main color strength.</param>
+        [Test]
+        public void Normal_MainStrength_MovesMatcapToMainColor([Values(true, false)] bool generateTextures, [Values(0.0f, 0.49f, 0.51f, 1.0f)] float mainStrength)
+        {
+            // The average color of the matcap is the same as its color.
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_MatCapMainStrength", mainStrength);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(gray, gray, gray)));
+
+            var result = Convert(generateTextures);
+
+            var albedo = 0.5f * mainStrength;
+            Assert.AreEqual(ToonStandardMaterialWrapper.MatcapTypeMode.Additive, result.MatcapType);
+            Assert.AreEqual(1.0f - mainStrength, result.MatcapStrength, 0.001f);
+            AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that a transparent matcap texture weakens the matcap and leaves the main color.
+        /// </summary>
+        /// <param name="mainStrength">Main color strength.</param>
+        /// <param name="albedo">Expected brightness of the albedo.</param>
+        [TestCase(0.0f, 0.75f)]
+        [TestCase(1.0f, 0.875f)]
+        public void Normal_TransparentTexture_LeavesMainColor(float mainStrength, float albedo)
+        {
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_MatCapMainStrength", mainStrength);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(gray, gray, gray, 0.25f)));
+
+            var result = Convert();
+
+            AssertColor(new Color(0.125f, 0.125f, 0.125f), SamplePixel(result.Matcap, 0.5f), "Matcap");
+            AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        private static void AssertColor(Color expected, Color actual, string message)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(expected[i], actual[i], TextureTolerance, $"{message}: expected {expected} but was {actual}.");
+            }
+        }
+
+        // Gets the linear color of the albedo before the matcap is applied.
+        private static Color GetAlbedo(ToonStandardMaterialWrapper material, float u)
+        {
+            var color = material.MainColor.linear;
+            return material.MainTexture == null ? color : color * SamplePixel(material.MainTexture, u);
+        }
+
+        private static Color SamplePixel(Texture texture, float u)
+        {
+            // Convert to a linear RenderTexture because the generated textures may be non-readable.
+            var rt = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            var readable = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false, true);
+            try
+            {
+                Graphics.Blit(texture, rt);
+                RenderTexture.active = rt;
+                readable.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                return readable.GetPixel((int)(texture.width * u), texture.height / 2);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.DestroyImmediate(readable);
+            }
+        }
+
+        private ToonStandardMaterialWrapper Convert(bool generateTextures = true, bool useMatcap = true)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateTextures,
+                maxTextureSize = TextureSizeLimit.Max256x256,
+            };
+            settings.SetAllFeatures(false);
+            settings.useMatcap = useMatcap;
+
+            Material result = null;
+            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new LilToonMaterial(source), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            Assert.IsNotNull(result, "Generated material should not be null.");
+            return new ToonStandardMaterialWrapper(Track(result));
+        }
+
+        // Black in the left half and white in the right half.
+        private Texture2D CreateMask()
+        {
+            var texture = Track(new Texture2D(32, 32, TextureFormat.RGBA32, false, true));
+            for (var y = 0; y < texture.height; y++)
+            {
+                for (var x = 0; x < texture.width; x++)
+                {
+                    texture.SetPixel(x, y, x < texture.width / 2 ? Color.black : Color.white);
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
+
+        private Texture2D CreateSolidTexture(Color color, int size = 4)
+        {
+            var texture = Track(new Texture2D(size, size, TextureFormat.RGBA32, false, false));
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    texture.SetPixel(x, y, color);
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
+
+        private T Track<T>(T obj)
+            where T : Object
+        {
+            objects.Add(obj);
+            return obj;
+        }
+    }
+}
