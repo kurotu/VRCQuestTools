@@ -99,10 +99,10 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                 return tex2D(tex, newUV);
             }
 
-            float4 emissionRGB(float4 emiColor, float4 emi, float emiBlend, float4 emiMask, float4 albedo, float mainStrength) {
-                float4 emi_tmp = emi * emiColor;
-                float4 ret = lerp(emi_tmp, emi_tmp * albedo, mainStrength) * emiMask;
-                ret.rgb *= emiBlend;
+            float4 emissionRGB(float4 emiColor, float4 emi, float emiBlend, float4 emiMask, float3 albedo, float mainStrength) {
+                float4 ret = emi * emiColor * emiMask;
+                // The alpha of the main texture does not weaken the emission in lilToon.
+                ret.rgb = lerp(ret.rgb, ret.rgb * albedo, mainStrength) * emiBlend;
                 return ret;
             }
 
@@ -163,7 +163,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                     float4 emi = sampleTex2D(_EmissionMap, i.uv_EmissionMap, angle);
                     angle = _EmissionBlendMask_ScrollRotate.b;
                     float4 emiMask = sampleTex2D(_EmissionBlendMask, i.uv_EmissionBlendMask, angle);
-                    emi = emissionRGB(_EmissionColor, emi, _EmissionBlend, emiMask, albedo, _EmissionMainStrength);
+                    emi = emissionRGB(_EmissionColor, emi, _EmissionBlend, emiMask, albedo.rgb, _EmissionMainStrength);
                     if (_EmissionUseGrad) {
                         // Use first color
                         fixed4 c = _EmissionGradTex.Sample(sampler_EmissionGradTex, 0);
@@ -179,8 +179,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Emission"
                     float4 emi = sampleTex2D(_Emission2ndMap, i.uv_Emission2ndMap, angle);
                     angle = _Emission2ndBlendMask_ScrollRotate.b;
                     float4 emiMask = sampleTex2D(_Emission2ndBlendMask, i.uv_Emission2ndBlendMask, angle);
-                    // The alpha of the main texture does not weaken the emission in lilToon.
-                    emi = emissionRGB(_Emission2ndColor, emi, _Emission2ndBlend, emiMask, float4(albedo.rgb, 1), _Emission2ndMainStrength);
+                    emi = emissionRGB(_Emission2ndColor, emi, _Emission2ndBlend, emiMask, albedo.rgb, _Emission2ndMainStrength);
                     if (_Emission2ndUseGrad) {
                         // Use first color
                         fixed4 c = _Emission2ndGradTex.Sample(sampler_Emission2ndGradTex, 0);
