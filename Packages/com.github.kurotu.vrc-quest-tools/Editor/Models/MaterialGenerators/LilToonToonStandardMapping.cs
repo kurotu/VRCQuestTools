@@ -39,6 +39,14 @@ namespace KRT.VRCQuestTools.Models
         /// </summary>
         private (Vector2 Scale, Vector2 Offset) MainTextureST => ((IAlbedoSource)lilMaterial).MainTextureST;
 
+        private bool IsToonHighlight => lilMaterial.ApplySpecular && lilMaterial.SpecularToon;
+
+        /// <summary>
+        /// Gets the brightness of the reflection color. ReflectionColor is authored in sRGB (gamma) space in the Inspector;
+        /// linearize before computing luminance so it matches how lilToon composes it in the shader.
+        /// </summary>
+        private float ReflectionColorWeight => Utils.ColorUtility.GetRec709Grayscale(lilMaterial.ReflectionColor.linear) * lilMaterial.ReflectionColor.a;
+
         /// <inheritdoc/>
         internal override Material ConvertToToonStandard()
         {
@@ -150,8 +158,9 @@ namespace KRT.VRCQuestTools.Models
 
                 newMaterial.GlossMap = lilMaterial.SmoothnessTex;
                 (newMaterial.GlossMapTextureScale, newMaterial.GlossMapTextureOffset) = GetGlossMapST();
-                newMaterial.GlossStrength = lilMaterial.Smoothness;
-                newMaterial.Sharpness = 1.0f - lilMaterial.SpecularBlur;
+                newMaterial.GlossStrength = GetGlossStrength();
+                newMaterial.Sharpness = GetSharpness();
+                newMaterial.Reflectance = GetReflectance();
             }
 
             if (lilMaterial.UseMatCap && Settings.useMatcap)
@@ -261,8 +270,8 @@ namespace KRT.VRCQuestTools.Models
             // ReflectionColor is authored in sRGB (gamma) space in the Inspector; linearize before
             // computing luminance so it matches how lilToon composes it in the shader
             // (same treatment as GetOcclusionStrength's shadow colors).
-            var reflectionColor = lilMaterial.ReflectionColor;
-            var reflectionColorGrayscale = Utils.ColorUtility.GetRec709Grayscale(reflectionColor.linear) * reflectionColor.a;
+            // The toon highlight reflects the color in GetSpecular() because a lower gloss erases the highlight.
+            var reflectionColorGrayscale = IsToonHighlight ? 1.0f : ReflectionColorWeight;
             var reflectionGrayscaleTex = RenderTexture.GetTemporary(reflectionColorTexWidth, reflectionColorTexHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             var mat0 = new Material(Shader.Find("Hidden/VRCQuestTools/Swizzle"));
             mat0.SetTexture("_Texture0", reflectionColorTex);
@@ -528,7 +537,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetGlossStrength()
         {
-            return lilMaterial.Smoothness;
+            return GetSpecular().GetGlossStrength();
         }
 
         /// <inheritdoc/>
@@ -599,7 +608,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetReflectance()
         {
-            return lilMaterial.Reflectance;
+            return GetSpecular().GetReflectance();
         }
 
         /// <inheritdoc/>
@@ -647,7 +656,7 @@ namespace KRT.VRCQuestTools.Models
         /// <inheritdoc/>
         internal override float GetSharpness()
         {
-            return 1.0f - lilMaterial.SpecularBlur;
+            return GetSpecular().GetSharpness();
         }
 
         /// <inheritdoc/>
@@ -657,7 +666,7 @@ namespace KRT.VRCQuestTools.Models
             {
                 return false;
             }
-            return lilMaterial.SmoothnessTex != null || lilMaterial.ReflectionColorTex != null || lilMaterial.ReflectionColor != Color.white;
+            return lilMaterial.SmoothnessTex != null || lilMaterial.ReflectionColorTex != null || (!IsToonHighlight && lilMaterial.ReflectionColor != Color.white);
         }
 
         /// <inheritdoc/>
@@ -704,6 +713,27 @@ namespace KRT.VRCQuestTools.Models
         internal override bool GetUseSpecular()
         {
             return lilMaterial.UseReflection;
+        }
+
+        /// <summary>
+        /// Gets the specular of the material.
+        /// </summary>
+        /// <returns>Specular.</returns>
+        private LilToonStyleSpecular GetSpecular()
+        {
+            return new LilToonStyleSpecular
+            {
+                Smoothness = lilMaterial.Smoothness,
+
+                // lilToon _Reflectance is a [Gamma] property.
+                LinearReflectance = Mathf.GammaToLinearSpace(lilMaterial.Reflectance),
+                ColorWeight = IsToonHighlight ? ReflectionColorWeight : 1.0f,
+                ApplySpecular = lilMaterial.ApplySpecular,
+                ApplyReflection = lilMaterial.ApplyReflection,
+                SpecularToon = lilMaterial.SpecularToon,
+                SpecularBorder = lilMaterial.SpecularBorder,
+                SpecularBlur = lilMaterial.SpecularBlur,
+            };
         }
 
         /// <summary>

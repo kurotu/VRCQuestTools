@@ -158,7 +158,7 @@
             "name": "_GlossStrength",
             "type": "Range",
             "values": [
-                0.699999988079071
+                0.7565135359764099
             ],
             "textureIndex": -1
         },
@@ -166,7 +166,7 @@
             "name": "_Reflectance",
             "type": "Range",
             "values": [
-                0.5
+                0.6771067380905151
             ],
             "textureIndex": -1
         },

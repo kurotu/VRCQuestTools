@@ -652,6 +652,31 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float StylizedSpecularBlur => GetFloatProperty("_SpecularBlur");
 
         /// <summary>
+        /// Gets the stylized lilToon specular border (mode 1, Range 0-1).
+        /// </summary>
+        internal float StylizedSpecularBorder => GetFloatProperty("_SpecularBorder", 0.5f);
+
+        /// <summary>
+        /// Gets a value indicating whether the stylized lilToon specular is toon (mode 1).
+        /// </summary>
+        internal bool StylizedSpecularToon => GetFloatProperty("_SpecularToon", 1.0f) > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the stylized lilToon specular is enabled (mode 1).
+        /// </summary>
+        internal bool StylizedApplySpecular => GetFloatProperty("_ApplySpecular", 1.0f) > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the stylized lilToon environment reflection is enabled (mode 1).
+        /// </summary>
+        internal bool StylizedApplyReflection => GetFloatProperty("_ApplyReflection") > 0.5f;
+
+        /// <summary>
+        /// Gets the stylized lilToon reflection color (mode 1).
+        /// </summary>
+        internal Color StylizedReflectionColor => Material.HasProperty("_ReflectionColor") ? Material.GetColor("_ReflectionColor") : Color.white;
+
+        /// <summary>
         /// Gets a value indicating whether vertex coloring should be applied.
         /// True when vertex coloring is enabled and blend amount exceeds 50%.
         /// </summary>
