@@ -169,7 +169,7 @@ namespace KRT.VRCQuestTools.Utils
                 outFile = $"{saveDir}/AnimatorControllers/{controller.name}_from_{guid}.controller";
                 cloneController = AssetUtility.CreateAsset(cloneController, outFile, c =>
                 {
-                    foreach (var obj in AssetUtility.GetAllObjectReferences(cloneController))
+                    foreach (var obj in AssetUtility.GetAllObjectReferences(c))
                     {
                         if (string.IsNullOrEmpty(AssetDatabase.GetAssetPath(obj)))
                         {
