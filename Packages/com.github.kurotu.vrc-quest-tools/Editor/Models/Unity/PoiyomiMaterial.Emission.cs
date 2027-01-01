@@ -207,12 +207,18 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <summary>
-        /// Gets the emission strength of the emission channel.
+        /// Gets the emission strength of the emission channel. It is 0 when the channel never glows because an invert is
+        /// enabled without a mask, which Poiyomi treats as an inverted white mask.
         /// </summary>
         /// <param name="index">Emission channel index (0-3).</param>
         /// <returns>Emission strength.</returns>
         internal float GetEmissionStrengthByIndex(int index)
         {
+            if (GetEmissionMaskInvertByIndex(index) && GetEmissionMaskByIndex(index) == null)
+            {
+                return 0.0f;
+            }
+
             switch (index)
             {
                 case 0:
@@ -357,6 +363,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTextureScale("_EmissionMask", EmissionMaskTextureScale0);
             bakeMat.SetTextureOffset("_EmissionMask", EmissionMaskTextureOffset0);
             bakeMat.SetFloat("_EmissionMaskChannel", EmissionMaskChannel0);
+            bakeMat.SetFloat("_EmissionMaskInvert", GetEmissionMaskInvertByIndex(0) ? 1.0f : 0.0f);
             bakeMat.SetFloat("_EmissionStrength", EmissionStrength0);
             bakeMat.SetFloat("_EmissionBaseColorAsMap", EmissionBaseColorAsMap0 ? 1.0f : 0.0f);
 
@@ -369,6 +376,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTextureScale("_EmissionMask1", EmissionMaskTextureScale1);
             bakeMat.SetTextureOffset("_EmissionMask1", EmissionMaskTextureOffset1);
             bakeMat.SetFloat("_EmissionMaskChannel1", EmissionMaskChannel1);
+            bakeMat.SetFloat("_EmissionMaskInvert1", GetEmissionMaskInvertByIndex(1) ? 1.0f : 0.0f);
             bakeMat.SetFloat("_EmissionStrength1", EmissionStrength1);
             bakeMat.SetFloat("_EmissionBaseColorAsMap1", EmissionBaseColorAsMap1 ? 1.0f : 0.0f);
 
@@ -381,6 +389,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTextureScale("_EmissionMask2", EmissionMaskTextureScale2);
             bakeMat.SetTextureOffset("_EmissionMask2", EmissionMaskTextureOffset2);
             bakeMat.SetFloat("_EmissionMaskChannel2", EmissionMaskChannel2);
+            bakeMat.SetFloat("_EmissionMaskInvert2", GetEmissionMaskInvertByIndex(2) ? 1.0f : 0.0f);
             bakeMat.SetFloat("_EmissionStrength2", EmissionStrength2);
             bakeMat.SetFloat("_EmissionBaseColorAsMap2", EmissionBaseColorAsMap2 ? 1.0f : 0.0f);
 
@@ -393,6 +402,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             bakeMat.SetTextureScale("_EmissionMask3", EmissionMaskTextureScale3);
             bakeMat.SetTextureOffset("_EmissionMask3", EmissionMaskTextureOffset3);
             bakeMat.SetFloat("_EmissionMaskChannel3", EmissionMaskChannel3);
+            bakeMat.SetFloat("_EmissionMaskInvert3", GetEmissionMaskInvertByIndex(3) ? 1.0f : 0.0f);
             bakeMat.SetFloat("_EmissionStrength3", EmissionStrength3);
             bakeMat.SetFloat("_EmissionBaseColorAsMap3", EmissionBaseColorAsMap3 ? 1.0f : 0.0f);
         }

@@ -1,0 +1,308 @@
+// <copyright file="PoiyomiEmissionTests.cs" company="kurotu">
+// Copyright (c) kurotu.
+// Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
+// </copyright>
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using KRT.VRCQuestTools.Models.Unity;
+using KRT.VRCQuestTools.Utils;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace KRT.VRCQuestTools.Models
+{
+    /// <summary>
+    /// Tests for the emission masks and the emission channels of Poiyomi in the conversion to each target.
+    /// Requires Poiyomi Toon (com.poiyomi.toon) to be installed; tests are skipped otherwise.
+    /// </summary>
+    public class PoiyomiEmissionTests
+    {
+        private const float Tolerance = 0.03f;
+
+        private static readonly Color EmissionColor = new Color(0.8f, 0.4f, 0.1f);
+
+        private readonly List<UnityEngine.Object> objects = new List<UnityEngine.Object>();
+        private Material source;
+
+        /// <summary>
+        /// Set up a black material without emission.
+        /// </summary>
+        [SetUp]
+        public void SetUp()
+        {
+            if (!AssetUtility.IsPoiyomiImported())
+            {
+                Assert.Ignore("Poiyomi is not installed.");
+            }
+
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+            source = Track(new Material(Shader.Find(".poiyomi/Poiyomi Toon")));
+            source.mainTexture = CreateTexture((u, v) => Color.white);
+            source.color = Color.black;
+        }
+
+        /// <summary>
+        /// Clean up objects.
+        /// </summary>
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var obj in objects)
+            {
+                UnityEngine.Object.DestroyImmediate(obj);
+            }
+            objects.Clear();
+        }
+
+        /// <summary>
+        /// The invert of the emission mask is baked into the emission map.
+        /// </summary>
+        /// <param name="channel">Emission channel.</param>
+        /// <param name="invert">Whether the mask is inverted.</param>
+        [Test]
+        public void EmissionMapReflectsMaskInvert([Values(0, 1, 2, 3)] int channel, [Values] bool invert)
+        {
+            SetEmission(channel, EmissionColor, CreateMask(), 1, invert);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(true));
+            AssertColor(invert ? Color.black : EmissionColor, Sample(wrapper.EmissionMap, 0.75f, 0.5f), "The right half");
+            AssertColor(invert ? EmissionColor : Color.black, Sample(wrapper.EmissionMap, 0.25f, 0.5f), "The left half");
+        }
+
+        /// <summary>
+        /// Poiyomi treats a missing mask as white, so the channel does not glow when it is inverted.
+        /// </summary>
+        /// <param name="generateTextures">Whether to generate textures.</param>
+        [Test]
+        public void InvertWithoutMaskDoesNotGlow([Values] bool generateTextures)
+        {
+            SetEmission(0, EmissionColor, null, 0, true);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(generateTextures));
+            Assert.AreEqual(0.0f, wrapper.EmissionStrength);
+        }
+
+        /// <summary>
+        /// An emission without an emission map is baked into the main texture by the selected component of the mask.
+        /// </summary>
+        /// <param name="channel">Emission channel.</param>
+        /// <param name="component">Mask component which the channel reads.</param>
+        /// <param name="invert">Whether the mask is inverted.</param>
+        [Test]
+        public void ToonLitReflectsUntexturedEmission([Values(0, 1, 2, 3)] int channel, [Values(0, 1, 2, 3)] int component, [Values] bool invert)
+        {
+            SetEmission(channel, EmissionColor, CreateMask(), component, invert);
+
+            // Each component is 1 in its own quarter.
+            var main = ConvertToToonLit().mainTexture;
+            for (var i = 0; i < 4; i++)
+            {
+                foreach (var v in new[] { 0.25f, 0.75f })
+                {
+                    var glows = GetMaskValue(component, (i + 0.5f) / 4, v) != invert;
+                    AssertColor(glows ? EmissionColor : Color.black, Sample(main, (i + 0.5f) / 4, v), $"Column {i}, v {v}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Without a mask, the emission color is added as it is. The alpha of the color is not used.
+        /// </summary>
+        [Test]
+        public void ToonLitIgnoresEmissionColorAlpha()
+        {
+            SetEmission(0, new Color(EmissionColor.r, EmissionColor.g, EmissionColor.b, 0.0f), null, 0, false);
+            AssertColor(EmissionColor, Sample(ConvertToToonLit().mainTexture, 0.5f, 0.5f), "The main texture");
+        }
+
+        /// <summary>
+        /// "Use Base Colors" multiplies the emission by the base color when it is baked into the main texture.
+        /// </summary>
+        [Test]
+        public void ToonLitMultipliesEmissionByBaseColor()
+        {
+            var baseColor = new Color(0.2f, 0.4f, 0.5f);
+            source.SetColor("_Color", baseColor.gamma);
+            SetEmission(0, EmissionColor, null, 0, false);
+            source.SetFloat("_EmissionBaseColorAsMap", 1.0f);
+            AssertColor(baseColor + (baseColor * EmissionColor), Sample(ConvertToToonLit().mainTexture, 0.5f, 0.5f), "The main texture");
+        }
+
+        /// <summary>
+        /// Without texture generation, channels which share the mask are added.
+        /// </summary>
+        /// <param name="hasMask">Whether the channels have a mask.</param>
+        [Test]
+        public void ChannelsAreAddedWithoutTextureGeneration([Values] bool hasMask)
+        {
+            var mask = hasMask ? CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black) : null;
+            SetEmission(0, new Color(0.6f, 0.1f, 0.0f), mask, 0, false);
+            SetEmission(2, new Color(0.0f, 0.1f, 0.5f), mask, 0, false, 0.5f);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            AssertColor(new Color(0.6f, 0.15f, 0.25f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, the emission map which is the closest to the sum of the channels is used.
+        /// </summary>
+        [Test]
+        public void ClosestMapIsUsedWithoutTextureGeneration()
+        {
+            var small = CreateTexture((u, v) => u < 0.1f ? Color.white : Color.black);
+            var large = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, Color.red, null, 0, false);
+            source.SetTexture("_EmissionMap", small);
+            SetEmission(1, Color.blue, null, 0, false);
+            source.SetTexture("_EmissionMap1", large);
+            source.SetTextureScale("_EmissionMap1", new Vector2(1, 2));
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(large, wrapper.EmissionMap);
+            Assert.AreEqual(new Vector2(1, 2), wrapper.EmissionMapTextureScale);
+            AssertColor(Color.blue, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, a grayscale mask is the emission map whichever color component the channel reads.
+        /// </summary>
+        /// <param name="component">Mask component which the channel reads.</param>
+        [Test]
+        public void GrayscaleMaskIsEmissionMapWithoutTextureGeneration([Values(0, 1, 2)] int component)
+        {
+            var mask = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, mask, component, false, 0.5f);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            Assert.AreEqual(0.5f, wrapper.EmissionStrength, "The strength may be animated, so it should be kept.");
+            AssertColor(EmissionColor, wrapper.EmissionColor.linear, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, a mask which cannot be an emission map darkens the emission by the area which glows,
+        /// instead of tinting the emission or glowing everywhere.
+        /// </summary>
+        /// <param name="invert">Whether the mask is inverted.</param>
+        [Test]
+        public void PackedOrInvertedMaskDarkensEmissionWithoutTextureGeneration([Values] bool invert)
+        {
+            // 1/4 of the material glows.
+            var mask = invert ? CreateTexture((u, v) => u > 0.25f ? Color.white : Color.black) : CreateMask();
+            SetEmission(0, EmissionColor, mask, 0, invert);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.IsNull(wrapper.EmissionMap);
+
+            // The average in the perceptual brightness.
+            AssertColor(EmissionColor * Mathf.Pow(0.25f, 2.2f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// R: the 1st column, G: the right half, B: the lower half, A: the upper left.
+        /// </summary>
+        private static bool GetMaskValue(int component, float u, float v)
+        {
+            switch (component)
+            {
+                case 0:
+                    return u < 0.25f;
+                case 1:
+                    return u > 0.5f;
+                case 2:
+                    return v < 0.5f;
+                default:
+                    return u < 0.5f && v > 0.5f;
+            }
+        }
+
+        private static Color Sample(Texture texture, float u, float v)
+        {
+            var decoded = TestUtils.DecodeToRGBA32((Texture2D)texture, texture.width, texture.height);
+            try
+            {
+                return decoded.GetPixel((int)(u * texture.width), (int)(v * texture.height)).linear;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(decoded);
+            }
+        }
+
+        private static void AssertColor(Color expected, Color actual, string message)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(expected[i], actual[i], Tolerance, $"{message}: expected {expected}, actual {actual}");
+            }
+        }
+
+        private void SetEmission(int channel, Color color, Texture mask, int component, bool invert, float strength = 1.0f)
+        {
+            var suffix = channel == 0 ? string.Empty : channel.ToString();
+            source.SetFloat("_EnableEmission" + suffix, 1.0f);
+            source.SetColor("_EmissionColor" + suffix, color);
+            source.SetFloat("_EmissionStrength" + suffix, strength);
+            source.SetTexture("_EmissionMask" + suffix, mask);
+            source.SetFloat(channel == 0 ? "_EmissionMaskChannel" : $"_EmissionMask{channel}Channel", component);
+            source.SetFloat("_EmissionMaskInvert" + suffix, invert ? 1.0f : 0.0f);
+        }
+
+        private Material ConvertToToonStandard(bool generateTextures)
+        {
+            var settings = new ToonStandardConvertSettings
+            {
+                generateQuestTextures = generateTextures,
+                mobileTextureFormat = MobileTextureFormat.NoOverride,
+            };
+            return Generate(new ToonStandardGenerator(settings, null, false));
+        }
+
+        private Material ConvertToToonLit()
+        {
+            return Generate(new ToonLitGenerator(new ToonLitConvertSettings { mainTextureBrightness = 1.0f }));
+        }
+
+        private Material Generate(IMaterialGenerator generator)
+        {
+            Material result = null;
+            generator.GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            Assert.IsNotNull(result);
+            foreach (var texture in result.GetTexturePropertyNames().Select(result.GetTexture).Where(t => t != null && !objects.Contains(t) && string.IsNullOrEmpty(UnityEditor.AssetDatabase.GetAssetPath(t))))
+            {
+                Track(texture);
+            }
+            return Track(result);
+        }
+
+        private Texture2D CreateMask()
+        {
+            return CreateTexture((u, v) => new Color(GetMaskValue(0, u, v) ? 1 : 0, GetMaskValue(1, u, v) ? 1 : 0, GetMaskValue(2, u, v) ? 1 : 0, GetMaskValue(3, u, v) ? 1 : 0));
+        }
+
+        private Texture2D CreateTexture(Func<float, float, Color> pixel)
+        {
+            const int size = 64;
+            var texture = Track(new Texture2D(size, size, TextureFormat.RGBA32, false));
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    texture.SetPixel(x, y, pixel((x + 0.5f) / size, (y + 0.5f) / size));
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
+
+        private T Track<T>(T obj)
+            where T : UnityEngine.Object
+        {
+            objects.Add(obj);
+            return obj;
+        }
+    }
+}

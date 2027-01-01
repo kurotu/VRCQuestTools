@@ -109,24 +109,9 @@ namespace KRT.VRCQuestTools.Models
             // ToonStandard's default is 1 (enabled), which is a safe default. Disabling it is not exposed
             // through ToonStandardMaterialWrapper and is intentionally left at the default.
 
-            var enabledEmissionChannels = poiyomiMaterial.GetEnabledEmissionChannels().ToList();
-            if (enabledEmissionChannels.Count > 0 && Settings.useEmission)
+            if (poiyomiMaterial.UseEmission && Settings.useEmission)
             {
-                // Toon Standard has one emission slot without texture generation, so convert one enabled channel with its
-                // own color and strength: among the channels which glow (strength above 0), the first one with an emission
-                // map, or the first one. Disabled channels may keep their maps, which they do not render.
-                var glowingChannels = enabledEmissionChannels.Where(i => poiyomiMaterial.GetEmissionStrengthByIndex(i) > 0.0f).DefaultIfEmpty(enabledEmissionChannels[0]).ToList();
-                var emissionChannel = glowingChannels.Where(i => poiyomiMaterial.GetEmissionMapByIndex(i) != null).DefaultIfEmpty(glowingChannels[0]).First();
-                newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(emissionChannel);
-                newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(emissionChannel);
-                newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(emissionChannel);
-                var emissionColor = poiyomiMaterial.GetEmissionColorByIndex(emissionChannel);
-                if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(emissionChannel))
-                {
-                    emissionColor *= GetMainColorTint(poiyomiMaterial.Material, 1.0f);
-                }
-                newMaterial.SetEmission(emissionColor, poiyomiMaterial.GetEmissionStrengthByIndex(emissionChannel));
-                FillMissingEmissionMap(newMaterial, emissionChannel);
+                SetEmissionWithoutTextureGeneration(newMaterial);
             }
             else
             {
@@ -955,36 +940,109 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Gives an emission channel without an emission map the texture which shapes its emission: the mask, which limits
-        /// where the channel glows, or else the base color for Base Color as Map. Toon Standard multiplies only one emission
-        /// map, so a channel with an emission map keeps it. The caller applies the main color of Base Color as Map to the
-        /// emission color.
+        /// Converts the enabled emission channels to the emission map and the color of Toon Standard. Toon Standard has only
+        /// one emission map, so an emission of multiple textures or channels is approximated by the source texture which
+        /// gives the closest result, or by the color only.
         /// </summary>
-        private void FillMissingEmissionMap(ToonStandardMaterialWrapper newMaterial, int channel)
+        private void SetEmissionWithoutTextureGeneration(ToonStandardMaterialWrapper newMaterial)
         {
-            if (poiyomiMaterial.GetEmissionMapByIndex(channel) == null)
-            {
-                // Poiyomi masks by one component of the mask, while Toon Standard multiplies the whole RGB of the emission
-                // map. Only a red component mask, as grayscale masks are, is close enough to reuse. Another component
-                // cannot be expressed, and a masked emission usually covers a small part, so no glow is closer than
-                // glowing everywhere.
-                var mask = poiyomiMaterial.GetEmissionMaskByIndex(channel);
-                if (mask != null && !poiyomiMaterial.GetEmissionMaskInvertByIndex(channel))
-                {
-                    if (poiyomiMaterial.GetEmissionMaskChannelByIndex(channel) != 0)
-                    {
-                        newMaterial.EmissionMap = SharedBlackTexture;
-                        newMaterial.EmissionColor = Color.black;
-                        return;
-                    }
+            var enabledChannels = poiyomiMaterial.GetEnabledEmissionChannels().ToList();
+            var channels = enabledChannels.Where(i => poiyomiMaterial.GetEmissionStrengthByIndex(i) > 0.0f).DefaultIfEmpty(enabledChannels[0]).ToList();
 
-                    newMaterial.EmissionMap = mask;
-                    (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
-                }
-                else if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
+            // The strength of one channel is kept as it is because it may be animated. Multiple channels have their own.
+            var strength = channels.Count == 1 ? poiyomiMaterial.GetEmissionStrengthByIndex(channels[0]) : 1.0f;
+
+            if (channels.Count == 1 && (poiyomiMaterial.GetEmissionMapByIndex(channels[0]) != null || poiyomiMaterial.GetEmissionMaskByIndex(channels[0]) == null))
+            {
+                // The emission map, the main texture or the color represents the channel. A mask cannot be multiplied to them.
+                var channel = channels[0];
+                var color = poiyomiMaterial.GetEmissionColorByIndex(channel);
+                newMaterial.EmissionMap = poiyomiMaterial.GetEmissionMapByIndex(channel);
+                newMaterial.EmissionMapTextureScale = GetEmissionMapTextureScaleByIndex(channel);
+                newMaterial.EmissionMapTextureOffset = GetEmissionMapTextureOffsetByIndex(channel);
+                if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
                 {
-                    UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
+                    color *= GetMainColorTint(poiyomiMaterial.Material, 1.0f);
+                    if (newMaterial.EmissionMap == null)
+                    {
+                        UseMainTextureAsEmissionMap(newMaterial, poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
+                    }
                 }
+                newMaterial.SetEmission(color, strength);
+                return;
+            }
+
+            // Collect textures which may represent the emission. The color only comes last.
+            var candidates = new List<(Texture Texture, Vector2 Scale, Vector2 Offset, Color[] Pixels)>();
+            var emission = new Color[EmissionMapApproximation.PixelCount];
+            foreach (var i in channels)
+            {
+                AddCandidate(poiyomiMaterial.GetEmissionMapByIndex(i), GetEmissionMapTextureScaleByIndex(i), GetEmissionMapTextureOffsetByIndex(i), false);
+
+                // Poiyomi masks by one component of the mask, while Toon Standard multiplies the whole RGB of the emission map.
+                // A mask which has other data in the other components would change the hue.
+                if (!poiyomiMaterial.GetEmissionMaskInvertByIndex(i))
+                {
+                    var (maskScale, maskOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(i);
+                    AddCandidate(poiyomiMaterial.GetEmissionMaskByIndex(i), maskScale, maskOffset, true);
+                }
+
+                if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(i))
+                {
+                    AddCandidate(poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset, false);
+                }
+                AddEmission(emission, i, channels.Count == 1 ? 1.0f : poiyomiMaterial.GetEmissionStrengthByIndex(i));
+            }
+            candidates.Add((null, Vector2.one, Vector2.zero, EmissionMapApproximation.Sample(null, Vector2.one, Vector2.zero)));
+
+            var (index, fitColor) = EmissionMapApproximation.Fit(emission, candidates.Select(c => c.Pixels).ToList());
+            if (candidates[index].Texture != null)
+            {
+                newMaterial.EmissionMap = candidates[index].Texture;
+                newMaterial.EmissionMapTextureScale = candidates[index].Scale;
+                newMaterial.EmissionMapTextureOffset = candidates[index].Offset;
+            }
+            newMaterial.SetEmission(fitColor, strength);
+
+            void AddCandidate(Texture texture, Vector2 scale, Vector2 offset, bool grayscaleOnly)
+            {
+                if (texture == null || candidates.Any(c => c.Texture == texture && c.Scale == scale && c.Offset == offset))
+                {
+                    return;
+                }
+
+                var pixels = EmissionMapApproximation.Sample(texture, scale, offset);
+                if (!grayscaleOnly || EmissionMapApproximation.IsGrayscale(pixels))
+                {
+                    candidates.Add((texture, scale, offset, pixels));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the emission of a channel to the sampled pixels in the same way as Poiyomi.
+        /// </summary>
+        private void AddEmission(Color[] pixels, int channel, float strength)
+        {
+            var map = EmissionMapApproximation.Sample(poiyomiMaterial.GetEmissionMapByIndex(channel), GetEmissionMapTextureScaleByIndex(channel), GetEmissionMapTextureOffsetByIndex(channel));
+            var (maskScale, maskOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
+            var mask = EmissionMapApproximation.Sample(poiyomiMaterial.GetEmissionMaskByIndex(channel), maskScale, maskOffset);
+            var maskComponent = Mathf.Clamp(poiyomiMaterial.GetEmissionMaskChannelByIndex(channel), 0, 3);
+            var maskInvert = poiyomiMaterial.GetEmissionMaskInvertByIndex(channel);
+
+            var color = poiyomiMaterial.GetEmissionColorByIndex(channel) * strength;
+            Color[] baseColor = null;
+            if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
+            {
+                baseColor = EmissionMapApproximation.Sample(poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
+                color *= GetMainColorTint(poiyomiMaterial.Material, 1.0f);
+            }
+
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var maskValue = maskInvert ? 1.0f - mask[i][maskComponent] : mask[i][maskComponent];
+                var value = map[i] * color * maskValue;
+                pixels[i] += baseColor != null ? value * baseColor[i] : value;
             }
         }
 

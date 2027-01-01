@@ -347,11 +347,10 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Without texture generation, two untextured emission channels convert the first channel's color and strength
-        /// instead of white.
+        /// Without texture generation, two untextured emission channels convert to the sum of their colors and strengths.
         /// </summary>
         [Test]
-        public void ConvertToToonStandard_NonBake_UntexturedEmissionChannelsUseFirstChannel()
+        public void ConvertToToonStandard_NonBake_UntexturedEmissionChannelsAreAdded()
         {
             if (!AssetUtility.IsPoiyomiImported())
             {
@@ -380,8 +379,7 @@ namespace KRT.VRCQuestTools.Models
 
             Assert.IsNotNull(resultMat, "Generated material should not be null.");
             var wrapper = new ToonStandardMaterialWrapper(resultMat);
-            Assert.AreEqual(Color.red, wrapper.EmissionColor, "The color of channel 0 should be used.");
-            Assert.AreEqual(0.5f, wrapper.EmissionStrength, "The strength of channel 0 should be used.");
+            AssertColor(new Color(0.5f, 1.0f, 0.0f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission should be the sum of the channels.");
         }
 
         /// <summary>
@@ -597,13 +595,13 @@ namespace KRT.VRCQuestTools.Models
             Assert.IsNotNull(resultMat, "Generated material should not be null.");
             var wrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.AreNotEqual(disabledChannelMap.Object, wrapper.EmissionMap, "The map of the disabled channel should not be used.");
-            Assert.AreEqual(Color.cyan, wrapper.EmissionColor, "The color of the enabled channel should be used.");
             if (invertMask)
             {
                 Assert.IsNull(wrapper.EmissionMap, "An inverted mask cannot be used as the emission map.");
             }
             else
             {
+                AssertColor(Color.cyan, wrapper.EmissionColor, "The color of the enabled channel should be used.");
                 Assert.AreEqual(mask.Object, wrapper.EmissionMap, "The mask should be the emission map.");
                 Assert.AreEqual(new Vector2(2, 3), wrapper.EmissionMapTextureScale, "The emission map should use the mask tiling.");
             }
@@ -628,7 +626,7 @@ namespace KRT.VRCQuestTools.Models
             Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
 
             using var sourceMaterial = DisposableObject.New(new Material(shader));
-            using var albedo = DisposableObject.New(new Texture2D(4, 4));
+            using var albedo = DisposableObject.New(CreateSolidTexture(Color.white));
             using var mask = DisposableObject.New(new Texture2D(4, 4));
             sourceMaterial.Object.mainTexture = albedo.Object;
             sourceMaterial.Object.color = MainColor;
@@ -699,56 +697,6 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(Color.red, wrapper.EmissionColor, "The color of the glowing channel should be used.");
             Assert.AreEqual(1.0f, wrapper.EmissionStrength, "The strength of the glowing channel should be used.");
             Assert.AreNotEqual(map.Object, wrapper.EmissionMap, "The map of the channel with strength 0 should not be used.");
-        }
-
-        /// <summary>
-        /// Without texture generation, the mask is reused as the emission map only when the channel reads its red component,
-        /// because Toon Standard multiplies the whole RGB of the emission map. A mask of another component cannot be
-        /// expressed, so the channel does not glow instead of glowing everywhere.
-        /// </summary>
-        /// <param name="maskComponent">Mask component the channel reads (0: R, 1: G, 2: B, 3: A).</param>
-        /// <param name="usesMask">Whether the mask is expected as the emission map.</param>
-        [TestCase(0, true)]
-        [TestCase(1, false)]
-        [TestCase(3, false)]
-        public void ConvertToToonStandard_NonBake_MaskOfRedComponentOnly(int maskComponent, bool usesMask)
-        {
-            if (!AssetUtility.IsPoiyomiImported())
-            {
-                Assert.Ignore("Poiyomi is not installed.");
-                return;
-            }
-
-            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
-
-            var shader = Shader.Find(PoiyomiShaderName);
-            Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
-
-            using var sourceMaterial = DisposableObject.New(new Material(shader));
-            using var mask = DisposableObject.New(new Texture2D(4, 4));
-            sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);
-            sourceMaterial.Object.SetColor("_EmissionColor", Color.cyan);
-            sourceMaterial.Object.SetFloat("_EmissionStrength", 1.0f);
-            sourceMaterial.Object.SetTexture("_EmissionMap", null);
-            sourceMaterial.Object.SetTexture("_EmissionMask", mask.Object);
-            sourceMaterial.Object.SetFloat("_EmissionMaskChannel", maskComponent);
-            sourceMaterial.Object.SetFloat("_EmissionMaskInvert", 0.0f);
-            sourceMaterial.Object.SetFloat("_EmissionBaseColorAsMap", 0.0f);
-            sourceMaterial.Object.SetFloat("_EnableEmission1", 0.0f);
-            sourceMaterial.Object.SetFloat("_EnableEmission2", 0.0f);
-            sourceMaterial.Object.SetFloat("_EnableEmission3", 0.0f);
-
-            using var resultMaterial = DisposableObject.New(ConvertWithoutTextureGeneration(sourceMaterial.Object));
-            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
-            if (usesMask)
-            {
-                Assert.AreEqual(mask.Object, wrapper.EmissionMap, "A red component mask should be the emission map.");
-            }
-            else
-            {
-                Assert.AreNotEqual(mask.Object, wrapper.EmissionMap, "A mask of another component cannot be the emission map.");
-                Assert.AreEqual(Color.black, wrapper.EmissionColor, "A mask which cannot be expressed should not glow everywhere.");
-            }
         }
 
         /// <summary>

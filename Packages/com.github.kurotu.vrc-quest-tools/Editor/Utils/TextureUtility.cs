@@ -1143,7 +1143,7 @@ namespace KRT.VRCQuestTools.Utils
         /// </summary>
         /// <param name="texture">Texture. It does not have to be readable.</param>
         /// <returns>Pixels and their size.</returns>
-        private static (Color[] Pixels, int Width, int Height) GetDownscaledPixels(Texture texture)
+        internal static (Color[] Pixels, int Width, int Height) GetDownscaledPixels(Texture texture)
         {
             const int maxSize = 64;
             var (width, height) = AspectFitReduction(texture.width, texture.height, maxSize);
