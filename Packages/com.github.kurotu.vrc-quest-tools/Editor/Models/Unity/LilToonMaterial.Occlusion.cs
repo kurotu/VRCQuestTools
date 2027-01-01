@@ -22,38 +22,14 @@ namespace KRT.VRCQuestTools.Models.Unity
         TextureUV IOcclusionSource.OcclusionMapUV => TextureUV.MainUVIdentity;
 
         /// <inheritdoc/>
-        float IOcclusionSource.OcclusionStrength
-        {
-            get
-            {
-                // lilToon's AO map only shifts shadow borders, so the darkest achievable color is bounded by
-                // the shadow color chain. Derive the strength so that Toon Standard's lerp(1, sample, strength)
-                // never darkens below the luminance of the fully shadowed color.
-                // lilToon replaces the shadow color rather than multiplying it: the 1st shadow color (its alpha is unused),
-                // then lerp to the 2nd and 3rd shadow colors by their alpha. _ShadowStrength blends lit and shadowed colors.
-                // Shadow colors are composed in linear space by the shader, so convert sRGB inspector values first.
-                // _ShadowMainStrength and shadow color textures are not considered.
-                var floor = ShadowColor.linear;
-                if (UseShadow2nd)
-                {
-                    var c2 = Shadow2ndColor;
-                    floor = Color.Lerp(floor, c2.linear, c2.a);
-                }
-                if (UseShadow3rd)
-                {
-                    var c3 = Shadow3rdColor;
-                    floor = Color.Lerp(floor, c3.linear, c3.a);
-                }
-                floor = Color.Lerp(Color.white, floor, ShadowStrength);
-                var floorBrightness = Utils.ColorUtility.GetRec709Grayscale(floor);
-                return Mathf.Clamp01(1.0f - floorBrightness);
-            }
-        }
+        /// <remarks>Shadow colors and strength are baked into the generated map.</remarks>
+        float IOcclusionSource.OcclusionStrength => 1.0f;
 
         /// <inheritdoc/>
+        /// <remarks>_ShadowStrengthMask and shadow color textures are not considered.</remarks>
         AsyncCallbackRequest IOcclusionSource.GenerateOcclusionMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
         {
-            var aoMap = (Texture2D)AOMap;
+            var aoMap = AOMap;
 
             // Check platform override settings from source texture
             var platformOverride = TextureUtility.GetBestPlatformOverrideSettings(aoMap);
@@ -61,32 +37,8 @@ namespace KRT.VRCQuestTools.Models.Unity
 
             var (width, height) = TextureUtility.AspectFitReduction(aoMap.width, aoMap.height, maxSize);
 
-            var swizzleMat = new Material(Shader.Find("Hidden/VRCQuestTools/Swizzle"));
-            swizzleMat.SetTexture("_Texture0", aoMap);
-
-            // Bake the _ShadowAOShift remap (saturate(v * scale + offset)) of the selected channel into the mask.
-            if (UseShadow3rd)
-            {
-                swizzleMat.SetFloat("_Texture0Input", 2);
-                swizzleMat.SetFloat("_Texture0Scale", ShadowAOShift2.x);
-                swizzleMat.SetFloat("_Texture0Offset", ShadowAOShift2.y);
-            }
-            else if (UseShadow2nd)
-            {
-                swizzleMat.SetFloat("_Texture0Input", 1);
-                swizzleMat.SetFloat("_Texture0Scale", ShadowAOShift.z);
-                swizzleMat.SetFloat("_Texture0Offset", ShadowAOShift.w);
-            }
-            else
-            {
-                swizzleMat.SetFloat("_Texture0Input", 0);
-                swizzleMat.SetFloat("_Texture0Scale", ShadowAOShift.x);
-                swizzleMat.SetFloat("_Texture0Offset", ShadowAOShift.y);
-            }
-            swizzleMat.SetFloat("_Texture0Output", 1); // G
-
             var rt = RenderTexture.GetTemporary(aoMap.width, aoMap.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            Graphics.Blit(null, rt, swizzleMat);
+            BakeOcclusion(rt);
 
             var rt2 = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             TextureUtility.DownscaleBlit(rt, false, rt2);
@@ -94,7 +46,6 @@ namespace KRT.VRCQuestTools.Models.Unity
             {
                 RenderTexture.ReleaseTemporary(rt);
                 RenderTexture.ReleaseTemporary(rt2);
-                UnityEngine.Object.DestroyImmediate(swizzleMat);
                 completion?.Invoke(tex);
             });
         }
@@ -109,6 +60,50 @@ namespace KRT.VRCQuestTools.Models.Unity
         (int MaxTextureSize, TextureFormat Format)? IOcclusionSource.GetOcclusionMapPlatformOverride()
         {
             return TextureUtility.GetBestPlatformOverrideSettings(((IOcclusionSource)this).GetOcclusionMapSourceTextures());
+        }
+
+        /// <summary>
+        /// Gets the strength k with which <c>lerp(1, AO map, k)</c> is the closest to the generated occlusion map.
+        /// It is for assigning the original AO map to the material without generating a texture.
+        /// </summary>
+        /// <returns>Strength for the G channel of the original AO map.</returns>
+        internal float GetOriginalOcclusionMapStrength()
+        {
+            const int size = 64;
+            var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var readable = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+            var prev = RenderTexture.active;
+            var numerator = 0.0f;
+            var denominator = 0.0f;
+            try
+            {
+                BakeOcclusion(rt);
+                RenderTexture.active = rt;
+                readable.ReadPixels(new Rect(0, 0, size, size), 0, 0, false);
+                foreach (var pixel in readable.GetPixels())
+                {
+                    numerator += (1.0f - pixel.r) * (1.0f - pixel.g);
+                    denominator += (1.0f - pixel.r) * (1.0f - pixel.r);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(readable);
+            }
+            return denominator > 0.0f ? Mathf.Clamp01(numerator / denominator) : 1.0f;
+        }
+
+        private void BakeOcclusion(RenderTexture destination)
+        {
+            var bakeMat = new Material(Material)
+            {
+                parent = null,
+                shader = Shader.Find("Hidden/VRCQuestTools/lilToon/Occlusion"),
+            };
+            Graphics.Blit(null, destination, bakeMat);
+            UnityEngine.Object.DestroyImmediate(bakeMat);
         }
     }
 }

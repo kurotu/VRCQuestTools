@@ -168,7 +168,7 @@ namespace KRT.VRCQuestTools.Models
                         {
                             newMaterial.ShadowRamp = t;
                             newMaterial.ShadowBoost = 0.0f;
-                            newMaterial.ShadowTint = 0.0f;
+                            newMaterial.ShadowTint = mapping.GetShadowTint();
                         }, null, forEditorPreview).WaitForCompletion();
                     }
                     else
