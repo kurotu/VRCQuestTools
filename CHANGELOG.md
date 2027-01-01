@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed issues in Toon Standard conversion.
     - lilToon and Poiyomi
-        - Emission: The brightness and color differed from the original when the emission color was not white.
+        - Emission: The brightness and color sometimes differed from the original when the emission color was not white.
         - Emission: Emission with Main Color Power of lilToon or Base Color as Map of Poiyomi did not follow the colors and detail of the main texture.
         - Emission: The generated emission texture sometimes did not follow the tiling and offset of the main texture.
         - Emission: Textures of disabled emission layers and channels changed the size or compression format of the generated emission texture.
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Reflections: Highlights of lilToon and the lilToon mode of Stylized Reflections of Poiyomi disappeared when Reflectance was low, as it is by default.
         - Masks: Metallic, smoothness, occlusion and matcap mask values were lower than intended in manual conversion and when the texture cache was reused.
     - lilToon
-        - Emission: The whole material glowed when the Blending Mode of the emission was Multiply and it had no emission texture or mask.
+        - Emission: Emission whose Blending Mode was Multiply was not reflected. The whole material glowed when it had no emission texture or mask.
         - Emission: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
         - Emission: Without texture generation, there was no emission when only the 2nd emission was enabled.
         - Emission: Without texture generation, emission textures which use UV1 were displayed on UV0.
@@ -49,8 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Normal map and masks: Normal map, metallic, smoothness, occlusion and matcap mask textures were tiled differently from lilToon when the main texture had tiling or offset.
         - Main texture: The max size override of emission textures changed the size of the main texture even when emission was not baked into it.
     - Poiyomi
-        - Emission: The emission color turned white when two or more emission channels were used.
-        - Emission: Without texture generation, the emission texture of a disabled emission channel was used.
+        - Emission: The emission color turned white when two or more emission channels without an emission texture were used.
+        - Emission: Without texture generation, the emission texture of a disabled emission channel was sometimes used.
         - Matcap: Matcaps were almost invisible.
         - Matcap: Invert of the matcap mask was ignored.
         - Rim light: The border of the rim light was blurred to the maximum in the Poiyomi style of Poiyomi 10.
