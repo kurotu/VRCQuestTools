@@ -35,6 +35,7 @@
         - リムライト: lilToon の合成モード「乗算」と、Poiyomi の lilToon スタイルの Blend Mode が Multiply のリムライトで、縁が明るく光る。
         - 反射: lilToon と、Poiyomi の Stylized Reflections の lilToon モードで、メタリックが強くなりすぎる。
         - 反射: lilToon と、Poiyomi の Stylized Reflections の lilToon モードで、Reflectance が既定値のように低い場合にハイライトが消える。
+        - ノーマルマップ: ビルドターゲットが Windows で、ノーマルマップの Compression が None の場合に、凹凸の向きが元のマテリアルと異なる。
         - マスク: 手動変換のときとテクスチャキャッシュを再利用したときに、メタリック、スムースネス、Occlusion、マットキャップのマスクの値が本来より低くなる。
     - lilToon
         - 発光: 合成モードが「乗算」の発光が反映されない。発光テクスチャやマスクがないと、マテリアル全体が光る。
