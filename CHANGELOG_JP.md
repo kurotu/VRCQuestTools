@@ -28,6 +28,7 @@
 - lilToon マテリアルと、Stylized Reflections を lilToon モードで使う Poiyomi マテリアルを Toon Standard に変換すると、メタリックが強くなりすぎる問題を修正。
 - lilToon マテリアルと、Stylized Reflections を lilToon モードで使う Poiyomi マテリアルを Toon Standard に変換すると、Reflectance が既定値のように低い場合にハイライトが消える問題を修正。トゥーン調のハイライトは、縁のはっきりしたハイライトになります。ただし、Smoothness が低いと元より小さくなります。リアル調のハイライトは、縁がぼけ、Reflectance に応じた強さになります。また、周囲の映り込みは以前より強くなります。
 - Poiyomi マテリアルを Toon Standard に変換するとき、Packed Maps のチャンネルが White の場合や、Invert Metallic または Invert Smoothness が有効な場合に、メタリックとスムースネスが正しく変換されない問題を修正。
+- Poiyomi マテリアルを Toon Standard に変換すると、Packed Maps の反射マスクと Reflection Visibility が無視され、マスクした金属部分が暗くなりすぎる問題を修正。
 - Poiyomi マテリアルを Toon Standard に変換すると、マットキャップがほとんど見えなくなる問題を修正。Replace、Multiply、Add、Mixed、Screen、Unlit Add の量と、Intensity、Base Color Mix、マットキャップの色のアルファが反映され、Replace ではメインテクスチャが隠れるようになります。マットキャップを使う Poiyomi マテリアルは、再変換すると見た目が変わります。
 - 白以外のマットキャップの色を設定した lilToon マテリアルと Poiyomi マテリアルを Toon Standard に変換すると、マットキャップが本来より暗くなる問題を修正。
 - 合成モードが「通常」のマットキャップを使う lilToon マテリアルを Toon Standard に変換すると、明るくなりすぎる問題を修正。メインテクスチャがマットキャップで隠れず、足し合わされていました。メインカラーの強度、マットキャップの画像の透明部分、マスクも反映されます。メインカラーの強度を上げるほどマットキャップの模様は薄くなり、1では平均の色だけが残ります。テクスチャを生成しない場合、マスクを設定したマットキャップではメインテクスチャが隠れません。該当するマテリアルは、再変換すると見た目が変わります。

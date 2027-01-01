@@ -7,6 +7,9 @@ Shader "Hidden/VRCQuestTools/Swizzle"
         [Enum(R, 0, G, 1, B, 2, A, 3)] _Texture0Output ("Texture 0 Output", Int) = -1
         _Texture0Scale ("Texture 0 Scale", Float) = 1
         _Texture0Offset ("Texture 0 Offset", Float) = 0
+        [Enum(R, 0, G, 1, B, 2, A, 3, Grayscale, 4)] _Texture0FactorInput ("Texture 0 Factor Input", Int) = -1
+        _Texture0FactorScale ("Texture 0 Factor Scale", Float) = 1
+        _Texture0FactorOffset ("Texture 0 Factor Offset", Float) = 0
 
         _Texture1 ("Texture 1", 2D) = "white" {}
         [Enum(R, 0, G, 1, B, 2, A, 3, Grayscale, 4)] _Texture1Input ("Texture 1 Input", Int) = 1
@@ -51,6 +54,9 @@ Shader "Hidden/VRCQuestTools/Swizzle"
             float _Texture0Output;
             float _Texture0Scale;
             float _Texture0Offset;
+            float _Texture0FactorInput;
+            float _Texture0FactorScale;
+            float _Texture0FactorOffset;
 
             sampler2D _Texture1;
             float4 _Texture1_ST;
@@ -98,6 +104,9 @@ Shader "Hidden/VRCQuestTools/Swizzle"
                 fixed4 input0 = tex2D(_Texture0, i.uv);
                 float value0 = swizzleInput(input0, _Texture0Input);
                 value0 = saturate(value0 * _Texture0Scale + _Texture0Offset);
+                if (_Texture0FactorInput >= 0) {
+                    value0 *= saturate(swizzleInput(input0, _Texture0FactorInput) * _Texture0FactorScale + _Texture0FactorOffset);
+                }
                 if (_Texture0Output == 0) {
                     output.r = value0;
                 } else if (_Texture0Output == 1) {

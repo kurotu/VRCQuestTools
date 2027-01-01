@@ -27,13 +27,33 @@ namespace KRT.VRCQuestTools.Models
         /// <returns>Async callback request.</returns>
         internal static AsyncCallbackRequest BakeChannel(Texture source, int inputChannel, int outputChannel, float scale, float offset, int maxTextureSize, Action<Texture2D> completion)
         {
+            return Swizzle(
+                source,
+                (mat) =>
+                {
+                    mat.SetFloat("_Texture0Input", inputChannel);
+                    mat.SetFloat("_Texture0Output", outputChannel);
+                    mat.SetFloat("_Texture0Scale", scale);
+                    mat.SetFloat("_Texture0Offset", offset);
+                },
+                maxTextureSize,
+                completion);
+        }
+
+        /// <summary>
+        /// Bakes a texture with the swizzle shader.
+        /// </summary>
+        /// <param name="source">Source texture, which is set to the first texture of the swizzle material.</param>
+        /// <param name="setUp">Sets the other properties of the swizzle material.</param>
+        /// <param name="maxTextureSize">Max texture size. 0 or less means no limit.</param>
+        /// <param name="completion">Completion callback.</param>
+        /// <returns>Async callback request.</returns>
+        internal static AsyncCallbackRequest Swizzle(Texture source, Action<Material> setUp, int maxTextureSize, Action<Texture2D> completion)
+        {
             var (width, height) = TextureUtility.AspectFitReduction(source.width, source.height, maxTextureSize);
             var mat = new Material(Shader.Find("Hidden/VRCQuestTools/Swizzle"));
             mat.SetTexture("_Texture0", source);
-            mat.SetFloat("_Texture0Input", inputChannel);
-            mat.SetFloat("_Texture0Output", outputChannel);
-            mat.SetFloat("_Texture0Scale", scale);
-            mat.SetFloat("_Texture0Offset", offset);
+            setUp(mat);
 
             var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             Graphics.Blit(null, rt, mat);
