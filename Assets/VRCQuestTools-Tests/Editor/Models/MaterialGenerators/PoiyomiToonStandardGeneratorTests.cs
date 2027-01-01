@@ -950,7 +950,7 @@ namespace KRT.VRCQuestTools.Models
             Assert.NotNull(shader, $"{PoiyomiShaderName} shader not found.");
 
             using var sourceMaterial = DisposableObject.New(new Material(shader));
-            using var matcapTex = DisposableObject.New(new Texture2D(4, 4));
+            using var matcapTex = DisposableObject.New(CreateSolidTexture(Color.white));
             sourceMaterial.Object.SetFloat("_MatcapEnable", 0.0f);
             sourceMaterial.Object.SetFloat("_Matcap2Enable", 1.0f);
             sourceMaterial.Object.SetTexture("_Matcap2", matcapTex.Object);

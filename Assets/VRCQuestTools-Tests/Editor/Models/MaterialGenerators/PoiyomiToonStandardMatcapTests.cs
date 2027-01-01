@@ -4,9 +4,11 @@
 // </copyright>
 
 using System.Collections.Generic;
+using System.Linq;
 using KRT.VRCQuestTools.Models.Unity;
 using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace KRT.VRCQuestTools.Models
@@ -284,6 +286,115 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(0.3f, Convert(false).MatcapStrength, 0.001f);
         }
 
+        /// <summary>
+        /// Test that the transparent part of the matcap texture has no effect in the generated matcap. Adding black or
+        /// multiplying by white keeps the base color.
+        /// </summary>
+        /// <param name="slot">Matcap slot.</param>
+        /// <param name="blend">Blend mode property without prefix.</param>
+        /// <param name="alpha">Alpha of the matcap texture.</param>
+        /// <param name="expectedMatcap">Expected brightness of the generated matcap.</param>
+        /// <param name="expectedAlbedo">Expected brightness of the base color.</param>
+        [TestCase(0, "Replace", 1.0f, 0.5f, 0.0f)]
+        [TestCase(0, "Replace", 0.5f, 0.25f, 0.5f)]
+        [TestCase(0, "Replace", 0.0f, 0.0f, 1.0f)]
+        [TestCase(1, "Replace", 0.5f, 0.25f, 0.5f)]
+        [TestCase(0, "Add", 1.0f, 0.5f, 1.0f)]
+        [TestCase(0, "Add", 0.5f, 0.25f, 1.0f)]
+        [TestCase(0, "Screen", 0.0f, 0.0f, 1.0f)]
+        [TestCase(0, "Multiply", 1.0f, 0.5f, 1.0f)]
+        [TestCase(0, "Multiply", 0.5f, 0.75f, 1.0f)]
+        [TestCase(0, "Multiply", 0.0f, 1.0f, 1.0f)]
+        [TestCase(1, "Multiply", 0.5f, 0.75f, 1.0f)]
+        public void TransparentTexture_HasNoEffect(int slot, string blend, float alpha, float expectedMatcap, float expectedAlbedo)
+        {
+            var prefix = slot == 0 ? "_Matcap" : "_Matcap2";
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_MatcapEnable", slot == 0 ? 1.0f : 0.0f);
+            source.SetFloat("_Matcap2Enable", slot == 1 ? 1.0f : 0.0f);
+            source.SetFloat(prefix + "Replace", 0.0f);
+            source.SetFloat(prefix + blend, 1.0f);
+            source.SetTexture(prefix, CreateSolidTexture(new Color(gray, gray, gray, alpha)));
+
+            var result = Convert();
+
+            Assert.AreEqual(1.0f, result.MatcapStrength, 0.001f);
+            AssertColor(new Color(expectedMatcap, expectedMatcap, expectedMatcap), SamplePixel(result.Matcap, 0.5f), "Matcap");
+            AssertColor(new Color(expectedAlbedo, expectedAlbedo, expectedAlbedo), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that the transparent part has no effect after the generated matcap is saved as a PNG asset, whose importer
+        /// spreads the color of the opaque part into transparent pixels.
+        /// </summary>
+        /// <param name="blend">Blend mode property without prefix.</param>
+        /// <param name="expected">Expected brightness of the transparent part.</param>
+        [TestCase("Replace", 0.0f)]
+        [TestCase("Multiply", 1.0f)]
+        public void TransparentTexture_SavedAsPng_HasNoEffect(string blend, float expected)
+        {
+            // Transparent in the left half and opaque in the right half.
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            var texture = CreateSolidTexture(new Color(gray, gray, gray, 1.0f), 32);
+            texture.SetPixels(0, 0, 16, 32, Enumerable.Repeat(new Color(gray, gray, gray, 0.0f), 16 * 32).ToArray());
+            texture.Apply();
+            source.name = "Poiyomi"; // The default name is the shader name, whose slash cannot be used in a file name.
+            source.SetFloat("_MatcapReplace", 0.0f);
+            source.SetFloat("_Matcap" + blend, 1.0f);
+            source.SetTexture("_Matcap", texture);
+
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "VRCQuestToolsPoiyomiMatcapTest"));
+            try
+            {
+                var matcap = Convert(texturesPath: folder).Matcap;
+
+                Assert.IsTrue(AssetDatabase.Contains(matcap), "Matcap should be saved as an asset.");
+                AssertColor(new Color(expected, expected, expected), SamplePixel(matcap, 0.25f), "Transparent part");
+                AssertColor(new Color(0.5f, 0.5f, 0.5f), SamplePixel(matcap, 0.75f), "Opaque part");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        /// <summary>
+        /// Test that the base color is hidden by the average alpha of the matcap texture only in the mask.
+        /// </summary>
+        [Test]
+        public void TransparentTexture_Masked_HidesBaseColorByAlpha()
+        {
+            source.mainTexture = CreateSolidTexture(Color.white, 32);
+            source.SetTexture("_Matcap", CreateSolidTexture(new Color(1.0f, 1.0f, 1.0f, 0.5f)));
+            source.SetTexture("_MatcapMask", CreateGreenMask());
+            source.SetFloat("_MatcapMaskChannel", 1.0f); // G
+
+            var result = Convert();
+
+            AssertColor(new Color(0.5f, 0.5f, 0.5f), GetAlbedo(result, 0.75f), "Albedo in the mask");
+            AssertColor(Color.white, GetAlbedo(result, 0.25f), "Albedo out of the mask");
+        }
+
+        /// <summary>
+        /// Test that the average alpha of the matcap texture weakens the matcap without texture generation.
+        /// </summary>
+        /// <param name="blend">Blend mode property without prefix.</param>
+        /// <param name="alpha">Alpha of the matcap texture.</param>
+        [Test]
+        public void TransparentTexture_NonBake_WeakensMatcap([Values("Replace", "Add", "Multiply")] string blend, [Values(0.0f, 0.25f, 1.0f)] float alpha)
+        {
+            source.SetFloat("_MatcapReplace", 0.0f);
+            source.SetFloat("_Matcap" + blend, 0.5f);
+            source.SetTexture("_Matcap", CreateSolidTexture(new Color(1.0f, 1.0f, 1.0f, alpha)));
+
+            var result = Convert(false);
+
+            var albedo = blend == "Replace" ? 1.0f - (0.5f * alpha) : 1.0f;
+            Assert.AreEqual(0.5f * alpha, result.MatcapStrength, 0.005f);
+            AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
         private static void AssertColor(Color expected, Color actual, string message)
         {
             for (var i = 0; i < 3; i++)
@@ -320,7 +431,7 @@ namespace KRT.VRCQuestTools.Models
             }
         }
 
-        private ToonStandardMaterialWrapper Convert(bool generateTextures = true)
+        private ToonStandardMaterialWrapper Convert(bool generateTextures = true, string texturesPath = null)
         {
             var settings = new ToonStandardConvertSettings
             {
@@ -331,7 +442,7 @@ namespace KRT.VRCQuestTools.Models
             settings.useMatcap = true;
 
             Material result = null;
-            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
             Assert.IsNotNull(result, "Generated material should not be null.");
             return new ToonStandardMaterialWrapper(Track(result));
         }
