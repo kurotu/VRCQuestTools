@@ -107,15 +107,82 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that the main color cannot follow the mask without texture generation, so it is not changed.
+        /// Test that the detail map hides the main color only in the mask without texture generation.
+        /// </summary>
+        /// <param name="blend">Matcap blend.</param>
+        /// <param name="mainStrength">Main color strength.</param>
+        /// <param name="expected">Expected brightness of the main color in the mask.</param>
+        [TestCase(1.0f, 0.0f, 0.0f)]
+        [TestCase(0.5f, 0.0f, 0.5f)]
+        [TestCase(1.0f, 0.5f, 0.25f)]
+        [TestCase(0.5f, 1.0f, 0.75f)]
+        public void Normal_Masked_NonBake_HidesMainColorInMask(float blend, float mainStrength, float expected)
+        {
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            var mask = CreateMask();
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.mainTextureScale = new Vector2(2.0f, 3.0f);
+            source.mainTextureOffset = new Vector2(0.1f, 0.2f);
+            source.SetFloat("_MatCapBlend", blend);
+            source.SetFloat("_MatCapMainStrength", mainStrength);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(gray, gray, gray)));
+            source.SetTexture("_MatCapBlendMask", mask);
+            source.SetTextureScale("_MatCapBlendMask", new Vector2(0.5f, 0.25f));
+
+            var result = Convert(false);
+
+            AssertColor(Color.white, GetAlbedo(result, 0.5f), "Albedo");
+            Assert.IsTrue(result.UseDetail);
+            Assert.AreEqual(ToonStandardMaterialWrapper.DetailMapMode.Multiply, result.DetailMode);
+            Assert.AreEqual(mask, result.DetailMask);
+            Assert.AreEqual(result.MatcapMaskChannel, result.DetailMaskChannel);
+            Assert.AreEqual(new Vector2(1.0f, 0.75f), result.DetailMaskTextureScale);
+            Assert.AreEqual(result.MatcapMaskTextureScale, result.DetailMaskTextureScale);
+            Assert.AreEqual(result.MatcapMaskTextureOffset, result.DetailMaskTextureOffset);
+            AssertColor(new Color(expected, expected, expected), SamplePixel(result.DetailTexture, 0.5f), "Detail texture");
+        }
+
+        /// <summary>
+        /// Test that the detail map is not used when the matcap does not replace the main color in a mask.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="hasMask">Whether the matcap has a mask.</param>
+        /// <param name="convertMatcap">Whether the conversion supports matcap.</param>
+        [TestCase(0, false, true)]
+        [TestCase(0, true, false)]
+        [TestCase(1, true, true)]
+        [TestCase(2, true, true)]
+        [TestCase(3, true, true)]
+        public void NoMaskedReplacement_NonBake_DoesNotUseDetail(int blendMode, bool hasMask, bool convertMatcap)
+        {
+            source.SetFloat("_MatCapBlendMode", blendMode);
+            source.SetTexture("_MatCapBlendMask", hasMask ? CreateMask() : null);
+
+            Assert.IsFalse(Convert(false, convertMatcap).UseDetail);
+        }
+
+        /// <summary>
+        /// Test that the texture for the detail map is saved as an asset in manual conversion.
         /// </summary>
         [Test]
-        public void Normal_Masked_NonBake_KeepsMainColor()
+        public void Normal_Masked_NonBake_SavedAsPng()
         {
             source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_MatCapBlend", 0.5f);
             source.SetTexture("_MatCapBlendMask", CreateMask());
 
-            AssertColor(Color.white, GetAlbedo(Convert(false), 0.5f), "Albedo");
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "VRCQuestToolsMatcapTest"));
+            try
+            {
+                var texture = Convert(false, texturesPath: folder).DetailTexture;
+
+                Assert.IsTrue(AssetDatabase.Contains(texture), "Detail texture should be saved as an asset.");
+                AssertColor(new Color(0.5f, 0.5f, 0.5f), SamplePixel(texture, 0.5f), "Detail texture");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(folder);
+            }
         }
 
         /// <summary>
@@ -307,7 +374,7 @@ namespace KRT.VRCQuestTools.Models
             settings.useMatcap = useMatcap;
 
             Material result = null;
-            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new LilToonMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            new ToonStandardGenerator(settings, Texture2D.blackTexture, false).GenerateMaterial(new LilToonMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
             Assert.IsNotNull(result, "Generated material should not be null.");
             return new ToonStandardMaterialWrapper(Track(result));
         }

@@ -170,6 +170,15 @@ namespace KRT.VRCQuestTools.Models
         internal abstract bool GetUseMatcapMask();
 
         /// <summary>
+        /// Gets the linear color to multiply the main color by where the matcap is displayed, without the mask texture.
+        /// </summary>
+        /// <returns>Linear color. White when the matcap does not replace the main color.</returns>
+        internal virtual Color GetMatcapMainColorScale()
+        {
+            return Color.white;
+        }
+
+        /// <summary>
         /// Gets the matcap mask texture scale and offset of the material.
         /// </summary>
         /// <returns>Scale and offset.</returns>

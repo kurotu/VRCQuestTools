@@ -184,7 +184,7 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.MatcapStrength = GetMatcapMaskStrength() * TextureUtility.GetMatcapAverageColor(lilMaterial.MatCapTex).a;
                 newMaterial.MatcapType = GetMapcapType();
 
-                // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
+                // The generator scales the main color in the mask because it needs another texture.
                 if (!GetUseMatcapMask())
                 {
                     newMaterial.MainColor = ScaleReplacedMainColor(newMaterial.MainColor);
@@ -573,6 +573,12 @@ namespace KRT.VRCQuestTools.Models
                 default:
                     throw new ArgumentOutOfRangeException();
             }
+        }
+
+        /// <inheritdoc/>
+        internal override Color GetMatcapMainColorScale()
+        {
+            return lilMaterial.MatCapMainColorScale;
         }
 
         /// <inheritdoc/>

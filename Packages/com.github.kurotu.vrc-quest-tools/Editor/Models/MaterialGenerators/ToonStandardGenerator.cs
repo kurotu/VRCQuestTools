@@ -335,6 +335,11 @@ namespace KRT.VRCQuestTools.Models
             else
             {
                 newMaterial = new ToonStandardMaterialWrapper(mapping.ConvertToToonStandard());
+
+                if (newMaterial.UseMatcap && newMaterial.MatcapMask != null)
+                {
+                    ScaleMainColorInMatcapMask(material.Material, newMaterial, mapping.GetMatcapMainColorScale(), saveTextureAsPng, texturesPath);
+                }
             }
 
             return new ResultRequest<Material>(newMaterial, completion);
@@ -370,6 +375,55 @@ namespace KRT.VRCQuestTools.Models
                 FoldEmission = !settings.useEmission || hasNoLight,
                 TargetRendersMatcap = settings.useMatcap,
             };
+        }
+
+        /// <summary>
+        /// Scales the main color only in the matcap mask without generating the main texture. The detail map multiplies the main
+        /// color by a solid color through the same mask before the matcap is added.
+        /// </summary>
+        /// <param name="sourceMaterial">Source material.</param>
+        /// <param name="newMaterial">Converted material which has the matcap mask.</param>
+        /// <param name="linearScale">Linear color to multiply the main color by.</param>
+        /// <param name="saveTextureAsPng">Whether to save the texture as png.</param>
+        /// <param name="texturesPath">Path to save the texture.</param>
+        private void ScaleMainColorInMatcapMask(Material sourceMaterial, ToonStandardMaterialWrapper newMaterial, Color linearScale, bool saveTextureAsPng, string texturesPath)
+        {
+            if (linearScale == Color.white)
+            {
+                return;
+            }
+
+            newMaterial.UseDetail = true;
+            newMaterial.DetailMode = ToonStandardMaterialWrapper.DetailMapMode.Multiply;
+            newMaterial.DetailMask = newMaterial.MatcapMask;
+            newMaterial.DetailMaskChannel = newMaterial.MatcapMaskChannel;
+            newMaterial.DetailMaskTextureScale = newMaterial.MatcapMaskTextureScale;
+            newMaterial.DetailMaskTextureOffset = newMaterial.MatcapMaskTextureOffset;
+
+            // Most matcaps hide the main color completely, which needs no texture of each material.
+            Color32 color = linearScale.gamma;
+            if (color.r == 0 && color.g == 0 && color.b == 0)
+            {
+                newMaterial.DetailTexture = sharedBlackTexture;
+                return;
+            }
+
+            color.a = 255;
+            MaterialGeneratorUtility.GenerateTexture(
+                sourceMaterial,
+                Settings,
+                "matcapMainColor",
+                saveTextureAsPng,
+                texturesPath,
+                (compl) =>
+                {
+                    var texture = TextureUtility.CreateColorTexture(color, 4, 4);
+                    texture.Apply();
+                    return new ResultRequest<Texture2D>(texture, compl);
+                },
+                (t) => newMaterial.DetailTexture = t,
+                null,
+                forEditorPreview).WaitForCompletion();
         }
 
         /// <summary>

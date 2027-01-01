@@ -430,6 +430,24 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <summary>
+        /// Gets or sets the detail mask texture scale.
+        /// </summary>
+        internal Vector2 DetailMaskTextureScale
+        {
+            get => material.GetTextureScale("_DetailMask");
+            set => material.SetTextureScale("_DetailMask", value);
+        }
+
+        /// <summary>
+        /// Gets or sets the detail mask texture offset.
+        /// </summary>
+        internal Vector2 DetailMaskTextureOffset
+        {
+            get => material.GetTextureOffset("_DetailMask");
+            set => material.SetTextureOffset("_DetailMask", value);
+        }
+
+        /// <summary>
         /// Gets or sets the detail map texture.
         /// </summary>
         internal Texture DetailTexture
