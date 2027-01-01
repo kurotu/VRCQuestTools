@@ -274,6 +274,41 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the detail map hides the base color only in the mask without texture generation.
+        /// </summary>
+        /// <param name="blend">Blend mode property without prefix.</param>
+        /// <param name="weight">Weight of the blend mode.</param>
+        /// <param name="expected">Expected brightness of the base color in the mask, or a negative value when the detail map is not used.</param>
+        [TestCase("Replace", 1.0f, 0.0f)]
+        [TestCase("Replace", 0.5f, 0.5f)]
+        [TestCase("Add", 1.0f, -1.0f)]
+        [TestCase("Multiply", 1.0f, -1.0f)]
+        public void NonBake_Masked_HidesBaseColorInMask(string blend, float weight, float expected)
+        {
+            var mask = CreateGreenMask();
+            source.SetFloat("_MatcapReplace", 0.0f);
+            source.SetFloat("_Matcap" + blend, weight);
+            source.SetTexture("_MatcapMask", mask);
+            source.SetFloat("_MatcapMaskChannel", 1.0f); // G
+            source.SetTextureScale("_MatcapMask", new Vector2(2.0f, 3.0f));
+            source.SetTextureOffset("_MatcapMask", new Vector2(0.1f, 0.2f));
+
+            var result = Convert(false);
+
+            AssertColor(Color.white, GetAlbedo(result, 0.5f), "Albedo");
+            Assert.AreEqual(expected >= 0.0f, result.UseDetail);
+            if (result.UseDetail)
+            {
+                Assert.AreEqual(ToonStandardMaterialWrapper.DetailMapMode.Multiply, result.DetailMode);
+                Assert.AreEqual(mask, result.DetailMask);
+                Assert.AreEqual(ToonStandardMaterialWrapper.MaskChannel.G, result.DetailMaskChannel);
+                Assert.AreEqual(new Vector2(2.0f, 3.0f), result.DetailMaskTextureScale);
+                Assert.AreEqual(new Vector2(0.1f, 0.2f), result.DetailMaskTextureOffset);
+                AssertColor(new Color(expected, expected, expected), SamplePixel(result.DetailTexture, 0.5f), "Detail texture");
+            }
+        }
+
+        /// <summary>
         /// Test that a low intensity weakens an additive matcap without texture generation.
         /// </summary>
         [Test]
@@ -442,7 +477,7 @@ namespace KRT.VRCQuestTools.Models
             settings.useMatcap = true;
 
             Material result = null;
-            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            new ToonStandardGenerator(settings, Texture2D.blackTexture, false).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
             Assert.IsNotNull(result, "Generated material should not be null.");
             return new ToonStandardMaterialWrapper(Track(result));
         }

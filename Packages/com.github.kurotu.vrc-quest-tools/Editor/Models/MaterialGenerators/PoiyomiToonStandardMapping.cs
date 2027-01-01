@@ -207,7 +207,7 @@ namespace KRT.VRCQuestTools.Models
                     newMaterial.MatcapStrength *= Mathf.Clamp01(poiyomiMaterial.MatcapIntensity);
                 }
 
-                // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
+                // The generator scales the main color in the mask because it needs another texture.
                 if (!GetUseMatcapMask())
                 {
                     newMaterial.MainColor = DarkenReplacedMainColor(newMaterial.MainColor);
@@ -554,6 +554,12 @@ namespace KRT.VRCQuestTools.Models
             return poiyomiMaterial.IsMatcapMultiplicative
                 ? ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative
                 : ToonStandardMaterialWrapper.MatcapTypeMode.Additive;
+        }
+
+        /// <inheritdoc/>
+        internal override Color GetMatcapMainColorScale()
+        {
+            return ScaleRGB(Color.white, 1.0f - poiyomiMaterial.MatcapBaseColorReplacement);
         }
 
         /// <inheritdoc/>
