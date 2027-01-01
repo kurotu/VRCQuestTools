@@ -369,27 +369,37 @@ namespace KRT.VRCQuestTools.Models
 
         /// <summary>
         /// Test that the emission color of the standard particle shader, which has no [HDR] attribute, is linearized when it is
-        /// baked into the main texture.
+        /// baked into the main texture. Without an emission map, the emission color applies to the whole particle. Opaque
+        /// materials are converted to Toon Lit, the others to the additive particle shader.
         /// </summary>
-        [Test]
-        public void StandardParticle_Additive()
+        /// <param name="srcBlend">Source blend mode.</param>
+        /// <param name="dstBlend">Destination blend mode.</param>
+        /// <param name="hasEmissionMap">Whether the emission map is set.</param>
+        [TestCase(BlendMode.SrcAlpha, BlendMode.One, true, TestName = "StandardParticle_Additive")]
+        [TestCase(BlendMode.SrcAlpha, BlendMode.One, false, TestName = "StandardParticle_Additive_NoEmissionMap")]
+        [TestCase(BlendMode.One, BlendMode.Zero, true, TestName = "StandardParticle_Opaque")]
+        [TestCase(BlendMode.One, BlendMode.Zero, false, TestName = "StandardParticle_Opaque_NoEmissionMap")]
+        public void StandardParticle(BlendMode srcBlend, BlendMode dstBlend, bool hasEmissionMap)
         {
             var color = new Color(0.5f, 0.25f, 0.0f, 1.0f);
-            var source = Track(new Material(Shader.Find("Particles/Standard Unlit")));
-            source.color = Color.black;
-            source.mainTexture = CreateTexture(Color.white);
-            source.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            source.SetFloat("_DstBlend", (float)BlendMode.One);
+            var source = CreateStandardParticle(srcBlend, dstBlend, color, hasEmissionMap ? CreateTexture(Color.white) : null);
             source.EnableKeyword("_EMISSION");
-            source.SetTexture("_EmissionMap", CreateTexture(Color.white));
-            source.SetColor("_EmissionColor", color);
 
-            Texture2D result = null;
-            var particle = new ParticleMaterial(source);
-            Assert.IsTrue(particle.BakeEmission);
-            particle.GenerateParticleImage(16, (texture) => result = Track(texture)).WaitForCompletion();
+            AssertEmission(color.linear, BakeParticle(source));
+        }
 
-            AssertEmission(color.linear, SampleLinear(result));
+        /// <summary>
+        /// Test that the emission color and map which remain in a standard particle material are not baked when its emission is
+        /// turned off.
+        /// </summary>
+        /// <param name="hasEmissionMap">Whether the emission map is set.</param>
+        [Test]
+        public void StandardParticle_EmissionDisabled([Values] bool hasEmissionMap)
+        {
+            var source = CreateStandardParticle(BlendMode.SrcAlpha, BlendMode.One, Color.white, hasEmissionMap ? CreateTexture(Color.white) : null);
+            source.DisableKeyword("_EMISSION");
+
+            AssertEmission(Color.black, BakeParticle(source));
         }
 
         private static void IgnoreIfLilToonIsUnavailable()
@@ -462,6 +472,25 @@ namespace KRT.VRCQuestTools.Models
         {
             disposables.Add(obj);
             return obj;
+        }
+
+        private Material CreateStandardParticle(BlendMode srcBlend, BlendMode dstBlend, Color emissionColor, Texture emissionMap)
+        {
+            var material = Track(new Material(Shader.Find("Particles/Standard Unlit")));
+            material.color = Color.black;
+            material.mainTexture = CreateTexture(Color.white);
+            material.SetFloat("_SrcBlend", (float)srcBlend);
+            material.SetFloat("_DstBlend", (float)dstBlend);
+            material.SetTexture("_EmissionMap", emissionMap);
+            material.SetColor("_EmissionColor", emissionColor);
+            return material;
+        }
+
+        private Color BakeParticle(Material source)
+        {
+            Texture2D result = null;
+            new ParticleMaterial(source).GenerateParticleImage(16, (texture) => result = Track(texture)).WaitForCompletion();
+            return SampleLinear(result);
         }
 
         private Material CreateLilToon(Color emissionColor, Texture emissionMap)
