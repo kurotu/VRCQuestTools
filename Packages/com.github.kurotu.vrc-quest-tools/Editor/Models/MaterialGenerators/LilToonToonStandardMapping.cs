@@ -178,7 +178,10 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.Matcap = lilMaterial.MatCapTex;
                 newMaterial.MatcapMask = lilMaterial.MatCapMask;
                 (newMaterial.MatcapMaskTextureScale, newMaterial.MatcapMaskTextureOffset) = GetMatcapMaskST();
-                newMaterial.MatcapStrength = GetMatcapMaskStrength();
+
+                // Toon Standard ignores the alpha of the matcap. The original texture is assigned directly, so the whole
+                // matcap is weakened by the average alpha to keep colors hidden in the transparent part from standing out.
+                newMaterial.MatcapStrength = GetMatcapMaskStrength() * TextureUtility.GetMatcapAverageColor(lilMaterial.MatCapTex).a;
                 newMaterial.MatcapType = GetMapcapType();
 
                 // The main color cannot follow the mask, so the replacement is reproduced only without the mask.
@@ -316,13 +319,9 @@ namespace KRT.VRCQuestTools.Models
                 color = DarkenMatcapByAlbedoMix(color, lilMaterial.MatCapMainStrength);
             }
 
-            if (lilMaterial.MatCapBlendingMode == LilToonMaterial.MatCapBlendMode.Normal)
-            {
-                // The main color is hidden only by the opaque part, so the transparent part must have no effect.
-                return BakeMatcap(lilMaterial.MatCapTex, color, Color.black, completion);
-            }
-
-            return BakeMatcap(lilMaterial.MatCapTex, color, completion);
+            // The transparent part must have no effect: adding black or multiplying by white keeps the main color.
+            var background = GetMapcapType() == ToonStandardMaterialWrapper.MatcapTypeMode.Multiplicative ? Color.white : Color.black;
+            return BakeMatcap(lilMaterial.MatCapTex, color, background, completion);
         }
 
         /// <inheritdoc/>
