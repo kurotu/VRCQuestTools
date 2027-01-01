@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Rim light: The edge was lit up when the Blending Mode of lilToon, or the Blend Mode in the lilToon style of Poiyomi, was Multiply.
         - Reflections: Metallic was too strong for lilToon and the lilToon mode of Stylized Reflections of Poiyomi.
         - Reflections: Highlights of lilToon and the lilToon mode of Stylized Reflections of Poiyomi disappeared when Reflectance was low, as it is by default.
+        - Normal map: The directions of bumps differed from the original when the build target was Windows and Compression of the normal map was None.
         - Masks: Metallic, smoothness, occlusion and matcap mask values were lower than intended in manual conversion and when the texture cache was reused.
     - lilToon
         - Emission: Emission whose Blending Mode was Multiply was not reflected. The whole material glowed when it had no emission texture or mask.
