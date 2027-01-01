@@ -8,109 +8,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Added material conversion to Standard Lite. Normal map, emission, occlusion, metallic and smoothness of lilToon and Poiyomi materials are converted. Minimum brightness, matcap, rim light, double-sided rendering and Poiyomi Stylized Reflections are not supported.
-- Added "Settings Storage" to "Avatar Dynamics Settings" of `VQT Avatar Converter Settings`. `Avatar Converter Settings` stores the PhysBones, PhysBone Colliders and Contacts to keep in the lists of `VQT Avatar Converter Settings` in the same way as version 2.x, without adding `VQT Platform Component Remover` to each GameObject. The default is `Platform Component Remover`.
+- Added material conversion to Standard Lite.
+- Added "Settings Storage" to "Avatar Dynamics Settings" of `VQT Avatar Converter Settings`. `Avatar Converter Settings` stores the PhysBones, PhysBone Colliders and Contacts to keep in the lists of `VQT Avatar Converter Settings` in the same way as version 2.x.
 
 ### Changed
-- Toon Standard conversion now keeps the brightness of lilToon and Poiyomi emission up to intensity 2 when it is brighter than intensity 1. When two or more emissions are baked into a texture, the ratio of their brightness is also kept.
-- Toon Standard conversion which bakes emission into the main texture (such as when "Emission" in "Feature Settings" is off) now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture, in the same way as Toon Lit conversion.
+- Toon Standard conversion now keeps the brightness of lilToon and Poiyomi emission up to intensity 2 when it is brighter than intensity 1.
+- Toon Standard conversion which bakes emission into the main texture now applies the platform-specific override settings (compression format and max texture size) of lilToon emission textures to the generated main texture.
 - Changed how avatars which still have the Avatar Dynamics settings of version 2.x are handled.
     - The "Apply" button of `Avatar Dynamics Selector` saves the settings to the lists of `VQT Avatar Converter Settings` instead of migrating them to `VQT Platform Component Remover`. To migrate them, change "Settings Storage".
     - Manual conversion also applies `VQT Platform Component Remover`.
-    - [NDMF] Components not in the lists are removed at the beginning of the build. PhysBones and Contacts which other tools generate during the build are no longer removed.
+    - [NDMF] Components not in the lists are removed at the beginning of the build, and PhysBones and Contacts which other tools generate during the build are kept.
 - `PhysBones Remover` now shows and saves the lists of `VQT Avatar Converter Settings` when the selected avatar stores the components to keep there.
-- `VQT Avatar Converter Settings` and `Setup Avatar for Mobile` no longer suggest adding `MA Sync Parameter Sequence` when VRChat SDK 3.11.0 or later is used. The component is unnecessary because VRChat matches synced parameters by name.
+- `VQT Avatar Converter Settings` and `Setup Avatar for Mobile` no longer suggest adding `MA Sync Parameter Sequence`, which is unnecessary with VRChat SDK 3.11.0 or later.
 
 ### Fixed
-
-#### Emission
-- Fixed the following issues in Toon Standard conversion.
-    - lilToon, Poiyomi: The brightness and color differed from the original when the emission color was not white. A gray emission became darker when it was not baked into a texture, and an emission color brighter than intensity 1 lost its saturation when it was baked.
-    - lilToon (emission with Main Color Power), Poiyomi (emission with Base Color as Map): The emission did not follow the colors and detail of the main texture. A white emission of lilToon turned the whole material white.
-    - lilToon (emission with Main Color Power or a blend mask), Poiyomi (emission with Base Color as Map): The generated emission texture did not follow the tiling and offset of the main texture.
-    - lilToon: The whole material glowed when the Blending Mode of the emission was Multiply and it had no emission texture or mask. Such an emission no longer glows, and is multiplied to the main color like in lilToon when textures are generated.
-    - lilToon: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
-    - Poiyomi: The emission color turned white when two or more emission channels were used.
-- Fixed the following issues in conversions which bake emission into a texture, such as Toon Lit conversion.
-    - lilToon: The area of the emission was darker than the original when its Blending Mode was Normal or Multiply and its blend was less than 1. An emission with a blend of 0 turned black instead of disappearing. It happened when the emission was baked into the main texture, and where two emissions overlapped.
-    - lilToon: The alpha of the color and mask of the 2nd emission was ignored, so an emission weakened by the alpha was brighter than the original.
-    - lilToon: The 1st emission with Main Color Power was weakened by the alpha of the main texture, even in opaque materials, where the alpha is not visible.
-    - Standard, Standard particle: Emission baked into the main texture was brighter than the original.
-- Fixed the following issues in conversion of Standard particle materials. The emission is still not converted when the Rendering Mode is Subtractive or Modulate.
-    - The emission disappeared when it had no emission texture or the Rendering Mode was Opaque.
-    - An emission which was turned off glowed when its color and texture remained in the material.
-
-#### Matcap
-- Fixed the following issues in Toon Standard conversion.
-    - lilToon, Poiyomi: Matcaps whose color was not white were darker than intended.
-    - lilToon, Poiyomi: Transparent parts of the matcap texture were ignored, and the colors hidden there appeared. When the Blending Mode of lilToon was Add, Screen or Multiply, they could turn the whole material white or black.
-    - lilToon: Matcaps whose Blending Mode was Normal were too bright, because they were added to the main texture instead of hiding it. Main Color Power and the mask are also reflected now. The higher Main Color Power is, the fainter the pattern of the matcap becomes, and at 1 only its average color remains.
-    - Poiyomi: Matcaps were almost invisible. They now follow the amounts of Replace, Multiply, Add, Mixed, Screen and Unlit Add, and Intensity, Base Color Mix and the alpha of the matcap color. Replace now hides the main texture, but darkens the whole main texture evenly when the matcap texture has both opaque and transparent parts.
-    - Poiyomi: Invert of the matcap mask was ignored.
-- The fixes above have the following limitations when "Generate Textures for Mobile" is off.
-    - lilToon, Poiyomi: The whole matcap becomes fainter depending on how transparent its texture is.
-    - lilToon (Blending Mode is Normal), Poiyomi (Replace): A matcap with a mask does not hide the main texture.
-    - Poiyomi: A matcap with an inverted mask is not converted.
-
-#### Rim light
-- Fixed the following issues in Toon Standard conversion.
-    - lilToon, Poiyomi (lilToon style): The rim light was darker and more blurred than the original. It now keeps its brightness up to 1. A low Enable Lighting of lilToon no longer makes it almost invisible.
-    - lilToon, Poiyomi (lilToon style): The color texture of the rim light was ignored. Toon Standard cannot mask the rim light, so the average color of the texture is applied to the whole rim light.
-    - lilToon (Blending Mode is Multiply), Poiyomi (lilToon style whose Blend Mode is Multiply): The edge was lit up. Toon Standard cannot darken the edge, so such a rim light is no longer converted.
-    - Poiyomi 10 (Poiyomi style): The border of the rim light was blurred to the maximum.
-
-#### Shadow and occlusion
-- Fixed shadow colors not matching the original material.
-    - lilToon: In the shadow generated from the normal map in Toon Lit and MatCap Lit conversion, areas where the 2nd or 3rd shadow overlapped were too dark, a dark band appeared at the border of unused 2nd and 3rd shadows, and the alpha of the 1st shadow color weakened the shadow.
-    - Poiyomi (Lighting Type is Multilayer Math): In Toon Lit and MatCap Lit conversion, the shadow generated from the normal map was black when Color Tex of the shadow layers was not set, and Shadow Strength was ignored.
-    - Poiyomi (Lighting Type is Multilayer Math): The alpha of the 2nd and 3rd shadow colors and the border color were ignored in the shadow generated from the normal map in Toon Lit and MatCap Lit conversion, and in the shadow ramp generated in Toon Standard conversion.
-- Fixed the following occlusion issues.
-    - lilToon: Occlusion did not match the darkness of lilToon's shadow colors when the 2nd shadow color or the alpha of a shadow color was used.
-    - Poiyomi: Occlusion was applied even when all AO map strengths were 0.
-
-#### Metallic and smoothness
-- Fixed the following issues in Toon Standard conversion.
-    - lilToon, Poiyomi (lilToon mode of Stylized Reflections): Metallic was too strong.
-    - lilToon, Poiyomi (lilToon mode of Stylized Reflections): Highlights disappeared when Reflectance was low, as it is by default. Toon highlights now have a sharp edge, but are smaller than the original when Smoothness is low. Realistic highlights now have a soft edge and follow Reflectance. Surroundings are reflected more strongly than before.
-    - Poiyomi: Metallic and smoothness were wrong when a Packed Maps channel was White, or Invert Metallic or Invert Smoothness was enabled.
-
-#### Texture generation
-- Fixed the following issues in Toon Standard conversion.
-    - Metallic, smoothness, occlusion and matcap mask values were lower than intended. It happened in manual conversion and when the texture cache was reused.
-    - lilToon: Normal map, metallic, smoothness, occlusion and matcap mask textures were tiled differently from lilToon when the main texture had tiling or offset.
-- Fixed lilToon materials without a main texture becoming darker than the original in Toon Lit and MatCap Lit conversion.
-- Fixed the following issues with the size and compression format of generated textures.
-    - lilToon: The max size override of the main texture was ignored when it was larger than the max texture size of the conversion settings.
-    - lilToon: The max size override of emission textures changed the size of the main texture even when emission was not baked into it, such as in Toon Standard conversion.
-    - lilToon, Poiyomi: In Toon Standard conversion, textures of disabled emission layers and channels changed the size or compression format of the emission texture.
-- Fixed converting lilToon materials destroying their textures that are not saved as assets, such as textures generated by other tools during the build, so that later conversions could not use them.
-- Fixed a conversion being treated as successful when it failed to generate a texture, which left materials without textures. The failure is now displayed as an error. The NDMF preview does not show the converted materials of the avatar in this case.
-
-#### Conversion without texture generation
-- Fixed the following issues in Toon Standard conversion when "Generate Textures for Mobile" is off.
-    - lilToon, Poiyomi: An emission with a mask but no emission texture spread over the whole material. The mask is now used as the emission texture.
-    - lilToon: There was no emission when only the 2nd emission was enabled.
-    - lilToon: Emission textures which use UV1 were displayed on UV0.
-    - lilToon: The strength of the rim light and matcap differed from conversion with texture generation.
-    - lilToon: The normal map was enabled without a texture.
-    - Poiyomi: The emission texture of a disabled emission channel was used.
-
-#### NDMF build and preview
+- Fixed issues in Toon Standard conversion.
+    - lilToon and Poiyomi
+        - Emission: The brightness and color differed from the original when the emission color was not white.
+        - Emission: Emission with Main Color Power of lilToon or Base Color as Map of Poiyomi did not follow the colors and detail of the main texture.
+        - Emission: The generated emission texture sometimes did not follow the tiling and offset of the main texture.
+        - Emission: Textures of disabled emission layers and channels changed the size or compression format of the generated emission texture.
+        - Emission: Without texture generation, an emission with a mask but no emission texture spread over the whole material.
+        - Matcap: Matcaps whose color was not white were darker than intended.
+        - Matcap: Transparent parts of the matcap texture were ignored, and the colors hidden there appeared.
+        - Rim light: The rim light of lilToon and the lilToon style of Poiyomi was darker and more blurred than the original.
+        - Rim light: The color texture of the rim light was not reflected in its color for lilToon and the lilToon style of Poiyomi.
+        - Rim light: The edge was lit up when the Blending Mode of lilToon, or the Blend Mode in the lilToon style of Poiyomi, was Multiply.
+        - Reflections: Metallic was too strong for lilToon and the lilToon mode of Stylized Reflections of Poiyomi.
+        - Reflections: Highlights of lilToon and the lilToon mode of Stylized Reflections of Poiyomi disappeared when Reflectance was low, as it is by default.
+        - Masks: Metallic, smoothness, occlusion and matcap mask values were lower than intended in manual conversion and when the texture cache was reused.
+    - lilToon
+        - Emission: The whole material glowed when the Blending Mode of the emission was Multiply and it had no emission texture or mask.
+        - Emission: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
+        - Emission: Without texture generation, there was no emission when only the 2nd emission was enabled.
+        - Emission: Without texture generation, emission textures which use UV1 were displayed on UV0.
+        - Matcap: Matcaps whose Blending Mode was Normal were too bright, because they were added to the main texture instead of hiding it.
+        - Matcap and rim light: Their strength without texture generation differed from conversion with texture generation.
+        - Occlusion: It did not match the darkness of lilToon's shadow colors when the 2nd shadow color or the alpha of a shadow color was used.
+        - Normal map: Without texture generation, the normal map was enabled even when it had no texture.
+        - Normal map and masks: Normal map, metallic, smoothness, occlusion and matcap mask textures were tiled differently from lilToon when the main texture had tiling or offset.
+        - Main texture: The max size override of emission textures changed the size of the main texture even when emission was not baked into it.
+    - Poiyomi
+        - Emission: The emission color turned white when two or more emission channels were used.
+        - Emission: Without texture generation, the emission texture of a disabled emission channel was used.
+        - Matcap: Matcaps were almost invisible.
+        - Matcap: Invert of the matcap mask was ignored.
+        - Rim light: The border of the rim light was blurred to the maximum in the Poiyomi style of Poiyomi 10.
+        - Reflections: Metallic and smoothness were wrong when a Packed Maps channel was White, or Invert Metallic or Invert Smoothness was enabled.
+        - Shadow: The alpha of the 2nd and 3rd shadow colors and the border color were ignored in the generated shadow ramp when Lighting Type was Multilayer Math.
+        - Occlusion: It was applied even when all AO map strengths were 0.
+- Fixed issues in Toon Lit and MatCap Lit conversion.
+    - lilToon
+        - Shadow: The shadow generated from the normal map did not match lilToon's shadow colors.
+        - Main color: Materials without a main texture were darker than the original.
+    - Poiyomi
+        - Shadow: The shadow generated from the normal map did not match Poiyomi when Lighting Type was Multilayer Math.
+- Fixed issues common to two or more conversion targets.
+    - lilToon
+        - Emission: The area of an emission whose Blending Mode was Normal or Multiply and whose blend was less than 1 was sometimes darker than the original when it was baked into a texture.
+        - Emission: The 2nd emission was brighter than the original when it was baked into a texture, because the alpha of its color and mask was ignored.
+        - Emission: The 1st emission with Main Color Power was weakened by the alpha of the main texture when it was baked into a texture.
+        - Main texture: The max size override was ignored when it was larger than the max texture size of the conversion settings.
+        - All textures: Textures which are not saved as assets, such as textures generated by other tools during the build, were destroyed by the conversion, so later conversions could not use them.
+    - Standard
+        - Emission: The emission was brighter than the original when it was baked into the main texture.
+        - Emission: The emission of particle materials disappeared when it had no emission texture or the Rendering Mode was Opaque.
+        - Emission: The emission of particle materials glowed even though it was turned off, when its color and texture remained in the material.
+    - All shaders
+        - No error was displayed when the conversion failed to generate a texture, which left materials without textures.
+- Fixed blend trees, animation clips, materials and other converted assets being lost without any error on rare occasions in manual conversion.
+- Fixed the estimated Avatar Dynamics performance rank counting PhysBones, PhysBone Colliders and Contacts on GameObjects which `VQT Platform GameObject Remover` removes, and their children.
+- Fixed an error when the "Avatar Dynamics Settings" button of `VQT Avatar Converter Settings` is pressed on a GameObject which is not an avatar.
 - [NDMF] Fixed "Additional Material Conversion Settings" and `VQT Material Swap` sometimes not being applied during the build when VRCFury is installed in the project. (by @UzkiS)
-- [NDMF] Fixed an unclear exception during the build when "Replacement Material" is not set in "Additional Material Conversion Settings". It is now reported as an error which shows the component and the target material.
-- [NDMF] Fixed Avatar Compressor (by limitex) not reducing the size of textures generated by the conversion. Excluding a texture in Avatar Compressor also excludes the textures generated mainly from it. Shadow ramps and other textures generated without a source texture are still not compressed.
+- [NDMF] Fixed an unclear exception during the build when "Replacement Material" is not set in "Additional Material Conversion Settings".
+- [NDMF] Fixed Avatar Compressor (by limitex) not reducing the size of textures generated by the conversion. Excluding a texture in Avatar Compressor also excludes the textures generated mainly from it.
 - [NDMF] Fixed the following issues in the material conversion preview.
     - The preview of the whole avatar disappeared when a material slot was empty.
-    - The preview of the whole avatar disappeared when a material was not set in "Additional Material Conversion Settings" or `VQT Material Swap`. The build also skips only the incomplete setting now, and still reports it as an error.
+    - The preview of the whole avatar disappeared when a material was not set in "Additional Material Conversion Settings" or `VQT Material Swap`.
     - Materials specified by `VQT Material Conversion Settings` or `VQT Material Swap` on child objects were not previewed when the avatar root had no conversion settings, although the build converted them.
     - "Additional Material Conversion Settings" and `VQT Material Swap` were ignored for materials which other NDMF tools replaced in the preview.
     - The preview was not updated when `VQT Material Conversion Settings` on a child object or `VQT Material Swap` was added or edited, or when "Remove Extra Material Slots" was changed.
-    - Textures which are not saved as assets, such as textures generated by other tools, were destroyed when "Generate Textures for Mobile" was off.
-
-#### Others
-- Fixed blend trees, animation clips, materials and other converted assets being lost without any error on rare occasions in manual conversion, which left the converted avatar without them. An error is now displayed if a converted asset cannot be loaded.
-- Fixed the estimated Avatar Dynamics performance rank counting PhysBones, PhysBone Colliders and Contacts on GameObjects which `VQT Platform GameObject Remover` removes, and their children.
-- Fixed an error when the "Avatar Dynamics Settings" button of `VQT Avatar Converter Settings` is pressed on a GameObject which is not an avatar. The button is now disabled.
+    - Without texture generation, textures which are not saved as assets, such as textures generated by other tools, were destroyed.
 - [NDMF] Fixed errors in the Inspector of `VQT Avatar Converter Settings` when it is attached to a GameObject which is not an avatar.
 
 ## [3.0.6] - 2026-12-17
