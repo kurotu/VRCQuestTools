@@ -58,6 +58,9 @@ Shader "Hidden/VRCQuestTools/Multiply"
                 fixed4 output = tex2D(_Texture0, i.uv) * _Texture0Color * tex2D(_Texture1, i.uv) * _Texture1Color;
                 output.rgb = lerp(output.rgb, lerp(_BackgroundColor.rgb, output.rgb, output.a), _BackgroundColor.a);
 
+                // The background is opaque. The remaining alpha would let the texture importer replace the color of the background.
+                output.a = lerp(output.a, 1, _BackgroundColor.a);
+
                 return output;
             }
             ENDCG

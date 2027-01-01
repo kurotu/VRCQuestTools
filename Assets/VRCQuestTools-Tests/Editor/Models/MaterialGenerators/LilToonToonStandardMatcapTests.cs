@@ -4,9 +4,11 @@
 // </copyright>
 
 using System.Collections.Generic;
+using System.Linq;
 using KRT.VRCQuestTools.Models.Unity;
 using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace KRT.VRCQuestTools.Models
@@ -209,6 +211,41 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the transparent part has no effect after the generated matcap is saved as a PNG asset, whose importer
+        /// spreads the color of the opaque part into transparent pixels.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="expected">Expected brightness of the transparent part.</param>
+        [TestCase(0, 0.0f)]
+        [TestCase(1, 0.0f)]
+        [TestCase(2, 0.0f)]
+        [TestCase(3, 1.0f)]
+        public void TransparentTexture_SavedAsPng_HasNoEffect(int blendMode, float expected)
+        {
+            // Transparent in the left half and opaque in the right half.
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            var texture = CreateSolidTexture(new Color(gray, gray, gray, 1.0f), 32);
+            texture.SetPixels(0, 0, 16, 32, Enumerable.Repeat(new Color(gray, gray, gray, 0.0f), 16 * 32).ToArray());
+            texture.Apply();
+            source.SetFloat("_MatCapBlendMode", blendMode);
+            source.SetTexture("_MatCapTex", texture);
+
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "VRCQuestToolsMatcapTest"));
+            try
+            {
+                var matcap = Convert(texturesPath: folder).Matcap;
+
+                Assert.IsTrue(AssetDatabase.Contains(matcap), "Matcap should be saved as an asset.");
+                AssertColor(new Color(expected, expected, expected), SamplePixel(matcap, 0.25f), "Transparent part");
+                AssertColor(new Color(0.5f, 0.5f, 0.5f), SamplePixel(matcap, 0.75f), "Opaque part");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        /// <summary>
         /// Test that the average alpha of the matcap texture weakens the matcap without texture generation.
         /// </summary>
         /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
@@ -259,7 +296,7 @@ namespace KRT.VRCQuestTools.Models
             }
         }
 
-        private ToonStandardMaterialWrapper Convert(bool generateTextures = true, bool useMatcap = true)
+        private ToonStandardMaterialWrapper Convert(bool generateTextures = true, bool useMatcap = true, string texturesPath = null)
         {
             var settings = new ToonStandardConvertSettings
             {
@@ -270,7 +307,7 @@ namespace KRT.VRCQuestTools.Models
             settings.useMatcap = useMatcap;
 
             Material result = null;
-            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new LilToonMaterial(source), UnityEditor.BuildTarget.Android, false, string.Empty, (mat) => { result = mat; }).WaitForCompletion();
+            new ToonStandardGenerator(settings, null, false).GenerateMaterial(new LilToonMaterial(source), UnityEditor.BuildTarget.Android, texturesPath != null, texturesPath ?? string.Empty, (mat) => { result = mat; }).WaitForCompletion();
             Assert.IsNotNull(result, "Generated material should not be null.");
             return new ToonStandardMaterialWrapper(Track(result));
         }
