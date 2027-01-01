@@ -398,6 +398,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal float MatcapStrength => Mathf.Clamp01(IsMatcapMultiplicative ? MatcapMultiplicativeWeight : MatcapAdditiveWeight) * MatcapAlpha;
 
         /// <summary>
+        /// Gets the average alpha of the matcap texture (0-1). Poiyomi blends the matcap by the alpha of each pixel.
+        /// </summary>
+        internal float MatcapTextureAverageAlpha => Utils.TextureUtility.GetMatcapAverageColor(MatcapTexture).a;
+
+        /// <summary>
         /// Gets the ratio by which an additive matcap is multiplied by the base color (0-1).
         /// </summary>
         internal float MatcapAlbedoMix
@@ -417,10 +422,22 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         /// <summary>
         /// Gets how much an additive matcap hides the base color (0-1) without the mask texture.
-        /// The base color has to be darkened by this amount before the matcap is added.
+        /// The base color has to be darkened by this amount before the matcap is added. Where the matcap texture is transparent
+        /// depends on the view, so its average alpha is used.
         /// </summary>
         internal float MatcapBaseColorReplacement
-            => UseMatcap && !IsMatcapMultiplicative && !IsMatcapReplaceMultiplicative ? Mathf.Clamp01(MatcapReplace) * MatcapAlpha : 0.0f;
+        {
+            get
+            {
+                if (!UseMatcap || IsMatcapMultiplicative || IsMatcapReplaceMultiplicative)
+                {
+                    return 0.0f;
+                }
+
+                var replacement = Mathf.Clamp01(MatcapReplace) * MatcapAlpha;
+                return replacement > 0.0f ? replacement * MatcapTextureAverageAlpha : 0.0f;
+            }
+        }
 
         /// <summary>
         /// Gets the index of the active rim lighting slot, or -1 when no rim is enabled.

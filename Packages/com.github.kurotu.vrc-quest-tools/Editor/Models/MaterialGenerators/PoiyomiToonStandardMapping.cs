@@ -194,7 +194,10 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.MatcapMaskTextureScale = poiyomiMaterial.MatcapMaskTextureScale;
                 newMaterial.MatcapMaskTextureOffset = poiyomiMaterial.MatcapMaskTextureOffset;
                 newMaterial.MatcapMaskChannel = ChannelIndexToMaskChannel(poiyomiMaterial.MatcapMaskChannel);
-                newMaterial.MatcapStrength = GetMatcapMaskStrength();
+
+                // Toon Standard ignores the alpha of the matcap. The original texture is assigned directly, so the whole
+                // matcap is weakened by the average alpha to keep colors hidden in the transparent part from standing out.
+                newMaterial.MatcapStrength = GetMatcapMaskStrength() * poiyomiMaterial.MatcapTextureAverageAlpha;
                 newMaterial.MatcapType = GetMapcapType();
 
                 // The intensity cannot be multiplied to the matcap texture. An additive matcap can be weakened by the
@@ -312,7 +315,9 @@ namespace KRT.VRCQuestTools.Models
                 color = DarkenMatcapByAlbedoMix(color, poiyomiMaterial.MatcapAlbedoMix);
             }
 
-            return BakeMatcap(poiyomiMaterial.MatcapTexture, color, completion);
+            // The transparent part must have no effect: adding black or multiplying by white keeps the main color.
+            var background = poiyomiMaterial.IsMatcapMultiplicative ? Color.white : Color.black;
+            return BakeMatcap(poiyomiMaterial.MatcapTexture, color, background, completion);
         }
 
         /// <inheritdoc/>
