@@ -12,7 +12,7 @@ using UnityEngine;
 namespace KRT.VRCQuestTools.Models
 {
     /// <summary>
-    /// Tests for the normal blend mode of lilToon matcap to Toon Standard conversion.
+    /// Tests for the blend modes of lilToon matcap to Toon Standard conversion.
     /// </summary>
     public class LilToonToonStandardMatcapTests
     {
@@ -176,6 +176,51 @@ namespace KRT.VRCQuestTools.Models
 
             AssertColor(new Color(0.125f, 0.125f, 0.125f), SamplePixel(result.Matcap, 0.5f), "Matcap");
             AssertColor(new Color(albedo, albedo, albedo), GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that the transparent part of the matcap texture has no effect in the generated matcap. Adding black or
+        /// multiplying by white keeps the main color.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="alpha">Alpha of the matcap texture.</param>
+        /// <param name="expected">Expected brightness of the generated matcap.</param>
+        [TestCase(1, 1.0f, 0.5f)]
+        [TestCase(1, 0.5f, 0.25f)]
+        [TestCase(1, 0.0f, 0.0f)]
+        [TestCase(2, 1.0f, 0.5f)]
+        [TestCase(2, 0.5f, 0.25f)]
+        [TestCase(2, 0.0f, 0.0f)]
+        [TestCase(3, 1.0f, 0.5f)]
+        [TestCase(3, 0.5f, 0.75f)]
+        [TestCase(3, 0.0f, 1.0f)]
+        public void TransparentTexture_HasNoEffect(int blendMode, float alpha, float expected)
+        {
+            var gray = Mathf.LinearToGammaSpace(0.5f);
+            source.mainTexture = CreateSolidTexture(Color.white);
+            source.SetFloat("_MatCapBlendMode", blendMode);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(gray, gray, gray, alpha)));
+
+            var result = Convert();
+
+            Assert.AreEqual(1.0f, result.MatcapStrength, 0.001f);
+            AssertColor(new Color(expected, expected, expected), SamplePixel(result.Matcap, 0.5f), "Matcap");
+            AssertColor(Color.white, GetAlbedo(result, 0.5f), "Albedo");
+        }
+
+        /// <summary>
+        /// Test that the average alpha of the matcap texture weakens the matcap without texture generation.
+        /// </summary>
+        /// <param name="blendMode">Blend mode (0: Normal, 1: Add, 2: Screen, 3: Multiply).</param>
+        /// <param name="alpha">Alpha of the matcap texture.</param>
+        [Test]
+        public void TransparentTexture_NonBake_WeakensMatcap([Values(0, 1, 2, 3)] int blendMode, [Values(0.0f, 0.25f, 1.0f)] float alpha)
+        {
+            source.SetFloat("_MatCapBlendMode", blendMode);
+            source.SetFloat("_MatCapBlend", 0.5f);
+            source.SetTexture("_MatCapTex", CreateSolidTexture(new Color(1.0f, 1.0f, 1.0f, alpha)));
+
+            Assert.AreEqual(0.5f * alpha, Convert(false).MatcapStrength, 0.005f);
         }
 
         private static void AssertColor(Color expected, Color actual, string message)
