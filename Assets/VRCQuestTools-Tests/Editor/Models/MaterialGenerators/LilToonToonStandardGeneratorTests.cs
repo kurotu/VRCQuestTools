@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
+using System.Linq;
 using KRT.VRCQuestTools.Models.Unity;
 using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
@@ -780,10 +781,12 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that ConvertToToonStandard derives OcclusionStrength from the shadow color floor luminance.
+        /// Test that the brightness of lilToon's shadow color is baked into the occlusion map, and that the strength for the original
+        /// AO map is close to it without texture generation.
         /// </summary>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
         [Test]
-        public void ConvertToToonStandard_SetsOcclusionStrengthFromShadowColor()
+        public void GenerateMaterial_OcclusionMatchesShadowColor([Values] bool generateQuestTextures)
         {
             if (!IsLilToonTestEnvironmentAvailable())
             {
@@ -791,76 +794,130 @@ namespace KRT.VRCQuestTools.Models
             }
 
             var shadowColor = new Color(0.5f, 0.5f, 0.5f, 1.0f);
-            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
+            var brightness = Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
+            var clear = new Color(0, 0, 0, 0);
+
+            Assert.AreEqual(brightness, GetOcclusion(generateQuestTextures, 0.0f, shadowColor, clear), 0.02f, "Black should be the shadow color.");
+            Assert.AreEqual(1.0f, GetOcclusion(generateQuestTextures, 1.0f, shadowColor, clear), 0.01f, "White should not be darkened.");
+            foreach (var strength in new[] { 0.0f, 0.5f })
+            {
+                Assert.AreEqual(
+                    Mathf.Lerp(1.0f, brightness, strength),
+                    GetOcclusion(generateQuestTextures, 0.0f, shadowColor, clear, material => material.SetFloat("_ShadowStrength", strength)),
+                    0.02f,
+                    $"Occlusion with shadow strength {strength}.");
+            }
+        }
+
+        /// <summary>
+        /// Test that the 1st and 2nd shadow colors are used for the AO values with which lilToon shows them, as the AO map moves
+        /// the borders of shadows.
+        /// </summary>
+        /// <param name="shadowColor">Gray value of the 1st shadow color.</param>
+        /// <param name="shadow2ndColor">Gray value of the 2nd shadow color.</param>
+        [TestCase(0.3f, 0.7f)]
+        [TestCase(0.7f, 0.3f)]
+        public void GenerateMaterial_OcclusionFollowsShadowBorders(float shadowColor, float shadow2ndColor)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var color1 = new Color(shadowColor, shadowColor, shadowColor, 1.0f);
+            var color2 = new Color(shadow2ndColor, shadow2ndColor, shadow2ndColor, 1.0f);
+
+            // The 1st border is at 0.5 and the 2nd border is at 0.15.
+            Assert.AreEqual(color2.linear.r, GetOcclusion(true, 0.0f, color1, color2), 0.03f, "Black should be the 2nd shadow color.");
+            Assert.AreEqual(color1.linear.r, GetOcclusion(true, 0.42f, color1, color2), 0.03f, "Gray between borders should be the 1st shadow color.");
+            Assert.AreEqual(1.0f, GetOcclusion(true, 1.0f, color1, color2), 0.01f, "White should not be darkened.");
+        }
+
+        /// <summary>
+        /// Test that a white AO map does not darken the material even when the shadow covers the whole surface and is almost black.
+        /// </summary>
+        /// <param name="contrast">Contrast of shadows.</param>
+        [TestCase(0.999f)]
+        [TestCase(1.0f)]
+        public void GenerateMaterial_WhiteAOMapIsNeutralWithBlackShadow(float contrast)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var occlusion = GetOcclusion(true, 1.0f, new Color(0.5f, 0.5f, 0.5f, 1.0f), new Color(0, 0, 0, 0), material =>
+            {
+                material.SetFloat("_ShadowBorder", 1.0f);
+                material.SetFloat("_ShadowBlur", 0.0f);
+                material.SetFloat("_ShadowMainStrength", contrast);
+            });
+            Assert.AreEqual(1.0f, occlusion, 0.01f);
+        }
+
+        /// <summary>
+        /// Test that the strength for the original AO map is fitted to its pixels, not to its mipmaps in which fine patterns are gray.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OcclusionStrengthUsesOriginalPixels()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            const int size = 256;
+            using var aoMap = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, true, true));
+
+            // Anisotropic filtering of software renderers blurs textures even when they are not scaled.
+            aoMap.Object.anisoLevel = 0;
+            aoMap.Object.SetPixels(Enumerable.Range(0, size * size).Select(i => ((i % size) + (i / size)) % 2 == 0 ? Color.black : Color.white).ToArray());
+            aoMap.Object.Apply();
+
+            var shadowColor = new Color(0.7f, 0.7f, 0.7f, 1.0f);
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap(aoMap.Object));
             sourceMaterial.Object.SetColor("_ShadowColor", shadowColor);
             sourceMaterial.Object.SetColor("_Shadow2ndColor", new Color(0, 0, 0, 0));
             sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-            sourceMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
+            sourceMaterial.Object.SetColor("_ShadowBorderColor", Color.black);
 
-            var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
-
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
-            Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should match 1 - luminance of the linear shadow floor color.");
-            Assert.Less(strength, 1.0f, "OcclusionStrength should be less than the shader default 1.0.");
+            using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, false));
+            Assert.AreEqual(1.0f - shadowColor.linear.r, new ToonStandardMaterialWrapper(resultMaterial.Object).OcclusionStrength, 0.02f);
         }
 
         /// <summary>
-        /// Test that an enabled 2nd shadow color darkens the floor and increases OcclusionStrength.
+        /// Test that the contrast of lilToon shadows darkens the shadow ramp and the occlusion, and tints shadows with the main color.
         /// </summary>
         [Test]
-        public void ConvertToToonStandard_OcclusionStrengthIncreasesWithShadow2nd()
+        public void GenerateMaterial_ShadowContrastTintsShadows()
         {
             if (!IsLilToonTestEnvironmentAvailable())
             {
                 return;
             }
 
-            var shadowColor = new Color(0.7f, 0.65f, 0.72f, 1.0f);
-
-            using var baseMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
-            baseMaterial.Object.SetColor("_ShadowColor", shadowColor);
-            baseMaterial.Object.SetColor("_Shadow2ndColor", new Color(0, 0, 0, 0));
-            baseMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-            baseMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
-            var strength1 = GetGeneratedOcclusionStrength(baseMaterial.Object, false);
-
-            using var secondShadowMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
-            secondShadowMaterial.Object.SetColor("_ShadowColor", shadowColor);
-            secondShadowMaterial.Object.SetColor("_Shadow2ndColor", new Color(0.2f, 0.2f, 0.2f, 1.0f));
-            secondShadowMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-            secondShadowMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
-            var strength2 = GetGeneratedOcclusionStrength(secondShadowMaterial.Object, false);
-
-            Assert.Greater(strength2, strength1, "OcclusionStrength should increase when the 2nd shadow color darkens the floor.");
-        }
-
-        /// <summary>
-        /// Test that a fully opaque 2nd shadow color replaces the 1st shadow color, as lilToon lerps to it instead of multiplying.
-        /// </summary>
-        [Test]
-        public void ConvertToToonStandard_OpaqueShadow2ndColorDecidesOcclusionStrength()
-        {
-            if (!IsLilToonTestEnvironmentAvailable())
-            {
-                return;
-            }
-
-            var shadow2ndColor = new Color(0.5f, 0.5f, 0.5f, 1.0f);
-            var strengths = new float[2];
-            var shadowColors = new[] { new Color(0.1f, 0.1f, 0.1f, 1.0f), new Color(0.9f, 0.8f, 0.7f, 0.3f) };
-            for (var i = 0; i < shadowColors.Length; i++)
+            var shadowColor = new Color(0.7f, 0.7f, 0.7f, 1.0f);
+            var clear = new Color(0, 0, 0, 0);
+            foreach (var contrast in new[] { 0.0f, 0.5f, 1.0f })
             {
                 using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
-                sourceMaterial.Object.SetColor("_ShadowColor", shadowColors[i]);
-                sourceMaterial.Object.SetColor("_Shadow2ndColor", shadow2ndColor);
-                sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-                sourceMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
-                strengths[i] = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
-            }
+                sourceMaterial.Object.SetColor("_ShadowColor", shadowColor);
+                sourceMaterial.Object.SetColor("_Shadow2ndColor", clear);
+                sourceMaterial.Object.SetColor("_Shadow3rdColor", clear);
+                sourceMaterial.Object.SetFloat("_ShadowMainStrength", contrast);
 
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadow2ndColor.linear);
-            Assert.AreEqual(expected, strengths[0], 0.001f, "The opaque 2nd shadow color should decide the floor over a darker 1st shadow color.");
-            Assert.AreEqual(expected, strengths[1], 0.001f, "The opaque 2nd shadow color should decide the floor over a brighter 1st shadow color.");
+                using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, true));
+                var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+                var darkest = shadowColor.linear.r * (1.0f - contrast);
+
+                // The ramp is an sRGB texture.
+                Assert.AreEqual(darkest, SamplePixel((Texture2D)wrapper.ShadowRamp, 0.0f, 0.5f).r, 0.02f, $"Shadow ramp with contrast {contrast}.");
+                Assert.AreEqual(darkest, GetOcclusion(true, 0.0f, shadowColor, clear, material => material.SetFloat("_ShadowMainStrength", contrast)), 0.03f, $"Occlusion with contrast {contrast}.");
+
+                // The shadow on a white main color keeps its brightness: ramp + (1 - ramp) * tint.
+                Assert.AreEqual(shadowColor.linear.r, darkest + ((1.0f - darkest) * wrapper.ShadowTint), 0.001f, $"Shadow tint with contrast {contrast}.");
+                Assert.AreEqual(contrast > 0.0f, wrapper.ShadowTint > 0.0f, "Shadows should be tinted only with contrast.");
+            }
         }
 
         /// <summary>
@@ -886,6 +943,41 @@ namespace KRT.VRCQuestTools.Models
             var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
             Assert.IsTrue(resultWrapper.UseSpecular, "UseSpecular should be enabled.");
             Assert.AreEqual(Mathf.GammaToLinearSpace(0.6f), resultWrapper.MetallicStrength, 0.001f, "MetallicStrength should be the linearized lilToon metallic.");
+        }
+
+        /// <summary>
+        /// Test that the main color is darkened by the min brightness, which Toon Standard adds to the light, so that a fully
+        /// lit surface is as bright as in lilToon.
+        /// </summary>
+        /// <param name="lightMinLimit">Light min limit of lilToon.</param>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [Test]
+        public void GenerateMaterial_MinBrightness_DarkensMainColor([Values(0.0f, 0.05f, 0.25f)] float lightMinLimit, [Values] bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            // The main color is baked into the texture when textures are generated.
+            var mainColor = new Color(1.0f, 0.8f, 0.5f, 1.0f);
+            using var mainTexture = DisposableObject.New(new Texture2D(16, 16));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.mainTexture = mainTexture.Object;
+            sourceMaterial.Object.color = mainColor;
+            sourceMaterial.Object.SetFloat("_LightMinLimit", lightMinLimit);
+
+            using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, generateQuestTextures, true));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            var original = (generateQuestTextures ? Color.white : mainColor).linear;
+            var actual = resultWrapper.MainColor.linear;
+            Assert.AreEqual(lightMinLimit, resultWrapper.MinBrightness, 0.001f, "MinBrightness should be the light min limit of lilToon.");
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(original[i], actual[i] * (1.0f + lightMinLimit), 0.001f, "The fully lit main color should be as bright as the original.");
+            }
+            Assert.AreEqual(1.0f, actual.a, 0.001f, "Alpha should be kept.");
         }
 
         /// <summary>
@@ -1082,53 +1174,6 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(color.linear.r * attenuation, matcap.r, 0.02f, "Matcap color (R)");
             Assert.AreEqual(color.linear.g * attenuation, matcap.g, 0.02f, "Matcap color (G)");
             Assert.AreEqual(color.linear.b * attenuation, matcap.b, 0.02f, "Matcap color (B)");
-        }
-
-        /// <summary>
-        /// Test that OcclusionStrength becomes zero when shadow strength is zero.
-        /// </summary>
-        [Test]
-        public void ConvertToToonStandard_OcclusionStrengthZeroWhenShadowStrengthZero()
-        {
-            if (!IsLilToonTestEnvironmentAvailable())
-            {
-                return;
-            }
-
-            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap());
-            sourceMaterial.Object.SetColor("_ShadowColor", new Color(0.5f, 0.5f, 0.5f, 1.0f));
-            sourceMaterial.Object.SetColor("_Shadow2ndColor", new Color(0, 0, 0, 0));
-            sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-            sourceMaterial.Object.SetFloat("_ShadowStrength", 0.0f);
-
-            var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, false);
-
-            Assert.AreEqual(0.0f, strength, 0.001f, "OcclusionStrength should be zero when shadow strength is zero.");
-        }
-
-        /// <summary>
-        /// Test that the Quest texture generation path also sets OcclusionStrength.
-        /// </summary>
-        [Test]
-        public void GenerateMaterial_QuestTextures_SetsOcclusionStrength()
-        {
-            if (!IsLilToonTestEnvironmentAvailable())
-            {
-                return;
-            }
-
-            var shadowColor = new Color(0.5f, 0.5f, 0.5f, 1.0f);
-            using var aoMap = DisposableObject.New(new Texture2D(32, 32));
-            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap(aoMap.Object));
-            sourceMaterial.Object.SetColor("_ShadowColor", shadowColor);
-            sourceMaterial.Object.SetColor("_Shadow2ndColor", new Color(0, 0, 0, 0));
-            sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
-            sourceMaterial.Object.SetFloat("_ShadowStrength", 1.0f);
-
-            var strength = GetGeneratedOcclusionStrength(sourceMaterial.Object, true);
-
-            var expected = 1.0f - Utils.ColorUtility.GetRec709Grayscale(shadowColor.linear);
-            Assert.AreEqual(expected, strength, 0.001f, "OcclusionStrength should be set on the Quest texture generation path.");
         }
 
         /// <summary>
@@ -1764,13 +1809,24 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(expected.y, actual.y, 1e-5f, message);
         }
 
-        private static float GetGeneratedOcclusionStrength(Material sourceMaterial, bool generateQuestTextures)
+        private static float GetOcclusion(bool generateQuestTextures, float aoValue, Color shadowColor, Color shadow2ndColor, System.Action<Material> setup = null)
         {
-            var resultMat = GenerateMaterial(sourceMaterial, generateQuestTextures);
-            using var resultMaterial = DisposableObject.New(resultMat);
-            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
-            Assert.IsTrue(resultWrapper.UseOcclusion, "UseOcclusion should be enabled.");
-            return resultWrapper.OcclusionStrength;
+            using var aoMap = DisposableObject.New(new Texture2D(4, 4, TextureFormat.RGBA32, false, true));
+            aoMap.Object.SetPixels(Enumerable.Repeat(new Color(aoValue, aoValue, aoValue, 1.0f), 16).ToArray());
+            aoMap.Object.Apply();
+
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap(aoMap.Object));
+            sourceMaterial.Object.SetColor("_ShadowColor", shadowColor);
+            sourceMaterial.Object.SetColor("_Shadow2ndColor", shadow2ndColor);
+            sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
+            sourceMaterial.Object.SetColor("_ShadowBorderColor", Color.black);
+            setup?.Invoke(sourceMaterial.Object);
+
+            using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, generateQuestTextures));
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            Assert.IsTrue(wrapper.UseOcclusion, "UseOcclusion should be enabled.");
+            var channel = (int)wrapper.OcclusionMapChannel;
+            return Mathf.Lerp(1.0f, SampleCenterPixel((Texture2D)wrapper.OcclusionMap)[channel], wrapper.OcclusionStrength);
         }
 
         private static Color SamplePixel(Texture2D texture, float u, float v)

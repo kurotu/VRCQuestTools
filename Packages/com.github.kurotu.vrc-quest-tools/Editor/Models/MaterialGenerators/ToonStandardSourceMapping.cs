@@ -92,10 +92,33 @@ namespace KRT.VRCQuestTools.Models
         internal abstract bool GetUseShadowRamp();
 
         /// <summary>
+        /// Gets how much the main color tints shadows when the shadow ramp is generated.
+        /// </summary>
+        /// <returns>Shadow tint.</returns>
+        internal virtual float GetShadowTint()
+        {
+            return 0.0f;
+        }
+
+        /// <summary>
         /// Gets the min brightness of the material.
         /// </summary>
         /// <returns>Minimum brightness.</returns>
         internal abstract float GetMinBrightness();
+
+        /// <summary>
+        /// Darkens the main color by <see cref="GetMinBrightness"/>, so that a fully lit surface is as bright as in the source
+        /// shader.
+        /// </summary>
+        /// <param name="mainColor">Main color in sRGB.</param>
+        /// <returns>Main color in sRGB.</returns>
+        internal Color CompensateMinBrightness(Color mainColor)
+        {
+            // The source shaders raise the light to the min brightness only when it is darker, while Toon Standard always
+            // adds the min brightness to the light.
+            var minBrightness = GetMinBrightness();
+            return minBrightness > 0.0f ? ScaleRGB(mainColor.linear, 1.0f / (1.0f + minBrightness)).gamma : mainColor;
+        }
 
         /// <summary>
         /// Gets the occulusion map texture scale and offset of the material.

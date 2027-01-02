@@ -168,7 +168,7 @@ namespace KRT.VRCQuestTools.Models
                         {
                             newMaterial.ShadowRamp = t;
                             newMaterial.ShadowBoost = 0.0f;
-                            newMaterial.ShadowTint = 0.0f;
+                            newMaterial.ShadowTint = mapping.GetShadowTint();
                         }, null, forEditorPreview).WaitForCompletion();
                     }
                     else
@@ -184,6 +184,7 @@ namespace KRT.VRCQuestTools.Models
                 }
 
                 newMaterial.MinBrightness = mapping.GetMinBrightness();
+                newMaterial.MainColor = mapping.CompensateMinBrightness(newMaterial.MainColor);
 
                 if (emissionSource != null && emissionSource.UseEmission && Settings.useEmission)
                 {

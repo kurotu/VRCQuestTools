@@ -188,7 +188,10 @@ namespace KRT.VRCQuestTools.Ndmf
                     getOriginalMaterial: MaterialOriginTracker.GetOriginalMaterial);
 
                 // forEditorPreview: true re-uploads freshly generated normal maps so they render in the editor preview.
-                var materialLease = SharedPreviewMaterialCache.Acquire(settingsMap, m => converter.ConvertMaterialsForMobile(m, false, string.Empty, null, forEditorPreview: true, avatarRoot: avatarRoot));
+                var materialLease = SharedPreviewMaterialCache.Acquire(
+                    settingsMap,
+                    m => converter.ConvertMaterialsForMobile(m, false, string.Empty, null, forEditorPreview: true, avatarRoot: avatarRoot),
+                    AvatarConverter.GetExplicitlyConfiguredMaterials(avatarRoot, settingsMap));
 
                 // Register replaced materials so the ObjectRegistry can trace converted materials back to originals,
                 // matching build-pass behavior. Runs inside Instantiate where an ObjectRegistryScope is active.
