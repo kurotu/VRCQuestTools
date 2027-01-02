@@ -165,6 +165,73 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <summary>
+        /// Test that materials hidden outside mirrors and cameras by Mirror/Camera Visibility are invisible.
+        /// </summary>
+        /// <param name="enabled">Whether Mirror/Camera Visibility is enabled.</param>
+        /// <param name="mode">Mode. 0: Generic, 1: VRC.</param>
+        /// <param name="regular">Normal (Outside Mirror/Camera) of VRC mode.</param>
+        /// <param name="others">Mirror and camera toggles of VRC mode.</param>
+        /// <param name="mirror">Mirror Visibility of Generic mode. 0: both, 1: only in mirrors, 2: not in mirrors.</param>
+        /// <param name="expected">Expected value.</param>
+        [TestCase(1, 1, 0, 0, 0, true)]
+        [TestCase(1, 1, 0, 1, 0, true)]
+        [TestCase(1, 1, 1, 0, 0, false)]
+        [TestCase(1, 1, 1, 1, 1, false)]
+        [TestCase(1, 0, 1, 1, 1, true)]
+        [TestCase(1, 0, 0, 0, 0, false)]
+        [TestCase(1, 0, 0, 0, 2, false)]
+        [TestCase(0, 1, 0, 0, 0, false)]
+        [TestCase(0, 0, 0, 0, 1, false)]
+        public void IsInvisible_MirrorCameraVisibility(int enabled, int mode, int regular, int others, int mirror, bool expected)
+        {
+            TestUtils.AssertIgnoreOnMissingShader(PoiyomiShaderName);
+
+            using var material = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            void Set(string name, int value)
+            {
+                Assert.IsTrue(material.Object.HasProperty(name), $"{name} is missing.");
+                material.Object.SetFloat(name, value);
+            }
+
+            Assert.IsFalse(new PoiyomiMaterial(material.Object).IsInvisible, "Materials are visible by default.");
+
+            Set("_EnableMirrorOptions", enabled);
+            Set("_VisibilityMode", mode);
+            Set("_Mirror", mirror);
+            Set("_VisibilityVRCRegular", regular);
+            Set("_VisibilityVRCMirrorVR", others);
+            Set("_VisibilityVRCMirrorDesktop", others);
+            Set("_VisibilityVRCCameraVR", others);
+            Set("_VisibilityVRCCameraDesktop", others);
+            Set("_VisibilityVRCCameraScreenshot", others);
+
+            Assert.AreEqual(expected, new PoiyomiMaterial(material.Object).IsInvisible);
+        }
+
+        /// <summary>
+        /// Test Mirror Visibility of old versions, which do not have the mode.
+        /// </summary>
+        /// <param name="shaderName">Shader name.</param>
+        /// <param name="enabled">Whether the mirror options are enabled.</param>
+        /// <param name="mirror">Mirror visibility. 0: both, 1: only in mirrors, 2: not in mirrors.</param>
+        /// <param name="expected">Expected value.</param>
+        [TestCase(".poiyomi/Old Versions/8.0/Poiyomi Toon", 1, 0, false)]
+        [TestCase(".poiyomi/Old Versions/8.0/Poiyomi Toon", 1, 1, true)]
+        [TestCase(".poiyomi/Old Versions/8.0/Poiyomi Toon", 1, 2, false)]
+        [TestCase(".poiyomi/Old Versions/8.0/Poiyomi Toon", 0, 1, false)]
+        [TestCase(".poiyomi/Old Versions/7.3/• Poiyomi Toon •", 1, 1, true)]
+        public void IsInvisible_OldVersions(string shaderName, int enabled, int mirror, bool expected)
+        {
+            TestUtils.AssertIgnoreOnMissingShader(shaderName);
+
+            using var material = DisposableObject.New(new Material(Shader.Find(shaderName)));
+            material.Object.SetFloat("_EnableMirrorOptions", enabled);
+            material.Object.SetFloat("_Mirror", mirror);
+
+            Assert.AreEqual(expected, new PoiyomiMaterial(material.Object).IsInvisible);
+        }
+
+        /// <summary>
         /// Verify that feature toggles return false when both the toggle and the fallback value
         /// property are missing (simulating a locked Poiyomi shader with that feature disabled).
         /// </summary>
@@ -194,6 +261,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             Assert.IsFalse(poiMat.UseRimLighting, "UseRimLighting should be false when _EnableRimLighting and _RimStyle are missing.");
             Assert.IsFalse(poiMat.UseSpecular, "UseSpecular should be false when _MochieBRDF and _MochieMetallicMaps are missing.");
             Assert.IsFalse(poiMat.UseVertexColor, "UseVertexColor should be false when vertex color properties are missing.");
+            Assert.IsFalse(poiMat.IsInvisible, "IsInvisible should be false when _EnableMirrorOptions and _Mirror are missing.");
         }
 
         /// <summary>
