@@ -3,6 +3,7 @@
 // Licensed under the MIT license. See LICENSE.txt file in the project root for full license information.
 // </copyright>
 
+using System.Linq;
 using KRT.VRCQuestTools.Models.Unity;
 using KRT.VRCQuestTools.Utils;
 using NUnit.Framework;
@@ -567,7 +568,7 @@ namespace KRT.VRCQuestTools.Models
 
             using var sourceMaterial = DisposableObject.New(new Material(shader));
             using var disabledChannelMap = DisposableObject.New(new Texture2D(4, 4));
-            using var mask = DisposableObject.New(new Texture2D(4, 4));
+            using var mask = DisposableObject.New(CreateSolidTexture(new Color(0.25f, 0.25f, 0.25f)));
             sourceMaterial.Object.SetFloat("_EnableEmission", 0.0f);
             sourceMaterial.Object.SetTexture("_EmissionMap", disabledChannelMap.Object);
             sourceMaterial.Object.SetFloat("_EnableEmission1", 1.0f);
@@ -598,6 +599,7 @@ namespace KRT.VRCQuestTools.Models
             if (invertMask)
             {
                 Assert.IsNull(wrapper.EmissionMap, "An inverted mask cannot be used as the emission map.");
+                AssertColor(Color.cyan * 0.75f, wrapper.EmissionColor.linear, "The color should be darkened by the inverted mask.");
             }
             else
             {
@@ -627,7 +629,9 @@ namespace KRT.VRCQuestTools.Models
 
             using var sourceMaterial = DisposableObject.New(new Material(shader));
             using var albedo = DisposableObject.New(CreateSolidTexture(Color.white));
-            using var mask = DisposableObject.New(new Texture2D(4, 4));
+            using var mask = DisposableObject.New(CreateSolidTexture(Color.white));
+            mask.Object.SetPixels(0, 0, 4, 2, Enumerable.Repeat(Color.black, 8).ToArray());
+            mask.Object.Apply();
             sourceMaterial.Object.mainTexture = albedo.Object;
             sourceMaterial.Object.color = MainColor;
             sourceMaterial.Object.SetFloat("_EnableEmission", 1.0f);

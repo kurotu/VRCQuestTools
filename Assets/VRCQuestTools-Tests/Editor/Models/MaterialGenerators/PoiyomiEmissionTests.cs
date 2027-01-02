@@ -183,22 +183,76 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Without texture generation, a mask which cannot be an emission map darkens the emission by the area which glows,
-        /// instead of tinting the emission or glowing everywhere.
+        /// Without texture generation, a mask which cannot be an emission map disables the emission, instead of tinting the
+        /// emission or glowing where the mask hides it.
         /// </summary>
         /// <param name="invert">Whether the mask is inverted.</param>
         [Test]
-        public void PackedOrInvertedMaskDarkensEmissionWithoutTextureGeneration([Values] bool invert)
+        public void PackedOrInvertedMaskDoesNotGlowWithoutTextureGeneration([Values] bool invert)
         {
-            // 1/4 of the material glows.
             var mask = invert ? CreateTexture((u, v) => u > 0.25f ? Color.white : Color.black) : CreateMask();
             SetEmission(0, EmissionColor, mask, 0, invert);
+            AssertColor(Color.black, new ToonStandardMaterialWrapper(ConvertToToonStandard(false)).EmissionColor, "The emission color");
+        }
+
+        /// <summary>
+        /// A packed mask is not regarded as grayscale even when its colorful parts are small.
+        /// </summary>
+        [Test]
+        public void SmallPackedMaskIsNotEmissionMapWithoutTextureGeneration()
+        {
+            var mask = CreateTexture((u, v) => v > 0.1f ? Color.black : u < 0.1f ? Color.red : u > 0.9f ? Color.green : Color.black);
+            SetEmission(0, Color.white, mask, 1, false);
 
             var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
-            Assert.IsNull(wrapper.EmissionMap);
+            Assert.AreNotEqual(mask, wrapper.EmissionMap);
+            AssertColor(Color.black, wrapper.EmissionColor, "The emission color");
+        }
 
-            // The average in the perceptual brightness.
-            AssertColor(EmissionColor * Mathf.Pow(0.25f, 2.2f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        /// <summary>
+        /// Without texture generation, a small bright emission map is kept rather than a dim glow of the whole material.
+        /// </summary>
+        [Test]
+        public void SmallBrightMapIsUsedWithoutTextureGeneration()
+        {
+            var map = CreateTexture((u, v) => u < 0.2f && v < 0.1f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, null, 0, false);
+            source.SetTexture("_EmissionMap", map);
+            SetEmission(1, Color.white, null, 0, false, 0.05f);
+
+            Assert.AreEqual(map, new ToonStandardMaterialWrapper(ConvertToToonStandard(false)).EmissionMap);
+        }
+
+        /// <summary>
+        /// Without texture generation, an HDR color keeps its hue and the brightness which Toon Standard can represent.
+        /// </summary>
+        /// <param name="hasMask">Whether the channel has a mask.</param>
+        /// <param name="strength">Emission strength.</param>
+        [Test]
+        public void HdrColorIsKeptWithoutTextureGeneration([Values] bool hasMask, [Values(0.25f, 1.0f)] float strength)
+        {
+            var mask = hasMask ? CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black) : null;
+            SetEmission(0, new Color(4.0f, 2.0f, 0.8f), mask, 0, false, strength);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            var intensity = Mathf.Min(4.0f * strength, 2.0f);
+            AssertColor(new Color(1.0f, 0.5f, 0.2f) * intensity, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// The main texture takes the size of the mask when the material has no main texture.
+        /// </summary>
+        [Test]
+        public void ToonLitKeepsMaskSizeWithoutMainTexture()
+        {
+            source.mainTexture = null;
+            SetEmission(0, EmissionColor, CreateMask(), 1, false);
+
+            var main = ConvertToToonLit().mainTexture;
+            Assert.AreEqual(64, main.width);
+            AssertColor(EmissionColor, Sample(main, 0.75f, 0.5f), "The right half");
+            AssertColor(Color.black, Sample(main, 0.25f, 0.5f), "The left half");
         }
 
         /// <summary>

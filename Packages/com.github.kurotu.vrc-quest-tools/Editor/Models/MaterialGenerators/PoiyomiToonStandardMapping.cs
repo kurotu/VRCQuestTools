@@ -942,7 +942,8 @@ namespace KRT.VRCQuestTools.Models
         /// <summary>
         /// Converts the enabled emission channels to the emission map and the color of Toon Standard. Toon Standard has only
         /// one emission map, so an emission of multiple textures or channels is approximated by the source texture which
-        /// gives the closest result, or by the color only.
+        /// gives the closest result, or by the color only. An emission which cannot be represented without glowing at wrong
+        /// places is not converted.
         /// </summary>
         private void SetEmissionWithoutTextureGeneration(ToonStandardMaterialWrapper newMaterial)
         {
@@ -974,6 +975,7 @@ namespace KRT.VRCQuestTools.Models
 
             // Collect textures which may represent the emission. The color only comes last.
             var candidates = new List<(Texture Texture, Vector2 Scale, Vector2 Offset, Color[] Pixels)>();
+            var approximation = new EmissionMapApproximation();
             var emission = new Color[EmissionMapApproximation.PixelCount];
             foreach (var i in channels)
             {
@@ -991,16 +993,28 @@ namespace KRT.VRCQuestTools.Models
                 {
                     AddCandidate(poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset, false);
                 }
-                AddEmission(emission, i, channels.Count == 1 ? 1.0f : poiyomiMaterial.GetEmissionStrengthByIndex(i));
+                AddEmission(approximation, emission, i, strength > 0.0f ? poiyomiMaterial.GetEmissionStrengthByIndex(i) : 1.0f);
             }
-            candidates.Add((null, Vector2.one, Vector2.zero, EmissionMapApproximation.Sample(null, Vector2.one, Vector2.zero)));
+            candidates.Add((null, Vector2.one, Vector2.zero, approximation.Sample(null, Vector2.one, Vector2.zero)));
 
-            var (index, fitColor) = EmissionMapApproximation.Fit(emission, candidates.Select(c => c.Pixels).ToList());
+            var fit = EmissionMapApproximation.Fit(emission, candidates.Select(c => c.Pixels).ToList());
+            if (!fit.HasValue)
+            {
+                newMaterial.EmissionMap = SharedBlackTexture;
+                newMaterial.EmissionColor = Color.black;
+                return;
+            }
+
+            var (index, fitColor) = fit.Value;
             if (candidates[index].Texture != null)
             {
                 newMaterial.EmissionMap = candidates[index].Texture;
                 newMaterial.EmissionMapTextureScale = candidates[index].Scale;
                 newMaterial.EmissionMapTextureOffset = candidates[index].Offset;
+            }
+            if (strength > 0.0f)
+            {
+                fitColor = ScaleRGB(fitColor, 1.0f / strength);
             }
             newMaterial.SetEmission(fitColor, strength);
 
@@ -1011,7 +1025,7 @@ namespace KRT.VRCQuestTools.Models
                     return;
                 }
 
-                var pixels = EmissionMapApproximation.Sample(texture, scale, offset);
+                var pixels = approximation.Sample(texture, scale, offset);
                 if (!grayscaleOnly || EmissionMapApproximation.IsGrayscale(pixels))
                 {
                     candidates.Add((texture, scale, offset, pixels));
@@ -1020,13 +1034,13 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Adds the emission of a channel to the sampled pixels in the same way as Poiyomi.
+        /// Adds the emission of a channel to the sampled pixels in the same way as the emission map bake.
         /// </summary>
-        private void AddEmission(Color[] pixels, int channel, float strength)
+        private void AddEmission(EmissionMapApproximation approximation, Color[] pixels, int channel, float strength)
         {
-            var map = EmissionMapApproximation.Sample(poiyomiMaterial.GetEmissionMapByIndex(channel), GetEmissionMapTextureScaleByIndex(channel), GetEmissionMapTextureOffsetByIndex(channel));
+            var map = approximation.Sample(poiyomiMaterial.GetEmissionMapByIndex(channel), GetEmissionMapTextureScaleByIndex(channel), GetEmissionMapTextureOffsetByIndex(channel));
             var (maskScale, maskOffset) = poiyomiMaterial.GetEmissionMaskTextureSTByIndex(channel);
-            var mask = EmissionMapApproximation.Sample(poiyomiMaterial.GetEmissionMaskByIndex(channel), maskScale, maskOffset);
+            var mask = approximation.Sample(poiyomiMaterial.GetEmissionMaskByIndex(channel), maskScale, maskOffset);
             var maskComponent = Mathf.Clamp(poiyomiMaterial.GetEmissionMaskChannelByIndex(channel), 0, 3);
             var maskInvert = poiyomiMaterial.GetEmissionMaskInvertByIndex(channel);
 
@@ -1034,7 +1048,7 @@ namespace KRT.VRCQuestTools.Models
             Color[] baseColor = null;
             if (poiyomiMaterial.GetEmissionBaseColorAsMapByIndex(channel))
             {
-                baseColor = EmissionMapApproximation.Sample(poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
+                baseColor = approximation.Sample(poiyomiMaterial.Material.mainTexture, poiyomiMaterial.MainTextureScale, poiyomiMaterial.MainTextureOffset);
                 color *= GetMainColorTint(poiyomiMaterial.Material, 1.0f);
             }
 

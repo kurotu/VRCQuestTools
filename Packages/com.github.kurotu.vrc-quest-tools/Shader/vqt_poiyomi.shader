@@ -338,7 +338,7 @@
                 return baseColor;
             }
 
-            // Same as Poiyomi: a missing map or mask is white, and the alpha of the color is not used.
+            // A missing map or mask is white, and the alpha of the color is not used, as in Poiyomi.
             float3 poiEmission(sampler2D map, sampler2D maskTex, float2 uv, float3 color, float maskChannel, float maskInvert, float strength, float baseColorAsMap, float3 baseColor) {
                 float mask = tex2D(maskTex, uv)[(uint)maskChannel];
                 mask = maskInvert > 0.5 ? 1 - mask : mask;

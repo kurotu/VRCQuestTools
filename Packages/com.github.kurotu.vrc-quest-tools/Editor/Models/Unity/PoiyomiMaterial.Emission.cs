@@ -188,7 +188,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the emission color of the emission channel.
         /// </summary>
         /// <param name="index">Emission channel index (0-3).</param>
-        /// <returns>Emission color as a material color (sRGB, may be HDR).</returns>
+        /// <returns>Emission color in linear space (may be HDR).</returns>
         internal Color GetEmissionColorByIndex(int index)
         {
             switch (index)
