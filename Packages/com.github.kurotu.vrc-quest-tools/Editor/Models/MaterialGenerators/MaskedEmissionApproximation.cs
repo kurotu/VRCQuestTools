@@ -43,15 +43,16 @@ namespace KRT.VRCQuestTools.Models
         /// <param name="mapST">Tiling and offset of the emission map on mesh UV0. Null when it is not on mesh UV0.</param>
         /// <param name="mask">Mask.</param>
         /// <param name="maskST">Tiling and offset of the mask on mesh UV0.</param>
+        /// <param name="useMapAlpha">Whether the source multiplies the emission by the alpha of the emission map.</param>
         /// <returns>Whether to use the mask instead of the emission map, and the linear color to multiply the texture by.</returns>
-        internal static (bool UseMask, Color Color) Approximate(Texture map, (Vector2 Scale, Vector2 Offset)? mapST, Texture mask, (Vector2 Scale, Vector2 Offset) maskST)
+        internal static (bool UseMask, Color Color) Approximate(Texture map, (Vector2 Scale, Vector2 Offset)? mapST, Texture mask, (Vector2 Scale, Vector2 Offset) maskST, bool useMapAlpha = true)
         {
             var (mapPixels, maskPixels, products) = GetPixels(map, mapST, mask, maskST);
 
             // The color of the emission map considers only the mask, because the alpha of the map is ignored without a mask too.
             // The color of the mask considers all of the emission.
             var maskedMap = products.Select((product, i) => product * maskPixels[i].a).ToArray();
-            var emission = maskedMap.Select((pixel, i) => pixel * mapPixels[i].a).ToArray();
+            var emission = useMapAlpha ? maskedMap.Select((pixel, i) => pixel * mapPixels[i].a).ToArray() : maskedMap;
             var mapColor = Fit(mapPixels, maskedMap);
             var maskColor = Fit(maskPixels, emission);
 

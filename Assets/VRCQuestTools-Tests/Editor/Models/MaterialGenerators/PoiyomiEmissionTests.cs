@@ -196,6 +196,112 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Without texture generation, the mask takes priority over the emission map which glows where the mask hides it.
+        /// </summary>
+        /// <param name="component">Mask component which the channel reads.</param>
+        [Test]
+        public void MaskIsUsedWhenMapGlowsOutsideWithoutTextureGeneration([Values(0, 1, 2)] int component)
+        {
+            var mask = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, mask, component, false, 0.5f);
+            source.SetTexture("_EmissionMap", CreateTexture((u, v) => u > 0.5f ? new Color(1.0f, 0.0f, 1.0f) : Color.white));
+            source.SetTextureScale("_EmissionMask", new Vector2(1, 2));
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            Assert.AreEqual(new Vector2(1, 2), wrapper.EmissionMapTextureScale);
+            Assert.AreEqual(0.5f, wrapper.EmissionStrength, "The strength may be animated, so it should be kept.");
+            AssertColor(new Color(EmissionColor.r, 0.0f, EmissionColor.b), wrapper.EmissionColor.linear, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, the emission map is used when it glows only where the mask does not hide it. The mask is
+        /// read by the component and the invert of the channel.
+        /// </summary>
+        /// <param name="component">Mask component which the channel reads.</param>
+        /// <param name="invert">Whether the mask is inverted.</param>
+        /// <param name="glows">Whether the emission map glows where the channel glows.</param>
+        [Test]
+        public void MapInsideMaskIsUsedWithoutTextureGeneration([Values(0, 1, 2, 3)] int component, [Values] bool invert, [Values] bool glows)
+        {
+            SetEmission(0, EmissionColor, CreateMask(), component, invert);
+            var map = CreateTexture((u, v) => (GetMaskValue(component, u, v) != invert) == glows ? Color.white : Color.black);
+            source.SetTexture("_EmissionMap", map);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            AssertColor(glows ? EmissionColor : Color.black, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+            if (glows)
+            {
+                Assert.AreEqual(map, wrapper.EmissionMap);
+            }
+        }
+
+        /// <summary>
+        /// Without texture generation, the emission is disabled when the emission map glows outside of a mask which cannot be an
+        /// emission map.
+        /// </summary>
+        /// <param name="component">Mask component which the channel reads.</param>
+        /// <param name="invert">Whether the mask is inverted.</param>
+        [Test]
+        public void MapOutsidePackedOrInvertedMaskDoesNotGlowWithoutTextureGeneration([Values(0, 3)] int component, [Values] bool invert)
+        {
+            SetEmission(0, EmissionColor, CreateMask(), component, invert);
+            source.SetTexture("_EmissionMap", CreateTexture((u, v) => Color.white));
+            AssertColor(Color.black, new ToonStandardMaterialWrapper(ConvertToToonStandard(false)).EmissionColor, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, the tiling of the mask decides whether the emission map glows outside of it.
+        /// </summary>
+        /// <param name="tiled">Whether the mask is tiled to match the emission map.</param>
+        [Test]
+        public void MaskTilingIsConsideredWithoutTextureGeneration([Values] bool tiled)
+        {
+            var mask = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            var map = CreateTexture((u, v) => Mathf.Repeat(u * 2, 1.0f) > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, mask, 0, false);
+            source.SetTexture("_EmissionMap", map);
+            source.SetTextureScale("_EmissionMask", new Vector2(tiled ? 2 : 1, 1));
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(tiled ? map : mask, wrapper.EmissionMap);
+        }
+
+        /// <summary>
+        /// Without texture generation, a uniform mask darkens the emission map, and the main color tints it by "Use Base Colors".
+        /// </summary>
+        /// <param name="baseColorAsMap">Whether to use "Use Base Colors".</param>
+        [Test]
+        public void UniformMaskDarkensMapWithoutTextureGeneration([Values] bool baseColorAsMap)
+        {
+            var baseColor = new Color(0.5f, 1.0f, 0.5f);
+            source.SetColor("_Color", baseColor.gamma);
+            var map = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, CreateTexture((u, v) => new Color(0.5f, 0.5f, 0.5f).gamma), 0, false);
+            source.SetTexture("_EmissionMap", map);
+            source.SetFloat("_EmissionBaseColorAsMap", baseColorAsMap ? 1.0f : 0.0f);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(map, wrapper.EmissionMap);
+            AssertColor(EmissionColor * 0.5f * (baseColorAsMap ? baseColor : Color.white), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// The alpha of the emission map is not used even when the mask is used instead of it.
+        /// </summary>
+        [Test]
+        public void MapAlphaIsIgnoredWithMaskWithoutTextureGeneration()
+        {
+            var mask = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, mask, 0, false);
+            source.SetTexture("_EmissionMap", CreateTexture((u, v) => new Color(1.0f, 1.0f, 1.0f, 0.0f)));
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            AssertColor(EmissionColor, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
         /// A packed mask is not regarded as grayscale even when its colorful parts are small.
         /// </summary>
         [Test]
