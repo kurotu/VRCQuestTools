@@ -27,7 +27,7 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         /// <inheritdoc/>
         /// <remarks>_ShadowStrengthMask and shadow color textures are not considered.</remarks>
-        AsyncCallbackRequest IOcclusionSource.GenerateOcclusionMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
+        AsyncCallbackRequest IOcclusionSource.GenerateOcclusionMap(bool targetRendersShadowTint, TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
         {
             var aoMap = AOMap;
 
@@ -38,7 +38,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             var (width, height) = TextureUtility.AspectFitReduction(aoMap.width, aoMap.height, maxSize);
 
             var rt = RenderTexture.GetTemporary(aoMap.width, aoMap.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            BakeOcclusion(rt);
+            BakeOcclusion(rt, !targetRendersShadowTint);
 
             var rt2 = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             TextureUtility.DownscaleBlit(rt, false, rt2);
@@ -80,7 +80,7 @@ namespace KRT.VRCQuestTools.Models.Unity
             var denominator = 0.0f;
             try
             {
-                BakeOcclusion(rt);
+                BakeOcclusion(rt, false);
                 TextureUtility.DownscaleBlit(rt, false, rt2);
                 RenderTexture.active = rt2;
                 readable.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
@@ -100,15 +100,43 @@ namespace KRT.VRCQuestTools.Models.Unity
             return denominator > 0.0f ? Mathf.Clamp01(numerator / denominator) : 1.0f;
         }
 
-        private void BakeOcclusion(RenderTexture destination)
+        private void BakeOcclusion(RenderTexture destination, bool includeShadowTint)
         {
-            var bakeMat = new Material(Material)
+            // Contrast (_ShadowMainStrength) multiplies the shadow color by the main color.
+            if (!includeShadowTint || ShadowMainStrength <= 0.0f)
+            {
+                BlitOcclusion(destination, null);
+                return;
+            }
+
+            using var main = DisposableObject.New(BakeMain());
+            var width = Mathf.Min(main.Object.width, destination.width);
+            var height = Mathf.Min(main.Object.height, destination.height);
+            var albedo = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                TextureUtility.DownscaleBlit(main.Object, true, albedo);
+                BlitOcclusion(destination, albedo);
+            }
+            finally
+            {
+                RenderTexture.ReleaseTemporary(albedo);
+            }
+        }
+
+        private void BlitOcclusion(RenderTexture destination, RenderTexture shadowTint)
+        {
+            using var bakeMat = DisposableObject.New(new Material(Material)
             {
                 parent = null,
                 shader = Shader.Find("Hidden/VRCQuestTools/lilToon/Occlusion"),
-            };
-            Graphics.Blit(null, destination, bakeMat);
-            UnityEngine.Object.DestroyImmediate(bakeMat);
+            });
+            if (shadowTint)
+            {
+                bakeMat.Object.SetTexture("_VQT_AlbedoTex", shadowTint);
+                bakeMat.Object.SetFloat("_VQT_IncludeShadowTint", 1.0f);
+            }
+            Graphics.Blit(null, destination, bakeMat.Object);
         }
     }
 }

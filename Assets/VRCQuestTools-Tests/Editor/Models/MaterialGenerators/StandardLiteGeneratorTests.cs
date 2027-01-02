@@ -15,6 +15,8 @@ namespace KRT.VRCQuestTools.Models
     /// </summary>
     public class StandardLiteGeneratorTests
     {
+        private static readonly Color ShadowColor = new Color(0.8f, 0.7f, 0.6f, 1.0f);
+
         /// <summary>
         /// Test that lilToon secondary textures are reported with the UV basis lilToon samples them with.
         /// </summary>
@@ -247,6 +249,83 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that lilToon's shadow contrast, which multiplies the shadow color by the main color, does not make the
+        /// occlusion black, because Standard Lite has no shadow tint.
+        /// </summary>
+        /// <param name="contrast">Shadow contrast.</param>
+        /// <param name="hasMainTexture">Whether the source has a main texture.</param>
+        [Test]
+        public void GenerateMaterial_ShadowContrast_OcclusionIncludesMainColor([Values(0.5f, 1.0f)] float contrast, [Values] bool hasMainTexture)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            using var sourceMaterial = DisposableObject.New(CreateShadowMaterial(Texture2D.blackTexture, contrast));
+            var mainColor = new Color(0.9f, 0.6f, 0.3f, 1.0f);
+            sourceMaterial.Object.color = mainColor;
+            sourceMaterial.Object.mainTexture = hasMainTexture ? Texture2D.whiteTexture : null;
+
+            // Emission is folded into the albedo when it is not converted, but lilToon does not tint shadows with it.
+            sourceMaterial.Object.SetFloat("_UseEmission", 1);
+            sourceMaterial.Object.SetColor("_EmissionColor", Color.white);
+
+            var settings = CreateSettings();
+            settings.useOcclusion = true;
+            using var result = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, settings));
+            var wrapper = new StandardLiteMaterialWrapper(result.Object);
+
+            // Ratio of the brightness of the shadow to the main color.
+            var albedo = mainColor.linear;
+            var shadow = ShadowColor.linear * Color.Lerp(Color.white, albedo, contrast);
+            var expected = Utils.ColorUtility.GetRec709Grayscale(shadow * albedo) / Utils.ColorUtility.GetRec709Grayscale(albedo);
+            Assert.AreEqual(1.0f, wrapper.OcclusionStrength);
+            Assert.AreEqual(expected, SampleCenterPixel((Texture2D)wrapper.OcclusionMap).g, 0.02f);
+        }
+
+        /// <summary>
+        /// Test that the main color in the occlusion is aligned with the main texture, whose tiling Standard Lite applies to every
+        /// texture, and that black pixels do not break it.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_ShadowContrast_OcclusionAlignsWithMainTexture()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            // Left half black, right half white.
+            const int size = 64;
+            using var mainTexture = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, false));
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    mainTexture.Object.SetPixel(x, y, x < size / 2 ? Color.black : Color.white);
+                }
+            }
+            mainTexture.Object.Apply();
+
+            using var aoMap = DisposableObject.New(new Texture2D(size / 2, size / 2, TextureFormat.RGBA32, false, true));
+            aoMap.Object.SetPixels(new Color[size / 2 * size / 2]);
+            aoMap.Object.Apply();
+
+            using var sourceMaterial = DisposableObject.New(CreateShadowMaterial(aoMap.Object, 1.0f));
+            sourceMaterial.Object.mainTexture = mainTexture.Object;
+            sourceMaterial.Object.mainTextureScale = new Vector2(2, 2);
+
+            var settings = CreateSettings();
+            settings.useOcclusion = true;
+            using var result = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, settings));
+            var occlusionMap = (Texture2D)new StandardLiteMaterialWrapper(result.Object).OcclusionMap;
+
+            Assert.AreEqual(0.0f, SamplePixel(occlusionMap, occlusionMap.width / 4, occlusionMap.height / 2).g, 0.02f, "Black albedo.");
+            Assert.AreEqual(Utils.ColorUtility.GetRec709Grayscale(ShadowColor.linear), SamplePixel(occlusionMap, occlusionMap.width * 3 / 4, occlusionMap.height / 2).g, 0.02f, "White albedo.");
+        }
+
+        /// <summary>
         /// Test that a map with its own tiling is resampled into the main texture's UV space, which Standard Lite samples every texture with.
         /// </summary>
         [Test]
@@ -389,6 +468,24 @@ namespace KRT.VRCQuestTools.Models
                 useOcclusion = false,
                 useSpecular = false,
             };
+        }
+
+        /// <summary>
+        /// Creates a lilToon material which is fully lit without the AO map, so the occlusion is the brightness of the shadow.
+        /// </summary>
+        private static Material CreateShadowMaterial(Texture2D aoMap, float contrast)
+        {
+            var material = new Material(Shader.Find("lilToon"));
+            material.SetFloat("_UseShadow", 1);
+            material.SetTexture("_ShadowBorderMask", aoMap);
+            material.SetFloat("_ShadowMainStrength", contrast);
+            material.SetFloat("_ShadowBorder", 0.2f);
+            material.SetFloat("_Shadow2ndBorder", 0.1f);
+            material.SetColor("_ShadowColor", ShadowColor);
+            material.SetColor("_Shadow2ndColor", ShadowColor);
+            material.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
+            material.SetColor("_ShadowBorderColor", Color.black);
+            return material;
         }
 
         private static Texture2D CreateLinearTexture(float value)

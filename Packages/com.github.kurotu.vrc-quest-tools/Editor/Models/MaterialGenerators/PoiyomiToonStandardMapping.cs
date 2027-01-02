@@ -389,7 +389,7 @@ namespace KRT.VRCQuestTools.Models
                     case MaskType.DetailMask:
                         break;
                     case MaskType.OcculusionMap:
-                        ((IOcclusionSource)poiyomiMaterial).GenerateOcclusionMap(Settings.maxTextureSize, (tex) =>
+                        ((IOcclusionSource)poiyomiMaterial).GenerateOcclusionMap(true, Settings.maxTextureSize, (tex) =>
                         {
                             if (tex)
                             {
