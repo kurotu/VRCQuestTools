@@ -72,6 +72,9 @@ namespace KRT.VRCQuestTools.Models.Unity
             Multiply = 3,
         }
 
+        /// <inheritdoc/>
+        internal override bool IsInvisible => Material.HasProperty("_Invisible") && Material.GetFloat("_Invisible") > 0.5f;
+
         /// <summary>
         /// Gets metallic value.
         /// </summary>

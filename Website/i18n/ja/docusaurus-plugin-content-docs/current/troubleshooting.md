@@ -58,6 +58,7 @@ VRCQuestTools はこの方法を推奨しておらず、アバターのマテリ
 - 透過（アルファブレンド）の描画は Mobile 向けの GPU では負荷が高く、[Meta のドキュメント](https://developers.meta.com/horizon/design/design-graphic-rendering-pipeline/)でも過度な使用を避けるよう案内されています。
 
 パーティクル用シェーダーへの変換は、もとからパーティクル用シェーダーを使っているマテリアルと、パーティクルシステム、Trail Renderer、Line Renderer で使われているマテリアルに限り提供します。
+例外として、lilToon の「非表示」がオンのマテリアルをマテリアルスロットの削除だけで隠せない場合は、何も表示しないためにパーティクル用シェーダーを使います。
 
 ### 非対応シェーダーの警告が表示される {#unsupported-shaders}
 
