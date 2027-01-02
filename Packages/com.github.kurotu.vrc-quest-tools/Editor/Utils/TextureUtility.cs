@@ -891,14 +891,6 @@ namespace KRT.VRCQuestTools.Utils
         /// <returns>Generated normal map.</returns>
         internal static Texture2D DownscaleNormalMap(Texture2D source, bool outputRGB, int targetWidth, int targetHeight)
         {
-            var raFomrats = new TextureFormat[]
-            {
-                TextureFormat.DXT5,
-                TextureFormat.DXT5Crunched,
-                TextureFormat.BC7,
-            };
-            var inputRGB = !raFomrats.Contains(source.format);
-
             // Input and output are RenderTextures
             var d = new RenderTextureDescriptor(source.width, source.height, RenderTextureFormat.ARGB32)
             {
@@ -909,7 +901,17 @@ namespace KRT.VRCQuestTools.Utils
             };
             RenderTexture srcRT = RenderTexture.GetTemporary(d);
             srcRT.Create();
-            Graphics.Blit(source, srcRT);
+
+            // Decode in the shader like rendering does. The format doesn't tell in which channels x and y are.
+            var unpackMaterial = new Material(Shader.Find("Hidden/VRCQuestTools/UnpackNormal"));
+            try
+            {
+                Graphics.Blit(source, srcRT, unpackMaterial);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(unpackMaterial);
+            }
 
             d.width = targetWidth;
             d.height = targetHeight;
@@ -924,7 +926,6 @@ namespace KRT.VRCQuestTools.Utils
             int kernel = computeShader.FindKernel("CSMain");
             computeShader.SetTexture(kernel, "_Input", srcRT);
             computeShader.SetTexture(kernel, "_Result", dstRT);
-            computeShader.SetBool("_InputRGB", inputRGB);
             computeShader.SetInts("_InputSize", source.width, source.height);
             computeShader.SetInts("_OutputSize", targetWidth, targetHeight);
 
