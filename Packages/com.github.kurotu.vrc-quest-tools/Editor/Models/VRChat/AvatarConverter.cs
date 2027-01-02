@@ -489,6 +489,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
         internal static HashSet<Material> GetExplicitlyConfiguredMaterials(GameObject avatarRoot, Dictionary<Material, IMaterialConvertSettings> convertSettingsMap)
         {
             var materials = new HashSet<Material>();
+            var explicitSettings = new HashSet<IMaterialConvertSettings>();
             if (avatarRoot == null)
             {
                 return materials;
@@ -501,6 +502,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     if (s != null && s.targetMaterial != null)
                     {
                         materials.Add(s.targetMaterial);
+                        explicitSettings.Add(s.materialConvertSettings);
                     }
                 }
             }
@@ -524,17 +526,17 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     if (s != null && s.targetMaterial != null)
                     {
                         materials.Add(s.targetMaterial);
+                        explicitSettings.Add(s.materialConvertSettings);
                     }
                 }
             }
 
-            var primaryConversion = ComponentUtility.GetPrimaryMaterialConversionComponent(avatarRoot);
             if (convertSettingsMap != null)
             {
-                // Everything other than the default settings comes from a per-material setting.
-                materials.UnionWith(convertSettingsMap
-                    .Where(pair => primaryConversion == null || !ReferenceEquals(pair.Value, primaryConversion.DefaultMaterialConvertSettings))
-                    .Select(pair => pair.Key));
+                // The map also has materials made from the targets (e.g. by other preview filters). They share the settings
+                // instance with the target. The default settings must not count even when the instance is reused for them.
+                explicitSettings.Remove(ComponentUtility.GetPrimaryMaterialConversionComponent(avatarRoot)?.DefaultMaterialConvertSettings);
+                materials.UnionWith(convertSettingsMap.Where(pair => explicitSettings.Contains(pair.Value)).Select(pair => pair.Key));
             }
 
             return materials;
