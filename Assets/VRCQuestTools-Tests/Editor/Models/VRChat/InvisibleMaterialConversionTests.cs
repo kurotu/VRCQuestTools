@@ -16,7 +16,7 @@ using VRC.SDK3.Avatars.Components;
 namespace KRT.VRCQuestTools.Models.VRChat
 {
     /// <summary>
-    /// Tests for conversion of lilToon materials whose Invisible is enabled.
+    /// Tests for conversion of materials which draw nothing, such as lilToon materials whose Invisible is enabled.
     /// </summary>
     public class InvisibleMaterialConversionTests
     {
@@ -90,6 +90,26 @@ namespace KRT.VRCQuestTools.Models.VRChat
 
             Assert.AreEqual(expected, Describe(skinned));
             Assert.AreEqual(expected, Describe(mesh));
+        }
+
+        /// <summary>
+        /// Test that Poiyomi materials hidden outside mirrors and cameras are not drawn.
+        /// </summary>
+        /// <param name="regular">Normal (Outside Mirror/Camera) of Mirror/Camera Visibility.</param>
+        /// <param name="expected">Slots of the converted renderer.</param>
+        [TestCase(0, "IV")]
+        [TestCase(1, "VVV")]
+        public void Convert_PoiyomiMirrorCameraVisibility(int regular, string expected)
+        {
+            TestUtils.AssertIgnoreOnMissingShader(".poiyomi/Poiyomi Toon");
+            invisible = Track(new Material(Shader.Find(".poiyomi/Poiyomi Toon")) { name = "Hidden" });
+            invisible.SetFloat("_EnableMirrorOptions", 1.0f);
+            invisible.SetFloat("_VisibilityVRCRegular", regular);
+            var renderer = AddRenderer<SkinnedMeshRenderer>("Body", "IVI");
+
+            Convert();
+
+            Assert.AreEqual(expected, Describe(renderer));
         }
 
         /// <summary>

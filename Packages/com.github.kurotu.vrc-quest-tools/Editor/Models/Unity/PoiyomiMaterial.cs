@@ -26,6 +26,31 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal override Shader AlbedoBakeShader => Shader.Find("Hidden/VRCQuestTools/Poiyomi");
 
         /// <inheritdoc/>
+        /// <remarks>
+        /// Mobile shaders cannot show a material only in mirrors or cameras, so materials which Mirror/Camera Visibility
+        /// hides in the normal view are also treated as invisible.
+        /// </remarks>
+        internal override bool IsInvisible
+        {
+            get
+            {
+                if (!GetBoolPropertyWithFallback("_EnableMirrorOptions", "_Mirror"))
+                {
+                    return false;
+                }
+
+                // Mode: 0 = Generic, 1 = VRC. Poiyomi 8.0 and earlier have only the setting of Generic.
+                if (GetFloatProperty("_VisibilityMode") == 1.0f)
+                {
+                    return GetFloatProperty("_VisibilityVRCRegular", 1.0f) < 0.5f;
+                }
+
+                // 0 = Show In Both, 1 = Show Only In Mirror, 2 = Dont Show In Mirror
+                return GetFloatProperty("_Mirror") == 1.0f;
+            }
+        }
+
+        /// <inheritdoc/>
         internal override Vector2 MainTextureScale
         {
             get
