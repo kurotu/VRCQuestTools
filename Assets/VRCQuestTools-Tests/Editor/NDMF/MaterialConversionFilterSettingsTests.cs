@@ -273,6 +273,50 @@ namespace KRT.VRCQuestTools.Ndmf
             Assert.AreSame(force ? replacementA : source, proxy.sharedMaterial);
         }
 
+        /// <summary>
+        /// Converting an invisible lilToon material explicitly must display it, even when the previous preview of the
+        /// same content and equal settings is still alive.
+        /// </summary>
+        [Test]
+        public void InvisibleMaterial_ExplicitSetting_IsDisplayed()
+        {
+            if (Shader.Find("lilToon") == null)
+            {
+                Assert.Ignore("lilToon shader not found.");
+            }
+            if (AssetUtility.LilToonVersion < new SemVer(1, 10, 0) || AssetUtility.LilToonVersion >= new SemVer(3, 0, 0))
+            {
+                Assert.Ignore($"lilToon version {AssetUtility.LilToonVersion} is not supported.");
+            }
+            source.shader = Shader.Find("lilToon");
+            source.SetFloat("_Invisible", 1.0f);
+            var root = AddConverterSettings();
+
+            node = Instantiate(new ComputeContext("invisible preview test"));
+            node.OnFrame(original, proxy);
+            Assert.AreEqual("VRChat/Mobile/Particles/Additive", proxy.sharedMaterial.shader.name);
+
+            root.additionalMaterialConvertSettings = new[]
+            {
+                new AdditionalMaterialConvertSettings
+                {
+                    targetMaterial = source,
+                    materialConvertSettings = new ToonLitConvertSettings { generateQuestTextures = false },
+                },
+            };
+            var newNode = Instantiate(new ComputeContext("visible preview test"));
+            try
+            {
+                proxy.sharedMaterials = original.sharedMaterials;
+                newNode.OnFrame(original, proxy);
+                Assert.AreEqual("VRChat/Mobile/Toon Lit", proxy.sharedMaterial.shader.name);
+            }
+            finally
+            {
+                newNode.Dispose();
+            }
+        }
+
         private static IEnumerator WaitUntil(Func<bool> condition, int maxFrames)
         {
             for (var i = 0; i < maxFrames && !condition(); i++)

@@ -141,6 +141,12 @@ namespace KRT.VRCQuestTools.Models.VRChat
 
             ApplyConvertedMaterials(questAvatarObject, convertedMaterials, saveAssetsAsFile, assetsDirectory, progressCallback);
 
+            var explicitlyConfiguredMaterials = GetExplicitlyConfiguredMaterials(questAvatarObject, convertSettingsMap);
+            var invisibleMaterials = convertedMaterials
+                .Where(pair => IsConvertedToInvisible(pair.Key, convertSettingsMap[pair.Key], explicitlyConfiguredMaterials.Contains(pair.Key)))
+                .Select(pair => pair.Value);
+            RemoveInvisibleMaterialSlots(avatar, new HashSet<Material>(invisibleMaterials));
+
             if (converterSettings != null)
             {
                 if (ModularAvatarUtility.IsModularAvatarImported() && saveAssetsAsFile && ModularAvatarUtility.HasConvertConstraintsComponent(questAvatarObject))
@@ -292,7 +298,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
             var materialsToConvert = materials.Where(m => !VRCSDKUtility.IsMaterialAllowedForQuestAvatar(m)).ToArray();
             var avatarRoot = settings != null ? settings.gameObject : null;
             var particleLikeMaterials = GetParticleLikeMaterials(avatarRoot);
-            var explicitlyConfiguredMaterials = GetExplicitlyConfiguredMaterials(avatarRoot);
+            var explicitlyConfiguredMaterials = GetExplicitlyConfiguredMaterials(avatarRoot, null);
             var convertedTextures = new Dictionary<Material, Texture2D>();
 
             for (int i = 0; i < materialsToConvert.Length; i++)
@@ -311,7 +317,11 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     // Materials with an explicit per-material convert setting are not auto-converted as
                     // particles; their explicit setting takes priority.
                     var wrapper = BuildMaterialWrapper(m, particleLikeMaterials.Contains(m), explicitlyConfiguredMaterials.Contains(m));
-                    if (wrapper is ParticleMaterial && !(materialSetting is MaterialReplaceSettings))
+                    if (IsConvertedToInvisible(m, materialSetting, explicitlyConfiguredMaterials.Contains(m)))
+                    {
+                        request = new ResultRequest(Completion);
+                    }
+                    else if (wrapper is ParticleMaterial && !(materialSetting is MaterialReplaceSettings))
                     {
                         // Particle materials (including ParticleSystem materials with non-particle shaders)
                         // are converted to avatar-compatible particle shaders regardless of the selected
@@ -401,7 +411,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
         {
             var convertedMaterials = new Dictionary<Material, Material>();
             var particleLikeMaterials = GetParticleLikeMaterials(avatarRoot);
-            var explicitlyConfiguredMaterials = GetExplicitlyConfiguredMaterials(avatarRoot);
+            var explicitlyConfiguredMaterials = GetExplicitlyConfiguredMaterials(avatarRoot, convertSettingsMap);
 
             // Get unique materials that need conversion
             var materialsToConvert = convertSettingsMap
@@ -463,6 +473,71 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
 
             return !VRCSDKUtility.IsMaterialAllowedForQuestAvatar(material);
+        }
+
+        /// <summary>
+        /// Gets the set of materials that have an explicit per-material convert setting
+        /// (additionalMaterialConvertSettings or MaterialSwap). These take priority over automatic conversion
+        /// of particles and invisible materials.
+        /// </summary>
+        /// <param name="avatarRoot">Avatar root object, or null.</param>
+        /// <param name="convertSettingsMap">
+        /// Convert settings for each material, or null. Materials made from the targets of the settings are also
+        /// included when specified.
+        /// </param>
+        /// <returns>Explicitly configured materials.</returns>
+        internal static HashSet<Material> GetExplicitlyConfiguredMaterials(GameObject avatarRoot, Dictionary<Material, IMaterialConvertSettings> convertSettingsMap)
+        {
+            var materials = new HashSet<Material>();
+            if (avatarRoot == null)
+            {
+                return materials;
+            }
+
+            foreach (var setting in avatarRoot.GetComponentsInChildren<MaterialConversionSettings>(true))
+            {
+                foreach (var s in setting.additionalMaterialConvertSettings)
+                {
+                    if (s != null && s.targetMaterial != null)
+                    {
+                        materials.Add(s.targetMaterial);
+                    }
+                }
+            }
+
+            foreach (var swap in avatarRoot.GetComponentsInChildren<MaterialSwap>(true))
+            {
+                foreach (var mapping in swap.materialMappings)
+                {
+                    if (mapping.originalMaterial != null)
+                    {
+                        materials.Add(mapping.originalMaterial);
+                    }
+                }
+            }
+
+            var converterSettings = avatarRoot.GetComponent<AvatarConverterSettings>();
+            if (converterSettings != null)
+            {
+                foreach (var s in converterSettings.additionalMaterialConvertSettings)
+                {
+                    if (s != null && s.targetMaterial != null)
+                    {
+                        materials.Add(s.targetMaterial);
+                    }
+                }
+            }
+
+            var primaryConversion = ComponentUtility.GetPrimaryMaterialConversionComponent(avatarRoot);
+            if (convertSettingsMap != null && primaryConversion != null)
+            {
+                // Everything other than the default settings comes from a per-material setting.
+                materials.UnionWith(convertSettingsMap
+                    .Where(pair => !ReferenceEquals(pair.Value, primaryConversion.DefaultMaterialConvertSettings))
+                    .Select(pair => pair.Key));
+            }
+
+            return materials;
         }
 
         /// <summary>
@@ -662,55 +737,68 @@ namespace KRT.VRCQuestTools.Models.VRChat
         }
 
         /// <summary>
-        /// Gets the set of materials that have an explicit per-material convert setting
-        /// (additionalMaterialConvertSettings or MaterialSwap). These take priority over automatic
-        /// particle conversion.
+        /// Removes material slots which draw nothing, so that the GPU does not draw them at all.
+        /// Unity does not draw sub meshes without a material slot. Only slots at the end can be removed without
+        /// moving others. Slots whose material is changed by animation clips are kept because other materials may
+        /// be visible there.
         /// </summary>
-        /// <param name="avatarRoot">Avatar root object, or null.</param>
-        /// <returns>Explicitly configured materials.</returns>
-        private static HashSet<Material> GetExplicitlyConfiguredMaterials(GameObject avatarRoot)
+        /// <param name="avatar">Avatar which converted materials are applied to.</param>
+        /// <param name="invisibleMaterials">Converted materials which draw nothing.</param>
+        private static void RemoveInvisibleMaterialSlots(VRChatAvatar avatar, HashSet<Material> invisibleMaterials)
         {
-            var materials = new HashSet<Material>();
-            if (avatarRoot == null)
+            if (invisibleMaterials.Count == 0)
             {
-                return materials;
+                return;
             }
 
-            foreach (var setting in avatarRoot.GetComponentsInChildren<MaterialConversionSettings>(true))
+            var animatedSlots = avatar.GetRuntimeAnimatorControllers()
+                .SelectMany(controller => controller.animationClips)
+                .Where(clip => clip != null)
+                .Distinct()
+                .SelectMany(clip => AnimationUtility.GetObjectReferenceCurveBindings(clip))
+                .Where(binding => typeof(Renderer).IsAssignableFrom(binding.type))
+                .Select(binding => (binding.path, binding.propertyName))
+                .Distinct()
+                .ToArray();
+
+            var root = avatar.GameObject.transform;
+            var renderers = root.GetComponentsInChildren<Renderer>(true)
+                .Where(renderer => renderer is SkinnedMeshRenderer || renderer is MeshRenderer);
+            foreach (var renderer in renderers)
             {
-                foreach (var s in setting.additionalMaterialConvertSettings)
+                // Paths in animation clips are relative to the animator, which is not always the avatar root.
+                var path = $"/{AnimationUtility.CalculateTransformPath(renderer.transform, root)}";
+                bool IsAnimated(int slot) => animatedSlots.Any(a => a.propertyName == $"m_Materials.Array.data[{slot}]" && (a.path.Length == 0 || path.EndsWith($"/{a.path}")));
+
+                var materials = renderer.sharedMaterials;
+                var count = materials.Length;
+                while (count > 0 && materials[count - 1] != null && invisibleMaterials.Contains(materials[count - 1]) && !IsAnimated(count - 1))
                 {
-                    if (s != null && s.targetMaterial != null)
-                    {
-                        materials.Add(s.targetMaterial);
-                    }
+                    count--;
+                }
+
+                if (count < materials.Length)
+                {
+                    renderer.sharedMaterials = materials.Take(count).ToArray();
                 }
             }
+        }
 
-            foreach (var swap in avatarRoot.GetComponentsInChildren<MaterialSwap>(true))
+        /// <summary>
+        /// Creates a mobile material which draws nothing visible. Mobile shaders for avatars have no setting to hide
+        /// a material, so this adds black to the background.
+        /// </summary>
+        /// <param name="source">Original material.</param>
+        /// <param name="blackTexture">Black texture.</param>
+        /// <returns>Created material.</returns>
+        private static Material CreateInvisibleMaterial(Material source, Texture2D blackTexture)
+        {
+            return new Material(Shader.Find("VRChat/Mobile/Particles/Additive"))
             {
-                foreach (var mapping in swap.materialMappings)
-                {
-                    if (mapping.originalMaterial != null)
-                    {
-                        materials.Add(mapping.originalMaterial);
-                    }
-                }
-            }
-
-            var converterSettings = avatarRoot.GetComponent<AvatarConverterSettings>();
-            if (converterSettings != null)
-            {
-                foreach (var s in converterSettings.additionalMaterialConvertSettings)
-                {
-                    if (s != null && s.targetMaterial != null)
-                    {
-                        materials.Add(s.targetMaterial);
-                    }
-                }
-            }
-
-            return materials;
+                name = $"{source.name}_Invisible",
+                mainTexture = blackTexture,
+                enableInstancing = true, // https://docs.vrchat.com/docs/quest-content-optimization#avatars-and-worlds
+            };
         }
 
         /// <summary>
@@ -816,6 +904,17 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
         }
 
+        /// <summary>
+        /// Gets whether a material which draws nothing (e.g. Invisible of lilToon) is converted to an invisible material.
+        /// An explicit per-material setting takes priority, so that users can still convert the material normally.
+        /// </summary>
+        private bool IsConvertedToInvisible(Material material, IMaterialConvertSettings settings, bool isExplicitlyConfigured)
+        {
+            return !isExplicitlyConfigured
+                && !(settings is MaterialReplaceSettings)
+                && MaterialWrapperBuilder.Build(material).IsInvisible;
+        }
+
         private void RemoveExtraMaterialSlots(GameObject questAvatarObject)
         {
             var renderers = questAvatarObject.GetComponentsInChildren<SkinnedMeshRenderer>(true)
@@ -917,10 +1016,7 @@ namespace KRT.VRCQuestTools.Models.VRChat
         {
             AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out string guid, out long localId);
 
-            var materialWrapper = BuildMaterialWrapper(material, renderForParticleLikeRenderer, isExplicitlyConfigured);
-
-            // Generate converted material based on settings
-            return GenerateConvertedMaterial(materialWrapper, convertSettings, saveAsFile, assetsDirectory, forEditorPreview, textureGenerated, convertedMaterial =>
+            void OnGenerated(Material convertedMaterial)
             {
                 // Save as asset if required
                 if (!(convertSettings is MaterialReplaceSettings))
@@ -939,7 +1035,17 @@ namespace KRT.VRCQuestTools.Models.VRChat
                     }
                 }
                 completion(convertedMaterial);
-            });
+            }
+
+            if (IsConvertedToInvisible(material, convertSettings, isExplicitlyConfigured))
+            {
+                var blackTexture = GetOrCreateSharedBlackTexture(saveAsFile, $"{assetsDirectory}/Textures");
+                return new ResultRequest<Material>(CreateInvisibleMaterial(material, blackTexture), OnGenerated);
+            }
+
+            // Generate converted material based on settings
+            var materialWrapper = BuildMaterialWrapper(material, renderForParticleLikeRenderer, isExplicitlyConfigured);
+            return GenerateConvertedMaterial(materialWrapper, convertSettings, saveAsFile, assetsDirectory, forEditorPreview, textureGenerated, OnGenerated);
         }
 
         private AsyncCallbackRequest GenerateConvertedMaterial(
