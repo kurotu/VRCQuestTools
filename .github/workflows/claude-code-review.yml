@@ -47,7 +47,7 @@ jobs:
             echo "::error::$reason"
             exit 1
           fi
-          jq -r '"sha=\(.head.sha)", "base_sha=\(.base.sha)"' "$RUNNER_TEMP/pr.json" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the pull request
         uses: actions/checkout@v5
@@ -66,12 +66,9 @@ jobs:
           github_token: ${{ github.token }}
           prompt: '/code-review high --comment ${{ env.PR_NUMBER }}'
           # The action provides the inline comment tool only when it is named here.
-          # The commits are named because the pull request can get new ones during the review, and
-          # "gh pr diff" would show those.
           claude_args: >-
             --model claude-opus-5-6
-            --append-system-prompt "Review the pull request as of commit ${{ steps.head.outputs.sha }}, which is checked out. Get the diff with git diff ${{ steps.head.outputs.base_sha }}...${{ steps.head.outputs.sha }} and not with gh pr diff. Pass the reviewed commit as commit_id to every inline comment."
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
 
       # Without this comment, a review which found nothing and a review which did not work look the same.
       - name: Report the result
@@ -90,7 +87,7 @@ jobs:
             || echo '{}' > "$result"
           jq '{subtype, is_error, duration_ms, total_cost_usd,
                denied: [.permission_denials[]? | {tool_name, tool_input}]}' "$result"
-          jq -r '"Estimated cost: $\(.total_cost_usd)"' "$result" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.total_cost_usd // empty | "Estimated cost: $\(.)"' "$result" >> "$GITHUB_STEP_SUMMARY"
 
           if ! jq -e '.is_error == false and ((.result // "") != "")' "$result" > /dev/null; then
             gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
@@ -108,7 +105,9 @@ jobs:
             echo "The Claude review of $HEAD_SHA finished and posted $count inline comment(s). [Workflow run]($RUN_URL)"
             echo
             if [ "$current" != "$HEAD_SHA" ]; then
-              echo "The pull request has changed since. The newer commits are not reviewed."
+              # The skill reads the diff with "gh pr diff", which shows the newest commit.
+              echo "The pull request has changed since the review started." \
+                "Inline comments can be on wrong lines, and the newer commits may not be reviewed."
               echo
             fi
             # Open when there is no inline comment, because GitHub may have rejected them all.
