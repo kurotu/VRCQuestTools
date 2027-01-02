@@ -10,6 +10,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
         [HDR] _EmissionColor("Emission Color", Color) = (0,0,0,0)
         _EmissionMask("Emission Mask", 2D) = "white" {}
         _EmissionMaskChannel("Emission Mask Channel", Float) = 0
+        [ToggleUI]_EmissionMaskInvert("Emission Mask Invert", Float) = 0
         _EmissionStrength("Emission Strength", Range(0, 20)) = 0
         [ToggleUI]_EmissionBaseColorAsMap("Base Color as Map", Float) = 0
 
@@ -18,6 +19,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
         [HDR] _EmissionColor1("Emission Color 1", Color) = (0,0,0,0)
         _EmissionMask1("Emission Mask 1", 2D) = "white" {}
         _EmissionMaskChannel1("Emission Mask Channel 1", Float) = 0
+        [ToggleUI]_EmissionMaskInvert1("Emission Mask Invert 1", Float) = 0
         _EmissionStrength1("Emission Strength 1", Range(0, 20)) = 0
         [ToggleUI]_EmissionBaseColorAsMap1("Base Color as Map 1", Float) = 0
 
@@ -26,6 +28,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
         [HDR] _EmissionColor2("Emission Color 2", Color) = (0,0,0,0)
         _EmissionMask2("Emission Mask 2", 2D) = "white" {}
         _EmissionMaskChannel2("Emission Mask Channel 2", Float) = 0
+        [ToggleUI]_EmissionMaskInvert2("Emission Mask Invert 2", Float) = 0
         _EmissionStrength2("Emission Strength 2", Range(0, 20)) = 0
         [ToggleUI]_EmissionBaseColorAsMap2("Base Color as Map 2", Float) = 0
 
@@ -34,6 +37,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
         [HDR] _EmissionColor3("Emission Color 3", Color) = (0,0,0,0)
         _EmissionMask3("Emission Mask 3", 2D) = "white" {}
         _EmissionMaskChannel3("Emission Mask Channel 3", Float) = 0
+        [ToggleUI]_EmissionMaskInvert3("Emission Mask Invert 3", Float) = 0
         _EmissionStrength3("Emission Strength 3", Range(0, 20)) = 0
         [ToggleUI]_EmissionBaseColorAsMap3("Base Color as Map 3", Float) = 0
     }
@@ -77,6 +81,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             sampler2D _EmissionMask;
             float4 _EmissionMask_ST;
             float _EmissionMaskChannel;
+            float _EmissionMaskInvert;
             float _EmissionStrength;
             float _EmissionBaseColorAsMap;
 
@@ -87,6 +92,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             sampler2D _EmissionMask1;
             float4 _EmissionMask1_ST;
             float _EmissionMaskChannel1;
+            float _EmissionMaskInvert1;
             float _EmissionStrength1;
             float _EmissionBaseColorAsMap1;
 
@@ -97,6 +103,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             sampler2D _EmissionMask2;
             float4 _EmissionMask2_ST;
             float _EmissionMaskChannel2;
+            float _EmissionMaskInvert2;
             float _EmissionStrength2;
             float _EmissionBaseColorAsMap2;
 
@@ -107,6 +114,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
             sampler2D _EmissionMask3;
             float4 _EmissionMask3_ST;
             float _EmissionMaskChannel3;
+            float _EmissionMaskInvert3;
             float _EmissionStrength3;
             float _EmissionBaseColorAsMap3;
 
@@ -138,6 +146,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
                 sampler2D maskTex,
                 float2 maskUv,
                 float maskChannel,
+                float maskInvert,
                 float strength,
                 float baseColorAsMap,
                 float3 albedo)
@@ -150,6 +159,7 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
                 float3 emi = tex2D(mapTex, mapUv).rgb;
                 float4 maskTexColor = tex2D(maskTex, maskUv);
                 float mask = emissionMask(maskTexColor, maskChannel);
+                mask = maskInvert > 0.5 ? 1 - mask : mask;
                 float3 baseColor = lerp(1, albedo, baseColorAsMap);
                 return emi * color.rgb * mask * strength * baseColor;
             }
@@ -169,10 +179,10 @@ Shader "Hidden/VRCQuestTools/Poiyomi/Emission"
                 float3 albedo = tex2D(_VQT_AlbedoTex, i.uvAlbedo).rgb;
                 float3 col = 0;
 
-                col += applyEmission(_EnableEmission, _EmissionMap, TRANSFORM_TEX(i.uv, _EmissionMap), _EmissionColor, _EmissionMask, TRANSFORM_TEX(i.uv, _EmissionMask), _EmissionMaskChannel, _EmissionStrength, _EmissionBaseColorAsMap, albedo);
-                col += applyEmission(_EnableEmission1, _EmissionMap1, TRANSFORM_TEX(i.uv, _EmissionMap1), _EmissionColor1, _EmissionMask1, TRANSFORM_TEX(i.uv, _EmissionMask1), _EmissionMaskChannel1, _EmissionStrength1, _EmissionBaseColorAsMap1, albedo);
-                col += applyEmission(_EnableEmission2, _EmissionMap2, TRANSFORM_TEX(i.uv, _EmissionMap2), _EmissionColor2, _EmissionMask2, TRANSFORM_TEX(i.uv, _EmissionMask2), _EmissionMaskChannel2, _EmissionStrength2, _EmissionBaseColorAsMap2, albedo);
-                col += applyEmission(_EnableEmission3, _EmissionMap3, TRANSFORM_TEX(i.uv, _EmissionMap3), _EmissionColor3, _EmissionMask3, TRANSFORM_TEX(i.uv, _EmissionMask3), _EmissionMaskChannel3, _EmissionStrength3, _EmissionBaseColorAsMap3, albedo);
+                col += applyEmission(_EnableEmission, _EmissionMap, TRANSFORM_TEX(i.uv, _EmissionMap), _EmissionColor, _EmissionMask, TRANSFORM_TEX(i.uv, _EmissionMask), _EmissionMaskChannel, _EmissionMaskInvert, _EmissionStrength, _EmissionBaseColorAsMap, albedo);
+                col += applyEmission(_EnableEmission1, _EmissionMap1, TRANSFORM_TEX(i.uv, _EmissionMap1), _EmissionColor1, _EmissionMask1, TRANSFORM_TEX(i.uv, _EmissionMask1), _EmissionMaskChannel1, _EmissionMaskInvert1, _EmissionStrength1, _EmissionBaseColorAsMap1, albedo);
+                col += applyEmission(_EnableEmission2, _EmissionMap2, TRANSFORM_TEX(i.uv, _EmissionMap2), _EmissionColor2, _EmissionMask2, TRANSFORM_TEX(i.uv, _EmissionMask2), _EmissionMaskChannel2, _EmissionMaskInvert2, _EmissionStrength2, _EmissionBaseColorAsMap2, albedo);
+                col += applyEmission(_EnableEmission3, _EmissionMap3, TRANSFORM_TEX(i.uv, _EmissionMap3), _EmissionColor3, _EmissionMask3, TRANSFORM_TEX(i.uv, _EmissionMask3), _EmissionMaskChannel3, _EmissionMaskInvert3, _EmissionStrength3, _EmissionBaseColorAsMap3, albedo);
 
                 return fixed4(vqt_encodeEmission(col, _VQT_WhiteIntensity), 1);
             }

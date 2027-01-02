@@ -4,6 +4,7 @@
 // </copyright>
 
 using System;
+using System.Linq;
 using KRT.VRCQuestTools.Utils;
 using UnityEngine;
 
@@ -23,19 +24,20 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <inheritdoc/>
         internal override Texture[] GetAlbedoSourceTextures(AlbedoBakeRequest request)
         {
-            return Material.mainTexture == null && UsesMatcapMaskForAlbedo(request)
-                ? new[] { MatcapMask }
+            return Material.mainTexture == null
+                ? GetAlbedoTexturesWithoutMainTexture(request)
                 : base.GetAlbedoSourceTextures(request);
         }
 
         /// <inheritdoc/>
         internal override AsyncCallbackRequest GenerateAlbedo(AlbedoBakeRequest request, Action<Texture2D> completion)
         {
-            if (Material.mainTexture == null && UsesMatcapMaskForAlbedo(request))
+            var texturesWithoutMainTexture = Material.mainTexture == null ? GetAlbedoTexturesWithoutMainTexture(request) : new Texture[0];
+            if (texturesWithoutMainTexture.Length > 0)
             {
                 // The baked texture takes the size of the main texture, so bake a copy which has a white texture as large as
-                // the mask.
-                var whiteTexture = CreateWhiteTexture(MatcapMask.width, MatcapMask.height);
+                // the textures to bake.
+                var whiteTexture = CreateWhiteTexture(texturesWithoutMainTexture.Max(t => t.width), texturesWithoutMainTexture.Max(t => t.height));
                 var texturedMat = new PoiyomiMaterial(new Material(Material));
                 texturedMat.Material.mainTexture = whiteTexture;
                 return texturedMat.GenerateAlbedo(request, (texture) =>
@@ -91,6 +93,15 @@ namespace KRT.VRCQuestTools.Models.Unity
             baker.SetFloat("_VQT_MatcapMaskChannel", MatcapMaskChannel);
             baker.SetFloat("_VQT_MatcapMaskInvert", MatcapMaskInvert ? 1.0f : 0.0f);
             baker.SetVector("_VQT_MainTexUV", new Vector4(mainScale.x, mainScale.y, mainOffset.x, mainOffset.y));
+        }
+
+        /// <summary>
+        /// Gets the textures which are baked into the albedo of a material which has no main texture.
+        /// </summary>
+        private Texture[] GetAlbedoTexturesWithoutMainTexture(AlbedoBakeRequest request)
+        {
+            var textures = request.FoldEmission ? GetEmissionChannelTextures() : new Texture[0];
+            return UsesMatcapMaskForAlbedo(request) ? textures.Prepend(MatcapMask).ToArray() : textures;
         }
 
         private bool UsesMatcapMaskForAlbedo(AlbedoBakeRequest request)
