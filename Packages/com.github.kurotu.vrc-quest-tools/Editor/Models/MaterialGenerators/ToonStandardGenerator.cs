@@ -184,6 +184,7 @@ namespace KRT.VRCQuestTools.Models
                 }
 
                 newMaterial.MinBrightness = mapping.GetMinBrightness();
+                newMaterial.MainColor = mapping.CompensateMinBrightness(newMaterial.MainColor);
 
                 if (emissionSource != null && emissionSource.UseEmission && Settings.useEmission)
                 {

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed issues in Toon Standard conversion.
     - lilToon and Poiyomi
+        - Brightness: In bright places, materials were brighter than the original by the "Lower brightness limit" of lilToon or Min Brightness of Poiyomi, and light colors were overexposed.
         - Emission: The brightness and color sometimes differed from the original when the emission color was not white.
         - Emission: Emission with Main Color Power of lilToon or Base Color as Map of Poiyomi did not follow the colors and detail of the main texture.
         - Emission: The generated emission texture sometimes did not follow the tiling and offset of the main texture.

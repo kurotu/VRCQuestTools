@@ -45,6 +45,9 @@ namespace KRT.VRCQuestTools.Models
             source = Track(new Material(Shader.Find("lilToon")));
             source.SetFloat("_UseMatCap", 1.0f);
             source.SetFloat("_MatCapBlendMode", 0.0f);
+
+            // The min brightness darkens the main color, which would hide what the matcap does to it.
+            source.SetFloat("_LightMinLimit", 0.0f);
         }
 
         /// <summary>
