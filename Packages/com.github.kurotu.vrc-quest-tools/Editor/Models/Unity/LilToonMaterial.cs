@@ -100,16 +100,6 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal bool UseShadow => Material.GetFloat("_UseShadow") > 0.5f;
 
         /// <summary>
-        /// Gets a value indicating whether to use 2nd shadow.
-        /// </summary>
-        internal bool UseShadow2nd => UseShadow && Material.GetColor("_Shadow2ndColor").a > 0.0f;
-
-        /// <summary>
-        /// Gets a value indicating whether to use 3rd shadow.
-        /// </summary>
-        internal bool UseShadow3rd => UseShadow && Material.GetColor("_Shadow3rdColor").a > 0.0f;
-
-        /// <summary>
         /// Gets the 1st shadow color.
         /// </summary>
         internal Color ShadowColor => Material.GetColor("_ShadowColor");
@@ -128,6 +118,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the shadow strength.
         /// </summary>
         internal float ShadowStrength => Material.GetFloat("_ShadowStrength");
+
+        /// <summary>
+        /// Gets the contrast of shadows, which is the strength to multiply shadow colors by the main color. lilToon Lite does not have it.
+        /// </summary>
+        internal float ShadowMainStrength => Material.HasProperty("_ShadowMainStrength") ? Material.GetFloat("_ShadowMainStrength") : 0.0f;
 
         /// <summary>
         /// Gets a value indicating whether to use main 2nd texture.
@@ -163,16 +158,6 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Gets the ao map texture offset.
         /// </summary>
         internal Vector2 AOMapTextureOffset => Material.GetTextureOffset("_ShadowBorderMask");
-
-        /// <summary>
-        /// Gets the AO map remap parameters for 1st and 2nd shadows (x: 1st scale, y: 1st offset, z: 2nd scale, w: 2nd offset).
-        /// </summary>
-        internal Vector4 ShadowAOShift => Material.GetVector("_ShadowAOShift");
-
-        /// <summary>
-        /// Gets the AO map remap parameters for 3rd shadow (x: 3rd scale, y: 3rd offset).
-        /// </summary>
-        internal Vector4 ShadowAOShift2 => Material.GetVector("_ShadowAOShift2");
 
         /// <summary>
         /// Gets cull mode.

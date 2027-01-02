@@ -47,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Emission: Without texture generation, an emission with both an emission texture and a mask glowed outside of the mask.
         - Matcap: Matcaps whose Blending Mode was Normal were too bright, because they were added to the main texture instead of hiding it.
         - Matcap and rim light: Their strength without texture generation differed from conversion with texture generation.
-        - Occlusion: It did not match the darkness of lilToon's shadow colors when the 2nd shadow color or the alpha of a shadow color was used.
+        - Shadow: Contrast of shadows was ignored.
+        - Occlusion: The area and darkness of shadows made by the AO Map differed from lilToon.
         - Normal map: Without texture generation, the normal map was enabled even when it had no texture.
         - Normal map and masks: Normal map, metallic, smoothness, occlusion and matcap mask textures were tiled differently from lilToon when the main texture had tiling or offset.
         - Main texture: The max size override of emission textures changed the size of the main texture even when emission was not baked into it.
