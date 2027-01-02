@@ -788,6 +788,35 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal bool RoughnessMapInvert => GetFloatProperty("_MochieRoughnessMapInvert") > 0.5f;
 
         /// <summary>
+        /// Gets reflection mask source channel index.
+        /// </summary>
+        internal float MetallicMapsReflectionMaskChannel => GetFloatProperty("_MochieMetallicMapsReflectionMaskChannel", 2.0f);
+
+        /// <summary>
+        /// Gets a value indicating whether the Mochie reflection mask is inverted after the map is multiplied.
+        /// </summary>
+        internal bool ReflectionMaskInvert => GetFloatProperty("_MochieReflectionMaskInvert") > 0.5f;
+
+        /// <summary>
+        /// Gets a value indicating whether the Mochie masks are sampled with another UV or tiling than the metallic map ("Split Mask Sampling").
+        /// </summary>
+        internal bool UseSplitMaskSampling
+        {
+            get
+            {
+                if (GetFloatProperty("_PBRSplitMaskSample") <= 0.5f)
+                {
+                    return false;
+                }
+
+                var scale = MetallicMapsTextureScale;
+                var offset = MetallicMapsTextureOffset;
+                var maskST = Material.HasProperty("_PBRMaskScaleTiling") ? Material.GetVector("_PBRMaskScaleTiling") : new Vector4(1.0f, 1.0f, 0.0f, 0.0f);
+                return (int)GetFloatProperty("_MochieMetallicMasksUV") != (int)GetFloatProperty("_MochieMetallicMapsUV") || maskST != new Vector4(scale.x, scale.y, offset.x, offset.y);
+            }
+        }
+
+        /// <summary>
         /// Gets the Mochie reflection visibility.
         /// </summary>
         internal float MochieReflectionStrength => GetFloatProperty("_MochieReflectionStrength", 1.0f);

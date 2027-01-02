@@ -33,6 +33,7 @@ namespace KRT.VRCQuestTools.Models
         /// <summary>
         /// Gets the metallic factor as the value the source shader uses in its lighting (linear).
         /// The metallic map is multiplied to this when <see cref="UsePhysicalMetallicMap"/> is true.
+        /// A mask which weakens both reflections and the darkening by metallic is included in this and the map.
         /// </summary>
         float MetallicLinear { get; }
 

@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Matcap: Invert of the matcap mask was ignored.
         - Rim light: The border of the rim light was blurred to the maximum in the Poiyomi style of Poiyomi 10.
         - Reflections: Metallic and smoothness were wrong when a Packed Maps channel was White, or Invert Metallic or Invert Smoothness was enabled.
+        - Reflections: The reflection mask of Packed Maps and Reflection Visibility were ignored, so masked metallic areas were too dark.
         - Shadow: The alpha of the 2nd and 3rd shadow colors and the border color were ignored in the generated shadow ramp when Lighting Type was Multilayer Math.
         - Occlusion: It was applied even when all AO map strengths were 0.
 - Fixed issues in Toon Lit and MatCap Lit conversion.

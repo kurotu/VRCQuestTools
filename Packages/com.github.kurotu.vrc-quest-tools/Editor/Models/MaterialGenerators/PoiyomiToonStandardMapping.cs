@@ -147,18 +147,24 @@ namespace KRT.VRCQuestTools.Models
                 var (glossScale, glossOffset) = GetSpecularGlossMapST();
                 newMaterial.UseSpecular = true;
 
-                // An inverted Mochie map (1 - multiplier * map) cannot be expressed without texture generation,
-                // so the map is dropped and treated as white.
                 var source = GetSpecularSource();
-                var dropMetallicMap = source == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert;
-                var dropGlossMap = source == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert;
-
-                newMaterial.MetallicMap = dropMetallicMap ? null : GetSpecularMetallicTexture();
                 newMaterial.MetallicMapTextureScale = metallicScale;
                 newMaterial.MetallicMapTextureOffset = metallicOffset;
-                newMaterial.MetallicMapChannel = ChannelIndexToMaskChannel(GetSpecularMetallicChannel());
-                newMaterial.MetallicStrength = dropMetallicMap ? 1.0f - poiyomiMaterial.MetallicMultiplier : GetMetallicStrength();
+                if (source == SpecularSource.Mochie)
+                {
+                    SetMochieMetallicWithoutBake(newMaterial);
+                }
+                else
+                {
+                    // lilToon _MetallicGlossMap stores metallic in R.
+                    newMaterial.MetallicMap = GetSpecularMetallicTexture();
+                    newMaterial.MetallicMapChannel = ToonStandardMaterialWrapper.MaskChannel.R;
+                    newMaterial.MetallicStrength = GetMetallicStrength();
+                }
 
+                // An inverted Mochie map (1 - multiplier * map) cannot be expressed without texture generation,
+                // so the map is dropped and treated as white.
+                var dropGlossMap = source == SpecularSource.Mochie && poiyomiMaterial.RoughnessMapInvert;
                 newMaterial.GlossMap = dropGlossMap ? null : GetSpecularGlossTexture();
                 newMaterial.GlossMapTextureScale = glossScale;
                 newMaterial.GlossMapTextureOffset = glossOffset;
@@ -350,13 +356,15 @@ namespace KRT.VRCQuestTools.Models
 
             var swizzleMat = new Material(Shader.Find("Hidden/VRCQuestTools/Swizzle"));
             swizzleMat.SetTexture("_Texture0", packed);
-            swizzleMat.SetFloat("_Texture0Input", GetSpecularMetallicChannel());
-            swizzleMat.SetFloat("_Texture0Output", 0); // R
-            if (GetSpecularSource() == SpecularSource.Mochie && poiyomiMaterial.MetallicMapInvert)
+            if (GetSpecularSource() == SpecularSource.Mochie)
             {
-                // Poiyomi inverts the product of the multiplier and the map; bake 1 - multiplier * map (strength 1).
-                swizzleMat.SetFloat("_Texture0Scale", -poiyomiMaterial.MetallicMultiplier);
-                swizzleMat.SetFloat("_Texture0Offset", 1.0f);
+                poiyomiMaterial.SetUpMetallicMapSwizzle(swizzleMat);
+            }
+            else
+            {
+                // lilToon _MetallicGlossMap stores metallic in R.
+                swizzleMat.SetFloat("_Texture0Input", 0);
+                swizzleMat.SetFloat("_Texture0Output", 0); // R
             }
 
             var rt = RenderTexture.GetTemporary(packed.width, packed.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -567,7 +575,7 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    // Takes "Invert Metallic" into account; the inverted map is baked with the multiplier.
+                    // Takes "Invert Metallic" and the reflection mask into account; the inverted map is baked with the multiplier.
                     return ((IPhysicalSpecularSource)poiyomiMaterial).MetallicLinear;
                 case SpecularSource.StylizedLilToon:
                     // Poiyomi's lilToon-style reflection uses pow(_Metallic, 2.2), while Toon Standard uses _MetallicStrength linearly.
@@ -849,8 +857,7 @@ namespace KRT.VRCQuestTools.Models
             switch (GetSpecularSource())
             {
                 case SpecularSource.Mochie:
-                    // Channel 4 means "White", which does not read the map.
-                    return poiyomiMaterial.MetallicMapsMetallicChannel < 4 ? poiyomiMaterial.MetallicMaps : null;
+                    return ((IPhysicalSpecularSource)poiyomiMaterial).UsePhysicalMetallicMap ? poiyomiMaterial.MetallicMaps : null;
                 case SpecularSource.StylizedLilToon:
                     return poiyomiMaterial.StylizedMetallicMap;
                 default:
@@ -859,16 +866,70 @@ namespace KRT.VRCQuestTools.Models
             }
         }
 
-        private float GetSpecularMetallicChannel()
+        /// <summary>
+        /// Sets the metallic of the Mochie BRDF without texture generation.
+        /// </summary>
+        /// <param name="newMaterial">Material to set metallic.</param>
+        private void SetMochieMetallicWithoutBake(ToonStandardMaterialWrapper newMaterial)
         {
-            switch (GetSpecularSource())
+            var strength = poiyomiMaterial.MetallicMultiplier;
+            var useMetallicMap = poiyomiMaterial.UseMetallicChannel;
+            if (poiyomiMaterial.MetallicMapInvert)
             {
-                case SpecularSource.Mochie:
-                    return poiyomiMaterial.MetallicMapsMetallicChannel;
-                default:
-                    // lilToon _MetallicGlossMap stores metallic in R.
-                    return 0;
+                // An inverted map (1 - multiplier * map) cannot be expressed without texture generation,
+                // so the map is dropped and treated as white.
+                strength = 1.0f - strength;
+                useMetallicMap = false;
             }
+
+            var useMaskMap = false;
+            if (!poiyomiMaterial.UseReflectionMaskChannel)
+            {
+                strength *= poiyomiMaterial.ReflectionMaskFactor;
+            }
+            else if (strength > 0.0f)
+            {
+                // Only one of the metallic map and the mask can be used as the metallic map, so the closer one to their product is used.
+                float factor;
+                (useMaskMap, factor) = FitMaskedMetallic(useMetallicMap);
+                strength *= factor;
+            }
+
+            var useMap = useMetallicMap || useMaskMap;
+            var channel = useMaskMap ? poiyomiMaterial.MetallicMapsReflectionMaskChannel : poiyomiMaterial.MetallicMapsMetallicChannel;
+            newMaterial.MetallicMap = useMap ? poiyomiMaterial.MetallicMaps : null;
+            newMaterial.MetallicMapChannel = useMap ? ChannelIndexToMaskChannel(channel) : ToonStandardMaterialWrapper.MaskChannel.R;
+            newMaterial.MetallicStrength = strength;
+        }
+
+        /// <summary>
+        /// Approximates the metallic map multiplied by the reflection mask of the Mochie BRDF with only one of them (least squares).
+        /// </summary>
+        /// <param name="useMetallicMap">Whether metallic has a map. Otherwise metallic is treated as 1.</param>
+        /// <returns>Whether to use the mask instead of the metallic map, and the factor to multiply to the used one.</returns>
+        private (bool UseMaskMap, float Factor) FitMaskedMetallic(bool useMetallicMap)
+        {
+            var metallicChannel = (int)poiyomiMaterial.MetallicMapsMetallicChannel;
+            var maskChannel = (int)poiyomiMaterial.MetallicMapsReflectionMaskChannel;
+            var maskStrength = poiyomiMaterial.MochieReflectionStrength;
+            var invertMask = poiyomiMaterial.ReflectionMaskInvert;
+
+            // RG is for the metallic map and BA is for the mask: the product multiplied by the map, and the square of the map.
+            var average = TextureUtility.GetAverageColor(poiyomiMaterial.MetallicMaps, pixel =>
+            {
+                var metallic = useMetallicMap ? pixel[metallicChannel] : 1.0f;
+                var maskMap = pixel[maskChannel];
+                var mask = invertMask ? 1.0f - (maskMap * maskStrength) : maskMap * maskStrength;
+                var product = metallic * mask;
+                return new Color(product * metallic, metallic * metallic, product * maskMap, maskMap * maskMap);
+            });
+
+            var metallicFactor = average.g > 0.0f ? average.r / average.g : 0.0f;
+            var maskFactor = average.a > 0.0f ? average.b / average.a : 0.0f;
+
+            // The larger it is, the smaller the squared error is. An inverted mask cannot be expressed by the map.
+            var useMaskMap = !invertMask && maskFactor * average.b > (metallicFactor * average.r) + 1e-4f;
+            return (useMaskMap, Mathf.Clamp01(useMaskMap ? maskFactor : metallicFactor));
         }
 
         private (Vector2 Scale, Vector2 Offset) GetSpecularMetallicMapST()

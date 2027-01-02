@@ -1043,6 +1043,7 @@ namespace KRT.VRCQuestTools.Models
             sourceMaterial.Object.SetTexture("_MochieMetallicMaps", maps.Object);
             sourceMaterial.Object.SetFloat("_MochieMetallicMapsMetallicChannel", 4.0f);
             sourceMaterial.Object.SetFloat("_MochieMetallicMapsRoughnessChannel", 4.0f);
+            sourceMaterial.Object.SetFloat("_MochieMetallicMapsReflectionMaskChannel", 4.0f);
             sourceMaterial.Object.SetFloat("_MochieMetallicMultiplier", 0.6f);
             sourceMaterial.Object.SetFloat("_MochieRoughnessMultiplier", 0.4f);
 
@@ -1067,7 +1068,7 @@ namespace KRT.VRCQuestTools.Models
             }
 
             using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
-            using var maps = DisposableObject.New(CreateSolidTexture(new Color(0.25f, 0.5f, 0.0f, 0.0f)));
+            using var maps = DisposableObject.New(CreateSolidTexture(new Color(0.25f, 0.5f, 1.0f, 0.0f)));
             sourceMaterial.Object.SetFloat("_MochieBRDF", 1.0f);
             sourceMaterial.Object.SetTexture("_MochieMetallicMaps", maps.Object);
             sourceMaterial.Object.SetFloat("_MochieMetallicMapsMetallicChannel", 0.0f);
