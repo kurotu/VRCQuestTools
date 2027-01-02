@@ -410,7 +410,7 @@ namespace KRT.VRCQuestTools.Models
         [Test]
         public void SmallPackedMaskIsNotEmissionMapWithoutTextureGeneration()
         {
-            var mask = CreateTexture((u, v) => v > 0.1f ? Color.black : u < 0.1f ? Color.red : u > 0.9f ? Color.green : Color.black);
+            var mask = CreateTexture((u, v) => new Color(u < 0.1f && v < 0.1f ? 1.0f : 0.0f, u > 0.9f && v < 0.1f ? 1.0f : 0.0f, 0.0f));
             SetEmission(0, Color.white, mask, 1, false);
 
             var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
