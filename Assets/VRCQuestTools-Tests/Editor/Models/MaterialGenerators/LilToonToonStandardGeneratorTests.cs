@@ -834,6 +834,58 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that a white AO map does not darken the material even when the shadow covers the whole surface and is almost black.
+        /// </summary>
+        /// <param name="contrast">Contrast of shadows.</param>
+        [TestCase(0.999f)]
+        [TestCase(1.0f)]
+        public void GenerateMaterial_WhiteAOMapIsNeutralWithBlackShadow(float contrast)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var occlusion = GetOcclusion(true, 1.0f, new Color(0.5f, 0.5f, 0.5f, 1.0f), new Color(0, 0, 0, 0), material =>
+            {
+                material.SetFloat("_ShadowBorder", 1.0f);
+                material.SetFloat("_ShadowBlur", 0.0f);
+                material.SetFloat("_ShadowMainStrength", contrast);
+            });
+            Assert.AreEqual(1.0f, occlusion, 0.01f);
+        }
+
+        /// <summary>
+        /// Test that the strength for the original AO map is fitted to its pixels, not to its mipmaps in which fine patterns are gray.
+        /// </summary>
+        [Test]
+        public void ConvertToToonStandard_OcclusionStrengthUsesOriginalPixels()
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            const int size = 256;
+            using var aoMap = DisposableObject.New(new Texture2D(size, size, TextureFormat.RGBA32, true, true));
+
+            // Anisotropic filtering of software renderers blurs textures even when they are not scaled.
+            aoMap.Object.anisoLevel = 0;
+            aoMap.Object.SetPixels(Enumerable.Range(0, size * size).Select(i => ((i % size) + (i / size)) % 2 == 0 ? Color.black : Color.white).ToArray());
+            aoMap.Object.Apply();
+
+            var shadowColor = new Color(0.7f, 0.7f, 0.7f, 1.0f);
+            using var sourceMaterial = DisposableObject.New(CreateLilToonMaterialWithAOMap(aoMap.Object));
+            sourceMaterial.Object.SetColor("_ShadowColor", shadowColor);
+            sourceMaterial.Object.SetColor("_Shadow2ndColor", new Color(0, 0, 0, 0));
+            sourceMaterial.Object.SetColor("_Shadow3rdColor", new Color(0, 0, 0, 0));
+            sourceMaterial.Object.SetColor("_ShadowBorderColor", Color.black);
+
+            using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, false));
+            Assert.AreEqual(1.0f - shadowColor.linear.r, new ToonStandardMaterialWrapper(resultMaterial.Object).OcclusionStrength, 0.02f);
+        }
+
+        /// <summary>
         /// Test that the contrast of lilToon shadows darkens the shadow ramp and the occlusion, and tints shadows with the main color.
         /// </summary>
         [Test]

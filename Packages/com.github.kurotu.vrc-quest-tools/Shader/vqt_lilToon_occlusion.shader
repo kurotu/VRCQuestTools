@@ -2,7 +2,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
 {
     // Generates an occlusion map from lilToon's shadow parameters, in the texture space of the main texture UV.
     // lilToon's AO map (_ShadowBorderMask) moves shadow borders instead of darkening the color, so the brightness of the
-    // resulting shadow is baked. Output: R = AO map value (the original G channel), G = baked occlusion.
+    // resulting shadow is baked to G. R and B are the products to fit the strength of the original AO map, whose average is
+    // taken afterwards: R = (1 - AO map) * (1 - occlusion), B = (1 - AO map)^2. The AO map is its original G channel.
     Properties
     {
         _ShadowStrength ("Strength", Range(0, 1)) = 1
@@ -32,6 +33,7 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
             CGPROGRAM
             #pragma vertex vert_img
             #pragma fragment frag
+            #pragma target 3.0
 
             #include "UnityCG.cginc"
 
@@ -86,7 +88,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
 
             float4 frag(v2f_img i) : SV_Target
             {
-                float3 mask = tex2D(_ShadowBorderMask, i.uv).rgb;
+                // Mipmaps would blend pixels before the shadow is calculated.
+                float3 mask = tex2Dlod(_ShadowBorderMask, float4(i.uv, 0, 0)).rgb;
                 float3 ao = saturate(mask * float3(_ShadowAOShift.xz, _ShadowAOShift2.x) + float3(_ShadowAOShift.yw, _ShadowAOShift2.y));
 
                 // Toon Standard multiplies the shadow ramp by the occlusion, while the effect of lilToon's AO map depends on the
@@ -100,7 +103,11 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
                     numerator += shade(light, ao) * ramp;
                     denominator += ramp * ramp;
                 }
-                return float4(mask.g, saturate(numerator / max(denominator, 0.0001)), 1, 1);
+
+                // The ramp can be black everywhere. There is nothing to darken then.
+                float occlusion = denominator > 0 ? saturate(numerator / denominator) : 1;
+                float dark = 1 - mask.g;
+                return float4(dark * (1 - occlusion), occlusion, dark * dark, 1);
             }
             ENDCG
         }

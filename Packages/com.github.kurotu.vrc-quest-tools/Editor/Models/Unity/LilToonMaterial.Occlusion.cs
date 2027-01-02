@@ -69,27 +69,32 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <returns>Strength for the G channel of the original AO map.</returns>
         internal float GetOriginalOcclusionMapStrength()
         {
-            const int size = 64;
-            var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-            var readable = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+            // Shadows are not proportional to the AO map, so bake them for the original pixels and average the results.
+            var aoMap = AOMap;
+            var (width, height) = TextureUtility.AspectFitReduction(aoMap.width, aoMap.height, 64);
+            var rt = RenderTexture.GetTemporary(aoMap.width, aoMap.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var rt2 = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var readable = new Texture2D(width, height, TextureFormat.RGBA32, false, true);
             var prev = RenderTexture.active;
             var numerator = 0.0f;
             var denominator = 0.0f;
             try
             {
                 BakeOcclusion(rt);
-                RenderTexture.active = rt;
-                readable.ReadPixels(new Rect(0, 0, size, size), 0, 0, false);
+                TextureUtility.DownscaleBlit(rt, false, rt2);
+                RenderTexture.active = rt2;
+                readable.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 foreach (var pixel in readable.GetPixels())
                 {
-                    numerator += (1.0f - pixel.r) * (1.0f - pixel.g);
-                    denominator += (1.0f - pixel.r) * (1.0f - pixel.r);
+                    numerator += pixel.r;
+                    denominator += pixel.b;
                 }
             }
             finally
             {
                 RenderTexture.active = prev;
                 RenderTexture.ReleaseTemporary(rt);
+                RenderTexture.ReleaseTemporary(rt2);
                 UnityEngine.Object.DestroyImmediate(readable);
             }
             return denominator > 0.0f ? Mathf.Clamp01(numerator / denominator) : 1.0f;
