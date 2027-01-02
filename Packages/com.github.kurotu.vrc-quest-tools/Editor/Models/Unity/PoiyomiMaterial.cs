@@ -40,13 +40,13 @@ namespace KRT.VRCQuestTools.Models.Unity
                 }
 
                 // Mode: 0 = Generic, 1 = VRC. Poiyomi 8.0 and earlier have only the setting of Generic.
-                if (GetFloatProperty("_VisibilityMode") == 1.0f)
+                if ((int)GetFloatProperty("_VisibilityMode") == 1)
                 {
                     return GetFloatProperty("_VisibilityVRCRegular", 1.0f) < 0.5f;
                 }
 
                 // 0 = Show In Both, 1 = Show Only In Mirror, 2 = Dont Show In Mirror
-                return GetFloatProperty("_Mirror") == 1.0f;
+                return (int)GetFloatProperty("_Mirror") == 1;
             }
         }
 
