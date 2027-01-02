@@ -58,6 +58,7 @@ VRCQuestTools doesn't recommend this way, and there is no plan to provide a conv
 - Rendering transparency (alpha blending) is expensive on mobile GPUs, and the [Meta documentation](https://developers.meta.com/horizon/design/design-graphic-rendering-pipeline/) also advises against excessive use.
 
 Conversion into particle shaders is provided only for materials which already use a particle shader, and for materials used by particle systems, Trail Renderers and Line Renderers.
+As an exception, a particle shader which displays nothing is used for lilToon materials whose "Invisible" is enabled when removing their material slots is not enough to hide them.
 
 ### A warning about unsupported shaders is shown {#unsupported-shaders}
 

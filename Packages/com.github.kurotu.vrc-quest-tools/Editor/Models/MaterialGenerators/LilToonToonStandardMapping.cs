@@ -201,6 +201,8 @@ namespace KRT.VRCQuestTools.Models
                 newMaterial.RimIntensity = GetRimIntensity();
             }
 
+            newMaterial.MainColor = CompensateMinBrightness(newMaterial.MainColor);
+
             return newMaterial;
         }
 

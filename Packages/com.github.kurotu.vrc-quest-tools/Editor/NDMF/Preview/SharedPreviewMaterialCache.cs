@@ -50,8 +50,12 @@ namespace KRT.VRCQuestTools.Ndmf
         /// </summary>
         /// <param name="settingsMap">Map from source <see cref="Material"/> to conversion settings.</param>
         /// <param name="convertFunc">Delegate that performs batch material conversion and returns a mapping from source material to converted material.</param>
+        /// <param name="explicitlyConfiguredMaterials">
+        /// Materials with an explicit per-material setting, or null. They can be converted differently from others even
+        /// with equal settings (e.g. invisible materials), so they do not share the results.
+        /// </param>
         /// <returns>A <see cref="SharedMaterialMapLease"/> containing the <see cref="MaterialMap"/> and mechanisms to release the lease.</returns>
-        internal static SharedMaterialMapLease Acquire(Dictionary<Material, IMaterialConvertSettings> settingsMap, System.Func<Dictionary<Material, IMaterialConvertSettings>, Dictionary<Material, Material>> convertFunc)
+        internal static SharedMaterialMapLease Acquire(Dictionary<Material, IMaterialConvertSettings> settingsMap, System.Func<Dictionary<Material, IMaterialConvertSettings>, Dictionary<Material, Material>> convertFunc, HashSet<Material> explicitlyConfiguredMaterials = null)
         {
             var groupedOriginalMaterials = new Dictionary<string, List<Material>>();
             var representativeMaterials = new Dictionary<string, (Material Material, IMaterialConvertSettings Settings)>();
@@ -62,7 +66,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     continue;
                 }
 
-                var key = CreateKey(material, settings);
+                var key = CreateKey(material, settings, explicitlyConfiguredMaterials != null && explicitlyConfiguredMaterials.Contains(material));
                 if (!groupedOriginalMaterials.TryGetValue(key, out var groupedMaterials))
                 {
                     groupedMaterials = new List<Material>();
@@ -284,9 +288,9 @@ namespace KRT.VRCQuestTools.Ndmf
         /// Create a unique cache key for the given material and conversion settings.
         /// The key encodes the active build target, a settings-derived key, and a content-derived key for the material.
         /// </summary>
-        private static string CreateKey(Material material, IMaterialConvertSettings settings)
+        private static string CreateKey(Material material, IMaterialConvertSettings settings, bool isExplicitlyConfigured)
         {
-            return $"{EditorUserBuildSettings.activeBuildTarget}_{GetSettingsCacheKey(settings)}_{CacheUtility.GetContentCacheKey(material)}";
+            return $"{EditorUserBuildSettings.activeBuildTarget}_{isExplicitlyConfigured}_{GetSettingsCacheKey(settings)}_{CacheUtility.GetContentCacheKey(material)}";
         }
 
         /// <summary>

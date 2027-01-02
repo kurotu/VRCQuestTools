@@ -1194,6 +1194,42 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(0.5f, ((IOcclusionSource)poiMat).OcclusionStrength, 0.001f, "Occlusion strength should come from the enabled channel.");
         }
 
+        /// <summary>
+        /// Test that the main color is darkened by the min brightness, which Toon Standard adds to the light, so that a fully
+        /// lit surface is as bright as in Poiyomi.
+        /// </summary>
+        /// <param name="sourceMinBrightness">Min brightness of Poiyomi.</param>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [Test]
+        public void GenerateMaterial_MinBrightness_DarkensMainColor([Values(0.0f, 0.05f, 0.25f)] float sourceMinBrightness, [Values] bool generateQuestTextures)
+        {
+            if (!IsPoiyomiTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            // The main color is baked into the texture when textures are generated.
+            using var mainTexture = DisposableObject.New(CreateSolidTexture(Color.white));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find(PoiyomiShaderName)));
+            sourceMaterial.Object.mainTexture = mainTexture.Object;
+            sourceMaterial.Object.color = MainColor;
+            sourceMaterial.Object.SetFloat("_LightingMinLightBrightness", sourceMinBrightness);
+
+            using var resultMaterial = DisposableObject.New(GenerateSpecularMaterial(sourceMaterial.Object, generateQuestTextures));
+
+            // Toon Standard limits the min brightness to 0.1.
+            var minBrightness = Mathf.Min(sourceMinBrightness, 0.1f);
+            var wrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            var original = (generateQuestTextures ? Color.white : MainColor).linear;
+            var actual = wrapper.MainColor.linear;
+            Assert.AreEqual(minBrightness, wrapper.MinBrightness, 0.001f, "MinBrightness should be the min brightness of Poiyomi.");
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(original[i], actual[i] * (1.0f + minBrightness), 0.001f, "The fully lit main color should be as bright as the original.");
+            }
+            Assert.AreEqual(1.0f, actual.a, 0.001f, "Alpha should be kept.");
+        }
+
         private static bool IsPoiyomiTestEnvironmentAvailable()
         {
             if (!AssetUtility.IsPoiyomiImported())
