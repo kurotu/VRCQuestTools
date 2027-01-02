@@ -95,9 +95,6 @@ Add these when you want specific materials to use a conversion different from th
 Specify the original material in "Target Material" and select the conversion.
 When you select "Material Replacement", you can also target a material which already uses a shader allowed for Mobile avatars.
 
-Materials whose "Invisible" of lilToon is enabled stay hidden after the conversion.
-To display such a material after the conversion, add it here.
-
 ## Avatar Dynamics Settings
 
 | Setting | Description |
