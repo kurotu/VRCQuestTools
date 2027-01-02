@@ -1524,6 +1524,120 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that conversion without texture generation does not ignore the blend mask of an emission layer which also has an
+        /// emission map.
+        /// </summary>
+        /// <param name="secondLayer">Whether only the 2nd emission is enabled instead of the 1st.</param>
+        /// <param name="mapIsWhite">
+        /// Whether the emission map is white, so that it glows outside of the mask, instead of the same texture as the mask.
+        /// </param>
+        /// <param name="uvMode">UV mode of the lilToon emission map.</param>
+        [TestCase(false, true, 0)]
+        [TestCase(false, true, 1)]
+        [TestCase(false, false, 0)]
+        [TestCase(true, true, 0)]
+        [TestCase(true, false, 0)]
+        public void ConvertToToonStandard_EmissionDoesNotGlowOutsideOfBlendMask(bool secondLayer, bool mapIsWhite, int uvMode)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var layer = secondLayer ? "Emission2nd" : "Emission";
+            using var mask = DisposableObject.New(new Texture2D(64, 64, TextureFormat.RGBA32, false));
+            using var map = DisposableObject.New(new Texture2D(64, 64, TextureFormat.RGBA32, false));
+            for (var i = 0; i < 64 * 64; i++)
+            {
+                var color = i % 64 < 32 ? Color.white : Color.black;
+                mask.Object.SetPixel(i % 64, i / 64, color);
+                map.Object.SetPixel(i % 64, i / 64, mapIsWhite ? Color.white : color);
+            }
+            mask.Object.Apply();
+            map.Object.Apply();
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat($"_Use{layer}", 1);
+            sourceMaterial.Object.SetColor($"_{layer}Color", Color.red);
+            sourceMaterial.Object.SetTexture($"_{layer}Map", map.Object);
+            sourceMaterial.Object.SetFloat($"_{layer}Map_UVMode", uvMode);
+            sourceMaterial.Object.SetTexture($"_{layer}BlendMask", mask.Object);
+            sourceMaterial.Object.SetTextureOffset($"_{layer}BlendMask", new Vector2(1, 0));
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
+
+            Assert.AreEqual(mapIsWhite ? mask.Object : map.Object, resultWrapper.EmissionMap, "The emission map should not glow outside of the mask.");
+            AssertVector2(mapIsWhite ? new Vector2(1, 0) : Vector2.zero, resultWrapper.EmissionMapTextureOffset, "The offset should be of the used texture.");
+            Assert.AreEqual(ToonStandardMaterialWrapper.UVMapMode.UV0, resultWrapper.EmissionUVMap, "The mask should be on UV0.");
+            Assert.AreEqual(1.0f, resultWrapper.EmissionColor.r, 0.02f, "The brightness in the mask should be kept.");
+            Assert.AreEqual(0.0f, resultWrapper.EmissionColor.g, 0.01f, "The emission color should be kept.");
+            Assert.AreEqual(1.0f, resultWrapper.EmissionStrength, 0.01f, "The emission strength should be kept.");
+        }
+
+        /// <summary>
+        /// Test that conversion without texture generation uses the first frame of a scrolling emission, and that the emission is not
+        /// lost when a texture has an angle, which Toon Standard cannot reproduce.
+        /// </summary>
+        /// <param name="secondLayer">Whether only the 2nd emission is enabled instead of the 1st.</param>
+        /// <param name="texture">Texture to move.</param>
+        /// <param name="scrollSpeed">Scroll speed of the texture.</param>
+        /// <param name="angle">Angle of the texture in radians.</param>
+        /// <param name="isLit">Whether the mask and the emission map are expected to overlap.</param>
+        [TestCase(false, "Map", 0.5f, 0.0f, false)]
+        [TestCase(false, "Map", 0.0f, Mathf.PI, true)]
+        [TestCase(false, "BlendMask", 0.5f, 0.0f, false)]
+        [TestCase(false, "BlendMask", 0.0f, Mathf.PI, true)]
+        [TestCase(true, "Map", 0.5f, 0.0f, false)]
+        [TestCase(true, "Map", 0.0f, Mathf.PI, true)]
+        [TestCase(true, "BlendMask", 0.0f, Mathf.PI, true)]
+        public void ConvertToToonStandard_MovingEmissionWithBlendMask_UsesFirstFrame(bool secondLayer, string texture, float scrollSpeed, float angle, bool isLit)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var layer = secondLayer ? "Emission2nd" : "Emission";
+            using var mask = DisposableObject.New(new Texture2D(64, 64, TextureFormat.RGBA32, false));
+            using var map = DisposableObject.New(new Texture2D(64, 64, TextureFormat.RGBA32, false));
+            for (var i = 0; i < 64 * 64; i++)
+            {
+                mask.Object.SetPixel(i % 64, i / 64, i % 64 < 32 ? Color.white : Color.black);
+                map.Object.SetPixel(i % 64, i / 64, i % 64 < 32 ? Color.black : Color.white);
+            }
+            mask.Object.filterMode = FilterMode.Point;
+            map.Object.filterMode = FilterMode.Point;
+            mask.Object.Apply();
+            map.Object.Apply();
+
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.SetFloat($"_Use{layer}", 1);
+            sourceMaterial.Object.SetColor($"_{layer}Color", Color.red);
+            sourceMaterial.Object.SetTexture($"_{layer}Map", map.Object);
+            sourceMaterial.Object.SetVector($"_{layer}{texture}_ScrollRotate", new Vector4(scrollSpeed, 0.0f, angle, 0.0f));
+            sourceMaterial.Object.SetTexture($"_{layer}BlendMask", mask.Object);
+            var settings = CreateFeatureSettings(false);
+            settings.useEmission = true;
+
+            using var resultMaterial = DisposableObject.New(GenerateMaterialWithSettings(sourceMaterial.Object, settings));
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+
+            if (isLit)
+            {
+                Assert.AreEqual(texture == "Map" ? mask.Object : map.Object, resultWrapper.EmissionMap, "The texture without the angle should be used.");
+                Assert.Greater(resultWrapper.EmissionColor.r, 0.5f, "The emission should not be lost.");
+            }
+            else
+            {
+                Assert.AreEqual(0.0f, resultWrapper.EmissionColor.r, 0.01f, "Nothing should glow as in the first frame.");
+            }
+        }
+
+        /// <summary>
         /// Test that conversion without texture generation keeps the UV set of the emission map when Toon Standard has it.
         /// </summary>
         /// <param name="secondLayer">Whether only the 2nd emission is enabled instead of the 1st.</param>

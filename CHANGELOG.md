@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Emission: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
         - Emission: Without texture generation, there was no emission when only the 2nd emission was enabled.
         - Emission: Without texture generation, emission textures which use UV1 were displayed on UV0.
+        - Emission: Without texture generation, an emission with both an emission texture and a mask glowed outside of the mask.
         - Matcap: Matcaps whose Blending Mode was Normal were too bright, because they were added to the main texture instead of hiding it.
         - Matcap and rim light: Their strength without texture generation differed from conversion with texture generation.
         - Shadow: Contrast of shadows was ignored.
