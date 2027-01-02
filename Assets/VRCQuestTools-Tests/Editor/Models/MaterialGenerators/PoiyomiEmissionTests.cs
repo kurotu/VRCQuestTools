@@ -224,6 +224,23 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Without texture generation, a small part which is too bright for Toon Standard does not darken the others.
+        /// </summary>
+        [Test]
+        public void HdrPartDoesNotDarkenOthersWithoutTextureGeneration()
+        {
+            var map = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            SetEmission(0, EmissionColor, null, 0, false);
+            source.SetTexture("_EmissionMap", map);
+            SetEmission(1, Color.white, null, 0, false, 20.0f);
+            source.SetTexture("_EmissionMap1", CreateTexture((u, v) => u < 0.04f && v < 0.04f ? Color.white : Color.black));
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(map, wrapper.EmissionMap);
+            AssertColor(EmissionColor, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
         /// Without texture generation, an HDR color keeps its hue and the brightness which Toon Standard can represent.
         /// </summary>
         /// <param name="hasMask">Whether the channel has a mask.</param>

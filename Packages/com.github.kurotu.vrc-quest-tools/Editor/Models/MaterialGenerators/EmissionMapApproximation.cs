@@ -56,16 +56,9 @@ namespace KRT.VRCQuestTools.Models
         /// <returns>Index of the candidate and the linear color to multiply. Null when no candidate represents the emission.</returns>
         internal static (int Index, Color Color)? Fit(Color[] emission, IReadOnlyList<Color[]> candidates)
         {
-            var peak = emission.Max(c => c.maxColorComponent);
-            if (peak <= 0.0f)
-            {
-                return null;
-            }
-
-            // Toon Standard cannot represent brighter emission. Darken the whole emission to keep the hue.
-            var exposure = Mathf.Min(1.0f, ToonStandardMaterialWrapper.MaxEmissionStrength / peak);
-            var target = emission.Select(c => c * exposure).ToArray();
-            var threshold = peak * exposure * GlowThreshold;
+            // Toon Standard cannot represent brighter emission. Darken only such pixels, keeping the hue.
+            var target = emission.Select(c => Utils.ColorUtility.LimitIntensity(c, ToonStandardMaterialWrapper.MaxEmissionStrength)).ToArray();
+            var threshold = target.Max(c => c.maxColorComponent) * GlowThreshold;
             var tolerance = target.Sum(c => GetSquare(c)) * 1e-4f;
 
             (int Index, Color Color)? best = null;
@@ -88,7 +81,7 @@ namespace KRT.VRCQuestTools.Models
                     spill += target[j].maxColorComponent < threshold ? result.maxColorComponent : 0.0f;
                 }
 
-                if (spill <= light * MaxSpill && error < bestError - tolerance)
+                if (light > 0.0f && spill <= light * MaxSpill && error < bestError - tolerance)
                 {
                     best = (i, color);
                     bestError = error;
