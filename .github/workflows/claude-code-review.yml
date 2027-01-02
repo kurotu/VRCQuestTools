@@ -42,7 +42,9 @@ jobs:
           echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
           if [ "$(jq -r '.head.repo.full_name' "$RUNNER_TEMP/pr.json")" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::Pull requests from forks are not reviewed."
+            reason="Pull requests from forks are not reviewed."
+            echo "reason=$reason" >> "$GITHUB_OUTPUT"
+            echo "::error::$reason"
             exit 1
           fi
           echo "sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
@@ -64,8 +66,10 @@ jobs:
           github_token: ${{ github.token }}
           prompt: '/code-review high --comment ${{ env.PR_NUMBER }}'
           # The action provides the inline comment tool only when it is named here.
+          # The commit is named because the pull request can get new commits during the review.
           claude_args: >-
             --model claude-opus-5-6
+            --append-system-prompt "Review the pull request as of commit ${{ steps.head.outputs.sha }}, which is checked out. Pass this commit as commit_id to every inline comment."
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
 
       # Without this comment, a review which found nothing and a review which did not work look the same.
@@ -74,6 +78,7 @@ jobs:
         shell: bash # With pipefail, unlike the default.
         env:
           EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+          FAILURE_REASON: ${{ steps.head.outputs.reason }}
           HEAD_SHA: ${{ steps.head.outputs.sha }}
           STARTED_AT: ${{ steps.head.outputs.started_at }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -82,13 +87,13 @@ jobs:
           comment="$RUNNER_TEMP/review-comment.md"
           jq -n 'first(inputs) | [.[] | select(.type == "result")] | last // {}' "$EXECUTION_FILE" > "$result" \
             || echo '{}' > "$result"
-          jq '{subtype, is_error, num_turns, duration_ms, total_cost_usd,
+          jq '{subtype, is_error, duration_ms, total_cost_usd,
                denied: [.permission_denials[]? | {tool_name, tool_input}]}' "$result"
-          jq -r '"Turns: \(.num_turns), cost: $\(.total_cost_usd)"' "$result" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"Estimated cost: $\(.total_cost_usd)"' "$result" >> "$GITHUB_STEP_SUMMARY"
 
           if ! jq -e '.is_error == false and ((.result // "") != "")' "$result" > /dev/null; then
             gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-              --body "Claude could not review this pull request. See [the workflow run]($RUN_URL)."
+              --body "Claude could not review this pull request. ${FAILURE_REASON:-See the workflow run for the reason.} [Workflow run]($RUN_URL)"
             echo "::error::The review did not finish."
             exit 1
           fi
@@ -97,9 +102,14 @@ jobs:
             | jq --arg since "$STARTED_AT" \
               '[.[] | select(.user.login == "github-actions[bot]" and .created_at >= $since)] | length') \
             || count="an unknown number of"
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha') || current="$HEAD_SHA"
           {
             echo "The Claude review of $HEAD_SHA finished and posted $count inline comment(s). [Workflow run]($RUN_URL)"
             echo
+            if [ "$current" != "$HEAD_SHA" ]; then
+              echo "The pull request has changed since. The newer commits are not reviewed."
+              echo
+            fi
             echo "<details><summary>Report</summary>"
             echo
             # Keep the comment below GitHub's size limit, and do not notify people named in the report.
