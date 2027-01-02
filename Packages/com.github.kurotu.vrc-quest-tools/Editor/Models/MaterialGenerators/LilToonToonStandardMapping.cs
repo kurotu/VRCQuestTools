@@ -124,12 +124,22 @@ namespace KRT.VRCQuestTools.Models
                 var textureTint = Color.white;
                 if (layerMap != null && blendMask != null)
                 {
+                    // Scrolling and rotating textures are compared at the first frame, like the texture generation. Toon Standard
+                    // cannot rotate textures, so the position of a texture which has an angle from the start is unknown.
+                    var suffix = use1st ? string.Empty : "2nd";
+                    var isMapRotated = Mathf.Abs(lilMaterial.Material.GetVector($"_Emission{suffix}Map_ScrollRotate").z) > 0.001f;
+                    var isMaskRotated = Mathf.Abs(lilMaterial.Material.GetVector($"_Emission{suffix}BlendMask_ScrollRotate").z) > 0.001f;
                     (Vector2, Vector2)? mapST = null;
-                    if (layerUVMode == 0)
+                    if (layerUVMode == 0 && !isMapRotated)
                     {
                         mapST = (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset);
                     }
-                    (useBlendMask, textureTint) = MaskedEmissionApproximation.Approximate(layerMap, mapST, blendMask, maskST);
+                    (Vector2, Vector2)? comparedMaskST = null;
+                    if (!isMaskRotated)
+                    {
+                        comparedMaskST = maskST;
+                    }
+                    (useBlendMask, textureTint) = MaskedEmissionApproximation.Approximate(layerMap, mapST, blendMask, comparedMaskST);
                 }
 
                 Color mainTint;
