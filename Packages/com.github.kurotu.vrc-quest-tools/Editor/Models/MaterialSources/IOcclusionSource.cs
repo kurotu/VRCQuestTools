@@ -32,10 +32,12 @@ namespace KRT.VRCQuestTools.Models
         /// <summary>
         /// Generates the occlusion map with the value in the G channel, in the original occlusion map's texture space.
         /// </summary>
+        /// <param name="targetRendersShadowTint">Whether the target tints shadows with the albedo by itself. When false, the part of
+        /// the shadow color which depends on the albedo is included in the map, if the source has one.</param>
         /// <param name="maxTextureSize">Max texture size used when the source has no platform override.</param>
         /// <param name="completion">Completion callback.</param>
         /// <returns>Async callback request.</returns>
-        AsyncCallbackRequest GenerateOcclusionMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
+        AsyncCallbackRequest GenerateOcclusionMap(bool targetRendersShadowTint, TextureSizeLimit maxTextureSize, Action<Texture2D> completion);
 
         /// <summary>
         /// Gets the source textures of the occlusion map, the most representative one first.

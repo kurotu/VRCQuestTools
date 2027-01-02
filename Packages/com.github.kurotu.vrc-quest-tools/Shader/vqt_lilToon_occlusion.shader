@@ -23,6 +23,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
         _ShadowBorderColor ("Border Color", Color) = (1,0.1,0,1)
         _ShadowBorderRange ("Border Range", Range(0, 1)) = 0.08
         _ShadowMainStrength ("Contrast", Range(0, 1)) = 0
+        _VQT_AlbedoTex ("Albedo", 2D) = "white" {}
+        _VQT_IncludeShadowTint ("Include Shadow Tint", Float) = 0
     }
     SubShader
     {
@@ -56,6 +58,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
             float4 _ShadowBorderColor;
             float _ShadowBorderRange;
             float _ShadowMainStrength;
+            sampler2D _VQT_AlbedoTex;
+            float _VQT_IncludeShadowTint;
 
             // Same as lilTooningNoSaturateScale of lilToon without anti-aliasing.
             float toon(float value, float border, float blur, float borderRange)
@@ -66,8 +70,9 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
             }
 
             // Brightness of the shaded color relative to the lit color. light is the half Lambert value.
-            // _ShadowMainStrength replaces a part of the shadow with the squared main color, which Toon Standard adds by _ShadowAlbedo.
-            float shade(float light, float3 ao)
+            // _ShadowMainStrength multiplies the shadow color by the albedo. tint is the albedo to include it in the brightness,
+            // or 0 to leave it to the target shader, such as _ShadowAlbedo of Toon Standard.
+            float shade(float light, float3 ao, float3 tint, float3 luminance)
             {
                 float4 lns = _ShadowPostAO ? light : (light * ao).rgbr;
                 lns.x = toon(lns.x, _ShadowBorder, _ShadowBlur, 0);
@@ -80,10 +85,10 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
                 float3 shadow = _ShadowColor.rgb;
                 shadow = lerp(shadow, _Shadow2ndColor.rgb, _Shadow2ndColor.a * (1 - lns.y));
                 shadow = lerp(shadow, _Shadow3rdColor.rgb, _Shadow3rdColor.a * (1 - lns.z));
-                shadow = saturate(shadow * (1 - _ShadowMainStrength));
+                shadow = saturate(shadow * lerp(1, tint, _ShadowMainStrength));
                 shadow = lerp(shadow, 1, lns.w * _ShadowBorderColor.rgb);
 
-                return dot(lerp(shadow, 1, lns.x), float3(0.2126, 0.7152, 0.0722));
+                return dot(lerp(shadow, 1, lns.x), luminance);
             }
 
             float4 frag(v2f_img i) : SV_Target
@@ -92,6 +97,17 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
                 float3 mask = tex2Dlod(_ShadowBorderMask, float4(i.uv, 0, 0)).rgb;
                 float3 ao = saturate(mask * float3(_ShadowAOShift.xz, _ShadowAOShift2.x) + float3(_ShadowAOShift.yw, _ShadowAOShift2.y));
 
+                float3 tint = 0;
+                float3 luminance = float3(0.2126, 0.7152, 0.0722);
+                if (_VQT_IncludeShadowTint)
+                {
+                    // The target multiplies the albedo by the occlusion, so weight the brightness by the albedo.
+                    // Black is the same with any occlusion, but must not divide by zero.
+                    tint = tex2Dlod(_VQT_AlbedoTex, float4(i.uv, 0, 0)).rgb;
+                    luminance *= max(tint, 0.001);
+                    luminance /= dot(luminance, 1);
+                }
+
                 // Toon Standard multiplies the shadow ramp by the occlusion, while the effect of lilToon's AO map depends on the
                 // light direction. Fit the occlusion by least squares over the directions in which the surface faces the light.
                 float numerator = 0;
@@ -99,8 +115,8 @@ Shader "Hidden/VRCQuestTools/lilToon/Occlusion"
                 for (int k = 0; k < LIGHT_SAMPLES; k++)
                 {
                     float light = lerp(0.5, 1, (k + 0.5) / LIGHT_SAMPLES);
-                    float ramp = shade(light, 1);
-                    numerator += shade(light, ao) * ramp;
+                    float ramp = shade(light, 1, tint, luminance);
+                    numerator += shade(light, ao, tint, luminance) * ramp;
                     denominator += ramp * ramp;
                 }
 

@@ -366,7 +366,7 @@ namespace KRT.VRCQuestTools.Models
             }
             if (occlusionSource != null)
             {
-                sources.Add(((c) => occlusionSource.GenerateOcclusionMap(settings.maxTextureSize, c), occlusionSource.OcclusionMapUV, 1));
+                sources.Add(((c) => occlusionSource.GenerateOcclusionMap(false, settings.maxTextureSize, c), occlusionSource.OcclusionMapUV, 1));
             }
             if (smoothnessSource != null)
             {

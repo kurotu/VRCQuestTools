@@ -43,7 +43,7 @@ namespace KRT.VRCQuestTools.Models.Unity
         }
 
         /// <inheritdoc/>
-        AsyncCallbackRequest IOcclusionSource.GenerateOcclusionMap(TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
+        AsyncCallbackRequest IOcclusionSource.GenerateOcclusionMap(bool targetRendersShadowTint, TextureSizeLimit maxTextureSize, Action<Texture2D> completion)
         {
             var aoMap = (Texture2D)AOMap;
             var (channel, _) = GetPrimaryAOChannelAndStrength();
