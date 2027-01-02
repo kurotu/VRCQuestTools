@@ -226,6 +226,8 @@ namespace KRT.VRCQuestTools.Models
             // - UV animation / panning (_MainTexPan, _EmissionMapPan, etc.) - no runtime animation support
             // - Panosphere / World Pos / Local Pos UV projections
 
+            newMaterial.MainColor = CompensateMinBrightness(newMaterial.MainColor);
+
             return newMaterial;
         }
 

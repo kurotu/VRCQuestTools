@@ -889,6 +889,41 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Test that the main color is darkened by the min brightness, which Toon Standard adds to the light, so that a fully
+        /// lit surface is as bright as in lilToon.
+        /// </summary>
+        /// <param name="lightMinLimit">Light min limit of lilToon.</param>
+        /// <param name="generateQuestTextures">Whether to generate textures.</param>
+        [Test]
+        public void GenerateMaterial_MinBrightness_DarkensMainColor([Values(0.0f, 0.05f, 0.25f)] float lightMinLimit, [Values] bool generateQuestTextures)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            // The main color is baked into the texture when textures are generated.
+            var mainColor = new Color(1.0f, 0.8f, 0.5f, 1.0f);
+            using var mainTexture = DisposableObject.New(new Texture2D(16, 16));
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.mainTexture = mainTexture.Object;
+            sourceMaterial.Object.color = mainColor;
+            sourceMaterial.Object.SetFloat("_LightMinLimit", lightMinLimit);
+
+            using var resultMaterial = DisposableObject.New(GenerateMaterial(sourceMaterial.Object, generateQuestTextures, true));
+
+            var resultWrapper = new ToonStandardMaterialWrapper(resultMaterial.Object);
+            var original = (generateQuestTextures ? Color.white : mainColor).linear;
+            var actual = resultWrapper.MainColor.linear;
+            Assert.AreEqual(lightMinLimit, resultWrapper.MinBrightness, 0.001f, "MinBrightness should be the light min limit of lilToon.");
+            for (var i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(original[i], actual[i] * (1.0f + lightMinLimit), 0.001f, "The fully lit main color should be as bright as the original.");
+            }
+            Assert.AreEqual(1.0f, actual.a, 0.001f, "Alpha should be kept.");
+        }
+
+        /// <summary>
         /// Test that the normal map is not used without a texture, even when the normal map is enabled.
         /// </summary>
         /// <param name="generateQuestTextures">Whether to generate textures.</param>

@@ -38,6 +38,11 @@ namespace KRT.VRCQuestTools.Models.Unity
         internal abstract Shader AlbedoBakeShader { get; }
 
         /// <summary>
+        /// Gets a value indicating whether the shader draws nothing with this material.
+        /// </summary>
+        internal virtual bool IsInvisible => false;
+
+        /// <summary>
         /// Gets the main texture scale. Override to extract UV tiling from shader-specific properties.
         /// </summary>
         internal virtual Vector2 MainTextureScale => Material.mainTextureScale;

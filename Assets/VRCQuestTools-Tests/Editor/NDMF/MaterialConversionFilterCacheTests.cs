@@ -123,8 +123,8 @@ namespace KRT.VRCQuestTools.Ndmf
                     [original2] = settings2,
                 };
 
-                lease1 = acquireMethod.Invoke(null, new object[] { map1, convertFunc });
-                lease2 = acquireMethod.Invoke(null, new object[] { map2, convertFunc });
+                lease1 = acquireMethod.Invoke(null, new object[] { map1, convertFunc, null });
+                lease2 = acquireMethod.Invoke(null, new object[] { map2, convertFunc, null });
 
                 var materialMap1 = GetLeaseMaterialMap(lease1);
                 var materialMap2 = GetLeaseMaterialMap(lease2);
@@ -200,7 +200,7 @@ namespace KRT.VRCQuestTools.Ndmf
                     [original] = new ToonLitConvertSettings { generateQuestTextures = false },
                 };
 
-                lease = acquireMethod.Invoke(null, new object[] { settingsMap, convertFunc });
+                lease = acquireMethod.Invoke(null, new object[] { settingsMap, convertFunc, null });
                 var converted = GetLeaseMaterialMap(lease)[original];
                 Assert.AreSame(sourceTexture, converted.mainTexture, "Conversion without texture generation should assign the source texture as it is.");
 

@@ -420,6 +420,9 @@ namespace KRT.VRCQuestTools.Utils
                 pixels[i] = color;
             }
             tex.SetPixels32(pixels);
+
+            // Upload the pixels and mip maps. Otherwise the texture can be drawn in gray until it is saved as an asset.
+            tex.Apply();
             return tex;
         }
 
