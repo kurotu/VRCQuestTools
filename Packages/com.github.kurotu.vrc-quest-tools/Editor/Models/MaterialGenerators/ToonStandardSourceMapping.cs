@@ -92,6 +92,15 @@ namespace KRT.VRCQuestTools.Models
         internal abstract bool GetUseShadowRamp();
 
         /// <summary>
+        /// Gets how much the main color tints shadows when the shadow ramp is generated.
+        /// </summary>
+        /// <returns>Shadow tint.</returns>
+        internal virtual float GetShadowTint()
+        {
+            return 0.0f;
+        }
+
+        /// <summary>
         /// Gets the min brightness of the material.
         /// </summary>
         /// <returns>Minimum brightness.</returns>

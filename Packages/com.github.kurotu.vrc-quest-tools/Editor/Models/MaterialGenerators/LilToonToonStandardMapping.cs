@@ -151,10 +151,10 @@ namespace KRT.VRCQuestTools.Models
             {
                 newMaterial.UseOcclusion = true;
 
-                // The original texture is assigned directly, so _ShadowAOShift remapping is not applied here.
+                // The original texture is assigned directly, so only the strength is adjusted to the shadow.
                 newMaterial.OcclusionMap = lilMaterial.AOMap;
                 (newMaterial.OcclusionMapTextureScale, newMaterial.OcclusionMapTextureOffset) = GetOcculusionMapST();
-                newMaterial.OcclusionStrength = ((IOcclusionSource)lilMaterial).OcclusionStrength;
+                newMaterial.OcclusionStrength = lilMaterial.GetOriginalOcclusionMapStrength();
             }
 
             if (lilMaterial.UseReflection && Settings.useSpecular)
@@ -278,7 +278,7 @@ namespace KRT.VRCQuestTools.Models
 
             // ReflectionColor is authored in sRGB (gamma) space in the Inspector; linearize before
             // computing luminance so it matches how lilToon composes it in the shader
-            // (same treatment as GetOcclusionStrength's shadow colors).
+            // (same treatment as the shadow colors of the occlusion).
             // The toon highlight reflects the color in GetSpecular() because a lower gloss erases the highlight.
             var reflectionColorGrayscale = IsToonHighlight ? 1.0f : ReflectionColorWeight;
             var reflectionGrayscaleTex = RenderTexture.GetTemporary(reflectionColorTexWidth, reflectionColorTexHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -377,7 +377,7 @@ namespace KRT.VRCQuestTools.Models
 
             // ReflectionColor is authored in sRGB (gamma) space in the Inspector; linearize before
             // computing luminance so it matches how lilToon composes it in the shader
-            // (same treatment as GetOcclusionStrength's shadow colors).
+            // (same treatment as the shadow colors of the occlusion).
             var reflectionColor = lilMaterial.ReflectionColor;
             var reflectionGrayscale = Utils.ColorUtility.GetRec709Grayscale(reflectionColor.linear) * reflectionColor.a;
             var reflectionGrayscaleTex = RenderTexture.GetTemporary(reflectionColorWidth, reflectionColorHeight, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -517,6 +517,15 @@ namespace KRT.VRCQuestTools.Models
             else
             {
                 throw new InvalidOperationException("lilToon 1.10.0 or later is required to bake shadow ramp.");
+            }
+
+            // lilToon's baker ignores _ShadowMainStrength. The part which depends on the main color is GetShadowTint.
+            if (lilMaterial.ShadowMainStrength > 0.0f)
+            {
+                foreach (var property in new[] { "_ShadowColor", "_Shadow2ndColor", "_Shadow3rdColor" })
+                {
+                    material.SetColor(property, ScaleRGB(material.GetColor(property).linear, 1.0f - lilMaterial.ShadowMainStrength).gamma);
+                }
             }
 
             var width = 128;
@@ -707,6 +716,31 @@ namespace KRT.VRCQuestTools.Models
         {
             // Toon Standard can only add the rim, so a rim which darkens the edge would light it up instead.
             return lilMaterial.UseRimLight && !lilMaterial.IsRimLightMultiplicative;
+        }
+
+        /// <inheritdoc/>
+        internal override float GetShadowTint()
+        {
+            var mainStrength = lilMaterial.ShadowMainStrength;
+            if (mainStrength <= 0.0f)
+            {
+                return 0.0f;
+            }
+
+            // With the contrast m (_ShadowMainStrength), lilToon multiplies the main color by
+            //   lerp(1, color * lerp(1, main, m), strength)
+            // in shadows, while Toon Standard multiplies it by
+            //   ramp + (1 - ramp) * tint * main
+            // where the ramp is baked as lerp(1, color * (1 - m), strength). Solve it for the tint. The tint is a single value,
+            // so the brightness of the shadow color is averaged between the 1st shadow and the darkest part with all shadows.
+            var color1 = lilMaterial.ShadowColor.linear;
+            var c2 = lilMaterial.Shadow2ndColor;
+            var c3 = lilMaterial.Shadow3rdColor;
+            var colorAll = Color.Lerp(Color.Lerp(color1, c2.linear, c2.a), c3.linear, c3.a);
+            var brightness = (Utils.ColorUtility.GetRec709Grayscale(color1) + Utils.ColorUtility.GetRec709Grayscale(colorAll)) / 2.0f;
+
+            var ramp = Mathf.Lerp(1.0f, brightness * (1.0f - mainStrength), lilMaterial.ShadowStrength);
+            return ramp < 1.0f ? Mathf.Clamp01(lilMaterial.ShadowStrength * brightness * mainStrength / (1.0f - ramp)) : 0.0f;
         }
 
         /// <inheritdoc/>
