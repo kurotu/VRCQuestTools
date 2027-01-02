@@ -199,6 +199,38 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Assert.AreEqual("VI", Describe(renderer));
         }
 
+        /// <summary>
+        /// Test that the texture of invisible materials is black on the GPU, including its mip maps.
+        /// </summary>
+        /// <param name="size">Size of the render target.</param>
+        [TestCase(4)]
+        [TestCase(1)]
+        public void Convert_InvisibleMaterial_IsDrawnInBlack(int size)
+        {
+            var renderer = AddRenderer<SkinnedMeshRenderer>("Body", "IV");
+
+            Convert();
+
+            var renderTexture = RenderTexture.GetTemporary(size, size, 0);
+            var active = RenderTexture.active;
+            try
+            {
+                Graphics.Blit(renderer.sharedMaterials[0].mainTexture, renderTexture);
+                RenderTexture.active = renderTexture;
+                var result = Track(new Texture2D(size, size));
+                result.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                foreach (var pixel in result.GetPixels32())
+                {
+                    Assert.AreEqual(new Color32(0, 0, 0, 255), pixel);
+                }
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(renderTexture);
+            }
+        }
+
         private static string Describe(Renderer renderer)
         {
             return string.Concat(renderer.sharedMaterials.Select(m =>
