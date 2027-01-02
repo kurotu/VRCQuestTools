@@ -147,23 +147,126 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Without texture generation, the emission map which is the closest to the sum of the channels is used.
+        /// Without texture generation, the first channel which has a pattern is kept when one texture cannot represent the
+        /// channels. The strength of the channel is also kept.
         /// </summary>
+        /// <param name="isMask">Whether the pattern is a mask instead of an emission map.</param>
+        /// <param name="hasSecondPattern">Whether another channel has a different pattern.</param>
         [Test]
-        public void ClosestMapIsUsedWithoutTextureGeneration()
+        public void PatternOfOneChannelIsKeptWithoutTextureGeneration([Values] bool isMask, [Values] bool hasSecondPattern)
         {
-            var small = CreateTexture((u, v) => u < 0.1f ? Color.white : Color.black);
-            var large = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
-            SetEmission(0, Color.red, null, 0, false);
-            source.SetTexture("_EmissionMap", small);
-            SetEmission(1, Color.blue, null, 0, false);
-            source.SetTexture("_EmissionMap1", large);
-            source.SetTextureScale("_EmissionMap1", new Vector2(1, 2));
+            var pattern = CreateTexture((u, v) => u < 0.1f ? Color.white : Color.black);
+            SetEmission(0, new Color(0.0f, 0.3f, 0.6f), null, 0, false);
+            SetEmission(1, EmissionColor, isMask ? pattern : null, 0, false, 0.5f);
+            source.SetTexture("_EmissionMap1", isMask ? null : pattern);
+            source.SetTextureScale(isMask ? "_EmissionMask1" : "_EmissionMap1", new Vector2(1, 2));
+            if (hasSecondPattern)
+            {
+                SetEmission(2, Color.red, CreateTexture((u, v) => v > 0.5f ? Color.white : Color.black), 0, false);
+            }
 
             var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
-            Assert.AreEqual(large, wrapper.EmissionMap);
+            Assert.AreEqual(pattern, wrapper.EmissionMap);
             Assert.AreEqual(new Vector2(1, 2), wrapper.EmissionMapTextureScale);
-            AssertColor(Color.blue, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+            Assert.AreEqual(0.5f, wrapper.EmissionStrength);
+            AssertColor(EmissionColor, wrapper.EmissionColor.linear, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, a small pattern on a bright emission is not lost by merging the channels into a color.
+        /// </summary>
+        [Test]
+        public void TinyPatternIsKeptWithoutTextureGeneration()
+        {
+            var map = CreateTexture((u, v) => u < 0.04f && v < 0.04f ? Color.white : Color.black);
+            SetEmission(0, Color.red, null, 0, false);
+            SetEmission(1, Color.blue, null, 0, false);
+            source.SetTexture("_EmissionMap1", map);
+
+            Assert.AreEqual(map, new ToonStandardMaterialWrapper(ConvertToToonStandard(false)).EmissionMap);
+        }
+
+        /// <summary>
+        /// Without texture generation, a channel which does not glow or cannot be converted does not hide the following channels.
+        /// </summary>
+        /// <param name="reason">Why the first channel is not converted.</param>
+        /// <param name="hasOthers">Whether there are other channels to convert.</param>
+        [Test]
+        public void FollowingChannelIsUsedWithoutTextureGeneration([Values("black color", "black map", "hidden map", "inverted mask")] string reason, [Values] bool hasOthers)
+        {
+            SetEmission(0, reason == "black color" ? Color.black : Color.red, null, 0, false);
+            switch (reason)
+            {
+                case "black color":
+                    source.SetTexture("_EmissionMap", CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black));
+                    break;
+                case "black map":
+                    source.SetTexture("_EmissionMap", CreateTexture((u, v) => Color.black));
+                    break;
+                case "hidden map":
+                    source.SetTexture("_EmissionMap", CreateTexture((u, v) => u > 0.1f && u < 0.4f ? Color.white : Color.black));
+                    source.SetTexture("_EmissionMask", CreateTexture((u, v) => u > 0.6f && u < 0.9f ? Color.white : Color.black));
+                    break;
+                default:
+                    source.SetTexture("_EmissionMask", CreateTexture((u, v) => u > 0.25f ? Color.white : Color.black));
+                    source.SetFloat("_EmissionMaskInvert", 1.0f);
+                    break;
+            }
+
+            var map = CreateTexture((u, v) => v > 0.5f ? Color.white : Color.black);
+            if (hasOthers)
+            {
+                // The color does not take priority over the patterns. The two patterns cannot be merged.
+                SetEmission(1, Color.blue, null, 0, false, 0.5f);
+                SetEmission(2, EmissionColor, null, 0, false);
+                source.SetTexture("_EmissionMap2", map);
+                SetEmission(3, Color.green, null, 0, false);
+                source.SetTexture("_EmissionMap3", CreateTexture((u, v) => u > 0.3f && u < 0.5f ? Color.white : Color.black));
+            }
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            if (hasOthers)
+            {
+                Assert.AreEqual(map, wrapper.EmissionMap);
+                AssertColor(EmissionColor, wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+            }
+            else if (reason != "black map")
+            {
+                AssertColor(Color.black, wrapper.EmissionColor, "The emission color");
+            }
+        }
+
+        /// <summary>
+        /// Without texture generation, channels of "Use Base Colors" are merged by the main texture.
+        /// </summary>
+        [Test]
+        public void BaseColorChannelsAreAddedWithoutTextureGeneration()
+        {
+            source.mainTexture = CreateTexture((u, v) => u > 0.5f ? Color.white : Color.black);
+            source.color = Color.white;
+            SetEmission(0, new Color(0.6f, 0.1f, 0.0f), null, 0, false);
+            SetEmission(1, new Color(0.0f, 0.1f, 0.5f), null, 0, false);
+            source.SetFloat("_EmissionBaseColorAsMap", 1.0f);
+            source.SetFloat("_EmissionBaseColorAsMap1", 1.0f);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(source.mainTexture, wrapper.EmissionMap);
+            AssertColor(new Color(0.6f, 0.2f, 0.5f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
+        }
+
+        /// <summary>
+        /// Without texture generation, channels which share a soft mask are merged even when they are too bright for Toon Standard.
+        /// </summary>
+        [Test]
+        public void HdrChannelsAreAddedWithoutTextureGeneration()
+        {
+            var mask = CreateTexture((u, v) => new Color(u, u, u));
+            SetEmission(0, new Color(2.0f, 0.0f, 0.0f), mask, 0, false, 2.0f);
+            SetEmission(1, new Color(0.0f, 2.0f, 0.8f), mask, 0, false);
+
+            var wrapper = new ToonStandardMaterialWrapper(ConvertToToonStandard(false));
+            Assert.AreEqual(mask, wrapper.EmissionMap);
+            AssertColor(new Color(2.0f, 1.0f, 0.4f), wrapper.EmissionColor.linear * wrapper.EmissionStrength, "The emission color");
         }
 
         /// <summary>
@@ -330,7 +433,7 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Without texture generation, a small part which is too bright for Toon Standard does not darken the others.
+        /// Without texture generation, a small part of another channel which is too bright does not darken the kept one.
         /// </summary>
         [Test]
         public void HdrPartDoesNotDarkenOthersWithoutTextureGeneration()

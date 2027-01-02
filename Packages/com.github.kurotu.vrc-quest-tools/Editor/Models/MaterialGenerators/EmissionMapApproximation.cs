@@ -23,13 +23,18 @@ namespace KRT.VRCQuestTools.Models
         /// </summary>
         internal const int PixelCount = Size * Size;
 
-        private const int Size = 64;
+        /// <summary>
+        /// Pixels darker than this ratio of the brightest pixel are regarded as not glowing.
+        /// </summary>
+        internal const float GlowThreshold = 0.01f;
 
-        // Pixels darker than this ratio of the brightest pixel are regarded as not glowing.
-        private const float GlowThreshold = 0.01f;
+        private const int Size = 64;
 
         // Ratio of the light which may come from the pixels which do not glow in the source.
         private const float MaxSpill = 0.05f;
+
+        // Difference which is hardly visible, in the perceptual brightness relative to the brightest pixel.
+        private const float MaxExactError = 0.05f;
 
         // Ratio of the colorful part to the brightness below which a texture is regarded as grayscale.
         private const float MaxChroma = 0.05f;
@@ -91,6 +96,33 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
+        /// Finds the candidate which is almost the same as the emission everywhere when it is multiplied by a color.
+        /// </summary>
+        /// <param name="emission">Linear colors of the emission.</param>
+        /// <param name="candidates">Linear colors of the candidates. The former one takes priority.</param>
+        /// <returns>Index of the candidate and the linear color to multiply, which may be brighter than Toon Standard can
+        /// represent. Null when no candidate is the same as the emission.</returns>
+        internal static (int Index, Color Color)? FitExactly(Color[] emission, IReadOnlyList<Color[]> candidates)
+        {
+            var maxError = ToPerceptual(emission.Max(c => c.maxColorComponent)) * MaxExactError;
+            if (maxError <= 0.0f)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var candidate = candidates[i];
+                var color = new Color(FitChannel(emission, candidate, 0), FitChannel(emission, candidate, 1), FitChannel(emission, candidate, 2));
+                if (emission.Select((target, j) => GetPerceptualError(candidate[j] * color, target)).All(error => error <= maxError))
+                {
+                    return (i, color);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Samples a texture in the mesh UV0 space (0-1).
         /// </summary>
         /// <param name="texture">Texture. It does not have to be readable. Null is treated as white.</param>
@@ -143,6 +175,13 @@ namespace KRT.VRCQuestTools.Models
         private static float ToPerceptual(float linear)
         {
             return Mathf.Pow(Mathf.Max(linear, 0.0f), 1.0f / 2.2f);
+        }
+
+        private static float GetPerceptualError(Color a, Color b)
+        {
+            var r = Mathf.Abs(ToPerceptual(a.r) - ToPerceptual(b.r));
+            var g = Mathf.Abs(ToPerceptual(a.g) - ToPerceptual(b.g));
+            return Mathf.Max(r, Mathf.Max(g, Mathf.Abs(ToPerceptual(a.b) - ToPerceptual(b.b))));
         }
 
         private static float GetSquare(Color color)
