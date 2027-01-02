@@ -895,41 +895,54 @@ namespace KRT.VRCQuestTools.Models
                 useMetallicMap = false;
             }
 
-            if (useMetallicMap)
+            var useMaskMap = false;
+            if (!poiyomiMaterial.UseReflectionMaskChannel)
             {
-                newMaterial.MetallicMap = poiyomiMaterial.MetallicMaps;
-                newMaterial.MetallicMapChannel = ChannelIndexToMaskChannel(poiyomiMaterial.MetallicMapsMetallicChannel);
+                strength *= poiyomiMaterial.ReflectionMaskFactor;
             }
-            else if (poiyomiMaterial.UseReflectionMaskChannel && !poiyomiMaterial.ReflectionMaskInvert)
+            else if (strength > 0.0f)
             {
-                // Metallic is constant, so the metallic map is free for the mask.
-                newMaterial.MetallicMap = poiyomiMaterial.MetallicMaps;
-                newMaterial.MetallicMapChannel = ChannelIndexToMaskChannel(poiyomiMaterial.MetallicMapsReflectionMaskChannel);
-                newMaterial.MetallicStrength = strength * poiyomiMaterial.ReflectionMaskFactor;
-                return;
+                // Only one of the metallic map and the mask can be used as the metallic map, so the closer one to their product is used.
+                float factor;
+                (useMaskMap, factor) = FitMaskedMetallic(useMetallicMap);
+                strength *= factor;
             }
 
-            // The mask cannot be multiplied to the map, so the whole metallic is weakened by the average of the mask.
-            var mask = poiyomiMaterial.UseReflectionMaskChannel ? GetAverageReflectionMask(useMetallicMap) : poiyomiMaterial.ReflectionMaskFactor;
-            newMaterial.MetallicStrength = strength * mask;
+            var useMap = useMetallicMap || useMaskMap;
+            var channel = useMaskMap ? poiyomiMaterial.MetallicMapsReflectionMaskChannel : poiyomiMaterial.MetallicMapsMetallicChannel;
+            newMaterial.MetallicMap = useMap ? poiyomiMaterial.MetallicMaps : null;
+            newMaterial.MetallicMapChannel = useMap ? ChannelIndexToMaskChannel(channel) : ToonStandardMaterialWrapper.MaskChannel.R;
+            newMaterial.MetallicStrength = strength;
         }
 
         /// <summary>
-        /// Gets the average of the reflection mask of the Mochie BRDF.
+        /// Approximates the metallic map multiplied by the reflection mask of the Mochie BRDF with only one of them (least squares).
         /// </summary>
-        /// <param name="weightByMetallic">Whether to weight the average by the metallic map, so that the mask where nothing is metallic does not matter.</param>
-        /// <returns>Average mask (0-1).</returns>
-        private float GetAverageReflectionMask(bool weightByMetallic)
+        /// <param name="useMetallicMap">Whether metallic has a map. Otherwise metallic is treated as 1.</param>
+        /// <returns>Whether to use the mask instead of the metallic map, and the factor to multiply to the used one.</returns>
+        private (bool UseMaskMap, float Factor) FitMaskedMetallic(bool useMetallicMap)
         {
-            var maskChannel = (int)poiyomiMaterial.MetallicMapsReflectionMaskChannel;
             var metallicChannel = (int)poiyomiMaterial.MetallicMapsMetallicChannel;
+            var maskChannel = (int)poiyomiMaterial.MetallicMapsReflectionMaskChannel;
+            var maskStrength = poiyomiMaterial.MochieReflectionStrength;
+            var invertMask = poiyomiMaterial.ReflectionMaskInvert;
+
+            // RG is for the metallic map and BA is for the mask: the product multiplied by the map, and the square of the map.
             var average = TextureUtility.GetAverageColor(poiyomiMaterial.MetallicMaps, pixel =>
             {
-                var mask = pixel[maskChannel] * poiyomiMaterial.MochieReflectionStrength;
-                var weight = weightByMetallic ? pixel[metallicChannel] : 1.0f;
-                return new Color((poiyomiMaterial.ReflectionMaskInvert ? 1.0f - mask : mask) * weight, weight, 0.0f);
+                var metallic = useMetallicMap ? pixel[metallicChannel] : 1.0f;
+                var maskMap = pixel[maskChannel];
+                var mask = invertMask ? 1.0f - (maskMap * maskStrength) : maskMap * maskStrength;
+                var product = metallic * mask;
+                return new Color(product * metallic, metallic * metallic, product * maskMap, maskMap * maskMap);
             });
-            return average.g > 0.0f ? Mathf.Clamp01(average.r / average.g) : 1.0f;
+
+            var metallicFactor = average.g > 0.0f ? average.r / average.g : 0.0f;
+            var maskFactor = average.a > 0.0f ? average.b / average.a : 0.0f;
+
+            // The larger it is, the smaller the squared error is. An inverted mask cannot be expressed by the map.
+            var useMaskMap = !invertMask && maskFactor * average.b > (metallicFactor * average.r) + 1e-4f;
+            return (useMaskMap, Mathf.Clamp01(useMaskMap ? maskFactor : metallicFactor));
         }
 
         private (Vector2 Scale, Vector2 Offset) GetSpecularMetallicMapST()

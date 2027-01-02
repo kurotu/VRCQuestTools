@@ -39,21 +39,17 @@ namespace KRT.VRCQuestTools.Models
                 return;
             }
 
+            TestUtils.AssertIgnoreOnMissingShader("VRChat/Mobile/Toon Standard");
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+
             source = Track(new Material(Shader.Find(PoiyomiShaderName)));
             source.SetFloat("_MochieBRDF", 1.0f);
             source.SetFloat("_MochieMetallicMultiplier", MetallicMultiplier);
             source.SetFloat("_MochieRoughnessMultiplier", 1.0f);
 
-            var maps = Track(new Texture2D(32, 32, TextureFormat.RGBA32, false, true));
-            for (var y = 0; y < maps.height; y++)
-            {
-                for (var x = 0; x < maps.width; x++)
-                {
-                    maps.SetPixel(x, y, x < maps.width / 2 ? LeftMaps : RightMaps);
-                }
-            }
-            maps.Apply();
-            source.SetTexture("_MochieMetallicMaps", maps);
+            SetMaps(LeftMaps, RightMaps);
         }
 
         /// <summary>
@@ -169,19 +165,71 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that the whole metallic is weakened without texture generation when both metallic and the mask have a map.
+        /// Test that the mask is used without texture generation when the metallic map is uniform.
+        /// </summary>
+        /// <param name="reflectionStrength">Reflection visibility.</param>
+        [TestCase(1.0f)]
+        [TestCase(0.5f)]
+        public void NoBake_UniformMetallicMap_UsesMaskAsMetallicMap(float reflectionStrength)
+        {
+            SetMaps(new Color(0.5f, 1.0f, 0.0f, 1.0f), new Color(0.5f, 1.0f, 1.0f, 1.0f));
+            source.SetFloat("_MochieReflectionStrength", reflectionStrength);
+
+            var result = ConvertWithoutTextureGeneration();
+            Assert.AreEqual(ToonStandardMaterialWrapper.MaskChannel.B, result.MetallicMapChannel);
+            Assert.AreEqual(MetallicMultiplier * 0.5f * reflectionStrength, result.MetallicStrength, Tolerance);
+        }
+
+        /// <summary>
+        /// Test that the mask is used without texture generation when the metallic map is dropped because of Invert Metallic.
+        /// </summary>
+        [Test]
+        public void NoBake_InvertedMetallic_UsesMaskAsMetallicMap()
+        {
+            source.SetFloat("_MochieMetallicMapInvert", 1.0f);
+
+            var result = ConvertWithoutTextureGeneration();
+            Assert.AreEqual(ToonStandardMaterialWrapper.MaskChannel.B, result.MetallicMapChannel);
+            Assert.AreEqual(1.0f - MetallicMultiplier, result.MetallicStrength, 0.01f);
+        }
+
+        /// <summary>
+        /// Test that the mask reaches the texture which the whole conversion generates, when metallic has no map.
+        /// </summary>
+        [Test]
+        public void GenerateMaterial_ConstantMetallic_BakesMask()
+        {
+            source.SetFloat("_MochieMetallicMapsMetallicChannel", 4);
+
+            Material result = null;
+            new ToonStandardGenerator(new ToonStandardConvertSettings(), null, false).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.StandaloneWindows64, false, string.Empty, (mat) => result = Track(mat)).WaitForCompletion();
+            var toon = new ToonStandardMaterialWrapper(result);
+            Assert.AreEqual(MetallicMultiplier, toon.MetallicStrength, 0.001f);
+            Assert.AreEqual(LeftMaps.b, Sample(toon.MetallicMap, 0.25f)[(int)toon.MetallicMapChannel], Tolerance);
+            Assert.AreEqual(RightMaps.b, Sample(toon.MetallicMap, 0.75f)[(int)toon.MetallicMapChannel], Tolerance);
+
+            new StandardLiteGenerator(new StandardLiteConvertSettings()).GenerateMaterial(new PoiyomiMaterial(source), UnityEditor.BuildTarget.StandaloneWindows64, false, string.Empty, (mat) => result = Track(mat)).WaitForCompletion();
+            var map = result.GetTexture("_MetallicGlossMap");
+            Assert.AreEqual(LeftMaps.b, Sample(map, 0.25f).r, Tolerance);
+            Assert.AreEqual(RightMaps.b, Sample(map, 0.75f).r, Tolerance);
+        }
+
+        /// <summary>
+        /// Test that the metallic map is weakened without texture generation when it is closer to the result than the mask.
         /// </summary>
         /// <param name="invertMask">Whether to invert the reflection mask.</param>
         [TestCase(false)]
         [TestCase(true)]
-        public void NoBake_MetallicMapAndMask_WeakensMetallicByAverageMask(bool invertMask)
+        public void NoBake_MetallicMapAndMask_WeakensMetallic(bool invertMask)
         {
             source.SetFloat("_MochieReflectionMaskInvert", invertMask ? 1.0f : 0.0f);
 
-            // The average is weighted by the metallic map.
+            // The average of the mask is weighted by the square of the metallic map.
             var left = invertMask ? 1.0f - LeftMaps.b : LeftMaps.b;
             var right = invertMask ? 1.0f - RightMaps.b : RightMaps.b;
-            var average = ((left * LeftMaps.r) + (right * RightMaps.r)) / (LeftMaps.r + RightMaps.r);
+            var leftWeight = LeftMaps.r * LeftMaps.r;
+            var rightWeight = RightMaps.r * RightMaps.r;
+            var average = ((left * leftWeight) + (right * rightWeight)) / (leftWeight + rightWeight);
 
             var result = ConvertWithoutTextureGeneration();
             Assert.AreEqual(source.GetTexture("_MochieMetallicMaps"), result.MetallicMap);
@@ -208,7 +256,9 @@ namespace KRT.VRCQuestTools.Models
             Assert.AreEqual(MetallicMultiplier, ConvertWithoutTextureGeneration().MetallicStrength, 0.001f);
         }
 
-        private static float SampleRed(Texture texture, float u)
+        private static float SampleRed(Texture texture, float u) => Sample(texture, u).r;
+
+        private static Color Sample(Texture texture, float u)
         {
             // Convert to a linear RenderTexture because the generated textures may be non-readable.
             var rt = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -219,7 +269,7 @@ namespace KRT.VRCQuestTools.Models
                 Graphics.Blit(texture, rt);
                 RenderTexture.active = rt;
                 readable.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
-                return readable.GetPixel((int)(texture.width * u), texture.height / 2).r;
+                return readable.GetPixel((int)(texture.width * u), texture.height / 2);
             }
             finally
             {
@@ -227,6 +277,20 @@ namespace KRT.VRCQuestTools.Models
                 RenderTexture.ReleaseTemporary(rt);
                 Object.DestroyImmediate(readable);
             }
+        }
+
+        private void SetMaps(Color left, Color right)
+        {
+            var maps = Track(new Texture2D(32, 32, TextureFormat.RGBA32, false, true));
+            for (var y = 0; y < maps.height; y++)
+            {
+                for (var x = 0; x < maps.width; x++)
+                {
+                    maps.SetPixel(x, y, x < maps.width / 2 ? left : right);
+                }
+            }
+            maps.Apply();
+            source.SetTexture("_MochieMetallicMaps", maps);
         }
 
         private ToonStandardMaterialWrapper ConvertWithoutTextureGeneration()

@@ -32,7 +32,8 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// Mochie metallic is a linear value. Poiyomi inverts the product of the multiplier and the map,
         /// so an inverted map is baked as <c>1 - multiplier * map</c> with the factor 1.
         /// The reflection mask weakens both the reflections and the darkening of the base color by metallic.
-        /// Target shaders have no such mask, and multiplying it to metallic gives the same result.
+        /// Target shaders have no such mask, so it is multiplied to metallic, which is almost the same for both of them.
+        /// Direct light highlights, which the mask does not weaken in Poiyomi, get weaker there.
         /// </remarks>
         float IPhysicalSpecularSource.MetallicLinear
         {
@@ -92,6 +93,7 @@ namespace KRT.VRCQuestTools.Models.Unity
 
         /// <summary>
         /// Gets the factor of the reflection mask. The inverted mask channel is baked as <c>1 - strength * mask</c> with the factor 1.
+        /// It is also 1 when the inverted mask channel is ignored, so that an unknown mask does not remove metallic.
         /// </summary>
         internal float ReflectionMaskFactor => GetInvertibleFactor(MochieReflectionStrength, ReflectionMaskInvert, HasReflectionMaskChannel);
 
@@ -163,6 +165,10 @@ namespace KRT.VRCQuestTools.Models.Unity
         /// <summary>
         /// Gets the factor of a value which Poiyomi inverts after multiplying the map.
         /// </summary>
+        /// <param name="multiplier">Multiplier of the map.</param>
+        /// <param name="invert">Whether the value is inverted.</param>
+        /// <param name="useMap">Whether the value has a map.</param>
+        /// <returns>Factor to multiply to the baked map, or the value itself without the map.</returns>
         private static float GetInvertibleFactor(float multiplier, bool invert, bool useMap)
         {
             if (!invert)
