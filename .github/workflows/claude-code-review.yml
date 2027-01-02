@@ -1,45 +1,124 @@
 name: Claude Code Review
 
+# Reviews a pull request with the built-in /code-review skill of Claude Code.
+# It runs when a pull request is opened or leaves the draft state, and when a maintainer
+# writes a pull request comment which starts with "@claude review".
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    types: [opened, ready_for_review]
+  issue_comment:
+    types: [created]
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
-
+    # claude.yml ignores pull request comments which start with "@claude review", whoever wrote them.
+    # Keep the phrase the same in both files.
+    if: |
+      github.event.sender.type != 'Bot' && (
+        (
+          github.event_name == 'pull_request' &&
+          !github.event.pull_request.draft &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        ) || (
+          github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request &&
+          startsWith(github.event.comment.body, '@claude review') &&
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+        )
+      )
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
-      id-token: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
+      - name: Find the head commit
+        id: head
+        run: |
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          if [ "$(jq -r '.head.repo.full_name' "$RUNNER_TEMP/pr.json")" != "$GITHUB_REPOSITORY" ]; then
+            reason="Pull requests from forks are not reviewed."
+            echo "reason=$reason" >> "$GITHUB_OUTPUT"
+            echo "::error::$reason"
+            exit 1
+          fi
+          echo "sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
 
-      - name: Run Claude Code Review
-        id: claude-review
+      - name: Checkout the pull request
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.head.outputs.sha }}
+          fetch-depth: 0 # The review reads the merge base and the history.
+
+      - name: Run /code-review
+        id: review
         uses: anthropics/claude-code-action@v1
+        timeout-minutes: 30 # Shorter than the job's, so that the result is still reported.
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
+          # The job's own token instead of the Claude App token: its permissions are limited to the
+          # ones above, and changes of this workflow can be tried in the pull request which makes them.
+          github_token: ${{ github.token }}
+          prompt: '/code-review high --comment ${{ env.PR_NUMBER }}'
+          # The action provides the inline comment tool only when it is named here.
+          claude_args: >-
+            --model claude-opus-5-6
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
 
+      # Without this comment, a review which found nothing and a review which did not work look the same.
+      - name: Report the result
+        if: ${{ !cancelled() }}
+        shell: bash # With pipefail, unlike the default.
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+          FAILURE_REASON: ${{ steps.head.outputs.reason }}
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
+          STARTED_AT: ${{ steps.head.outputs.started_at }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          result="$RUNNER_TEMP/review-result.json"
+          comment="$RUNNER_TEMP/review-comment.md"
+          jq -n 'first(inputs) | [.[] | select(.type == "result")] | last // {}' "$EXECUTION_FILE" > "$result" \
+            || echo '{}' > "$result"
+          jq '{subtype, is_error, duration_ms, total_cost_usd,
+               denied: [.permission_denials[]? | {tool_name, tool_input}]}' "$result"
+          jq -r '.total_cost_usd // empty | "Estimated cost: $\(.)"' "$result" >> "$GITHUB_STEP_SUMMARY"
+
+          if ! jq -e '.is_error == false and ((.result // "") != "")' "$result" > /dev/null; then
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --body "Claude could not review this pull request. ${FAILURE_REASON:-See the workflow run for the reason.} [Workflow run]($RUN_URL)"
+            echo "::error::The review did not finish."
+            exit 1
+          fi
+
+          count=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/comments?sort=created&direction=desc&per_page=100" \
+            | jq --arg since "$STARTED_AT" \
+              '[.[] | select(.user.login == "github-actions[bot]" and .created_at >= $since)] | length') \
+            || count="an unknown number of"
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha') || current="$HEAD_SHA"
+          {
+            echo "The Claude review of $HEAD_SHA finished and posted $count inline comment(s). [Workflow run]($RUN_URL)"
+            echo
+            if [ "$current" != "$HEAD_SHA" ]; then
+              # The skill reads the diff with "gh pr diff", which shows the newest commit.
+              echo "The pull request has changed since the review started." \
+                "Inline comments can be on wrong lines, and the newer commits may not be reviewed."
+              echo
+            fi
+            # Open when there is no inline comment, because GitHub may have rejected them all.
+            if [ "$count" = 0 ]; then echo "<details open>"; else echo "<details>"; fi
+            echo "<summary>Report</summary>"
+            echo
+            # Remove tokens, which GitHub masks only in logs. Keep the comment below GitHub's size limit,
+            # and do not notify people named in the report.
+            jq -r '.result | gsub("\\b(sk-ant-|gh[a-z]_|github_pat_)[A-Za-z0-9_-]+"; "[redacted]")
+              | .[0:60000] | gsub("@(?<name>[A-Za-z0-9])"; "@\u200b\(.name)")' "$result"
+            echo
+            echo "</details>"
+          } > "$comment"
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$comment"
