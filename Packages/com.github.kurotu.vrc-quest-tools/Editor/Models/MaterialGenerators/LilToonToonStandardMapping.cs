@@ -123,11 +123,10 @@ namespace KRT.VRCQuestTools.Models
                 {
                     if (layerMap == null && blendMask != null)
                     {
-                        var maskUV = use1st
-                            ? new TextureUV(TextureUVBasis.MainUV, lilMaterial.EmissionBlendMaskTextureScale, lilMaterial.EmissionBlendMaskTextureOffset)
-                            : new TextureUV(TextureUVBasis.MainUV, lilMaterial.Emission2ndBlendMaskTextureScale, lilMaterial.Emission2ndBlendMaskTextureOffset);
+                        // The mask does not follow the main texture tiling, like lilToon in the Editor.
                         newMaterial.EmissionMap = blendMask;
-                        (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset) = maskUV.ToMeshUV0Tiling(MainTextureST);
+                        newMaterial.EmissionMapTextureScale = use1st ? lilMaterial.EmissionBlendMaskTextureScale : lilMaterial.Emission2ndBlendMaskTextureScale;
+                        newMaterial.EmissionMapTextureOffset = use1st ? lilMaterial.EmissionBlendMaskTextureOffset : lilMaterial.Emission2ndBlendMaskTextureOffset;
                     }
                     mainTint = GetMainColorTint(lilMaterial.Material, mainStrength);
                 }

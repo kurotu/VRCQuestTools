@@ -1356,7 +1356,8 @@ namespace KRT.VRCQuestTools.Models
 
         /// <summary>
         /// Test that conversion without texture generation uses the blend mask of an emission layer without an emission map
-        /// as the emission map, on the main texture UV like lilToon, even when the layer also multiplies the main color.
+        /// as the emission map, even when the layer also multiplies the main color. The mask keeps its own tiling and does not
+        /// follow the main texture tiling, like lilToon in the Editor.
         /// </summary>
         /// <param name="mainStrength">Main color strength of the emission.</param>
         [TestCase(0.0f)]
@@ -1375,7 +1376,8 @@ namespace KRT.VRCQuestTools.Models
             sourceMaterial.Object.SetTextureScale("_MainTex", new Vector2(2, 3));
             sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.25f, 0.5f));
             sourceMaterial.Object.SetTexture("_EmissionBlendMask", mask);
-            sourceMaterial.Object.SetTextureScale("_EmissionBlendMask", new Vector2(2, 2));
+            sourceMaterial.Object.SetTextureScale("_EmissionBlendMask", new Vector2(4, 5));
+            sourceMaterial.Object.SetTextureOffset("_EmissionBlendMask", new Vector2(0.125f, 0.75f));
             var mainColor = new Color(0.5f, 0.25f, 1.0f, 1.0f);
             sourceMaterial.Object.color = mainColor;
             var settings = CreateFeatureSettings(false);
@@ -1386,8 +1388,8 @@ namespace KRT.VRCQuestTools.Models
             var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
 
             Assert.AreEqual(mask, resultWrapper.EmissionMap, "The blend mask should be the emission map.");
-            AssertVector2(new Vector2(4, 6), resultWrapper.EmissionMapTextureScale, "The mask tiling should be composed with the main texture tiling.");
-            AssertVector2(new Vector2(0.5f, 1.0f), resultWrapper.EmissionMapTextureOffset, "The mask offset should be composed with the main texture offset.");
+            AssertVector2(new Vector2(4, 5), resultWrapper.EmissionMapTextureScale, "The mask should keep its own tiling.");
+            AssertVector2(new Vector2(0.125f, 0.75f), resultWrapper.EmissionMapTextureOffset, "The mask should keep its own offset.");
 
             // The mask replaces the main texture, but the main color still tints the emission by the main color strength.
             var expectedColor = Color.Lerp(Color.white, mainColor, mainStrength);
@@ -1469,13 +1471,11 @@ namespace KRT.VRCQuestTools.Models
         }
 
         /// <summary>
-        /// Test that the emission bake applies the main texture tiling where lilToon samples on the main texture UV: the
-        /// albedo multiplied by the main color, and the blend mask. The baked emission map is used on mesh UV0.
+        /// Test that the emission bake applies the main texture tiling to the albedo multiplied by the main color, which
+        /// lilToon samples on the main texture UV. The baked emission map is used on mesh UV0.
         /// </summary>
-        /// <param name="useBlendMask">Whether the gradation is the blend mask instead of the main texture.</param>
-        [TestCase(false)]
-        [TestCase(true)]
-        public void GenerateMaterial_QuestTextures_EmissionBakeFollowsMainTiling(bool useBlendMask)
+        [Test]
+        public void GenerateMaterial_QuestTextures_MainColorEmissionFollowsMainTiling()
         {
             if (!IsLilToonTestEnvironmentAvailable())
             {
@@ -1483,30 +1483,43 @@ namespace KRT.VRCQuestTools.Models
             }
 
             var gradation = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
-            var albedo = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
-            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(useBlendMask ? albedo : gradation));
+            using var sourceMaterial = DisposableObject.New(CreateMainColorEmissionMaterial(gradation));
             sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.5f, 0.0f));
-            if (useBlendMask)
-            {
-                sourceMaterial.Object.SetFloat("_EmissionMainStrength", 0);
-                sourceMaterial.Object.SetTexture("_EmissionBlendMask", gradation);
-            }
-            var settings = CreateFeatureSettings(true);
-            settings.useEmission = true;
 
-            // A cached bake of the same material would hide what the bake produces now.
-            CacheManager.Texture.Clear();
-            var resultMat = GenerateMaterialWithSettings(sourceMaterial.Object, settings);
-            using var resultMaterial = DisposableObject.New(resultMat);
-            var resultWrapper = new ToonStandardMaterialWrapper(resultMat);
-
-            var emissionMap = resultWrapper.EmissionMap as Texture2D;
-            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            var (left, right) = BakeEmissionAndSampleHalves(sourceMaterial.Object);
 
             // The gradation increases along U. Shifted by half a tile, the left half of mesh UV0 shows its brighter half.
-            var left = SamplePixel(emissionMap, 0.25f, 0.5f);
-            var right = SamplePixel(emissionMap, 0.75f, 0.5f);
             Assert.Greater(left.grayscale, right.grayscale + 0.2f, "The emission should follow the main texture offset.");
+        }
+
+        /// <summary>
+        /// Test that the blend masks do not follow the main texture tiling in the emission bake. lilToon samples them on mesh
+        /// UV0 in the Editor.
+        /// </summary>
+        /// <param name="secondLayer">Whether to use the 2nd emission instead of the 1st.</param>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GenerateMaterial_QuestTextures_EmissionBlendMaskIgnoresMainTiling(bool secondLayer)
+        {
+            if (!IsLilToonTestEnvironmentAvailable())
+            {
+                return;
+            }
+
+            var gradation = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/linear_gradation.png");
+            var layer = secondLayer ? "Emission2nd" : "Emission";
+            using var sourceMaterial = DisposableObject.New(new Material(Shader.Find("lilToon")));
+            sourceMaterial.Object.mainTexture = TestUtils.LoadFixtureAssetAtPath<Texture2D>("Textures/showcase_albedo.png");
+            sourceMaterial.Object.SetTextureOffset("_MainTex", new Vector2(0.5f, 0.0f));
+            sourceMaterial.Object.SetFloat($"_Use{layer}", 1);
+            sourceMaterial.Object.SetColor($"_{layer}Color", Color.white);
+            sourceMaterial.Object.SetFloat($"_{layer}MainStrength", 0);
+            sourceMaterial.Object.SetTexture($"_{layer}BlendMask", gradation);
+
+            var (left, right) = BakeEmissionAndSampleHalves(sourceMaterial.Object);
+
+            // The gradation increases along U on mesh UV0, whatever the offset of the main texture is.
+            Assert.Greater(right.grayscale, left.grayscale + 0.2f, "The blend mask should not follow the main texture offset.");
         }
 
         /// <summary>
@@ -1556,6 +1569,21 @@ namespace KRT.VRCQuestTools.Models
             {
                 UnityEditor.AssetDatabase.DeleteAsset(folder);
             }
+        }
+
+        private static (Color Left, Color Right) BakeEmissionAndSampleHalves(Material sourceMaterial)
+        {
+            var settings = CreateFeatureSettings(true);
+            settings.useEmission = true;
+
+            // A cached bake of the same material would hide what the bake produces now.
+            CacheManager.Texture.Clear();
+            var resultMat = GenerateMaterialWithSettings(sourceMaterial, settings);
+            using var resultMaterial = DisposableObject.New(resultMat);
+
+            var emissionMap = new ToonStandardMaterialWrapper(resultMat).EmissionMap as Texture2D;
+            Assert.IsNotNull(emissionMap, "The emission should be baked into an emission map.");
+            return (SamplePixel(emissionMap, 0.25f, 0.5f), SamplePixel(emissionMap, 0.75f, 0.5f));
         }
 
         private static Material CreateMainColorEmissionMaterial(Texture2D mainTexture)
