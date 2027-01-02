@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed issues in Toon Standard conversion.
     - lilToon and Poiyomi
+        - Brightness: In bright places, materials were brighter than the original by the "Lower brightness limit" of lilToon or Min Brightness of Poiyomi, and light colors were overexposed.
         - Emission: The brightness and color sometimes differed from the original when the emission color was not white.
         - Emission: Emission with Main Color Power of lilToon or Base Color as Map of Poiyomi did not follow the colors and detail of the main texture.
         - Emission: The generated emission texture sometimes did not follow the tiling and offset of the main texture.
@@ -39,7 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Normal map: The directions of bumps differed from the original when the build target was Windows and Compression of the normal map was None.
         - Masks: Metallic, smoothness, occlusion and matcap mask values were lower than intended in manual conversion and when the texture cache was reused.
     - lilToon
-        - Brightness: In bright places, materials were brighter than the original by the "Lower brightness limit" of lilToon, and light colors were overexposed.
         - Emission: Emission whose Blending Mode was Multiply was not reflected. The whole material glowed when it had no emission texture or mask.
         - Emission: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
         - Emission: Without texture generation, there was no emission when only the 2nd emission was enabled.

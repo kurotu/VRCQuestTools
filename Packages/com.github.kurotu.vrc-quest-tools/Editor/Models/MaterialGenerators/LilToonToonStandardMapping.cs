@@ -610,15 +610,6 @@ namespace KRT.VRCQuestTools.Models
         internal override float GetMinBrightness() => ((IMinimumBrightnessSource)lilMaterial).MinimumBrightness;
 
         /// <inheritdoc/>
-        internal override Color CompensateMinBrightness(Color mainColor)
-        {
-            // lilToon raises the light to the min limit only when it is darker, while Toon Standard always adds the min
-            // brightness. The main color is darkened so that a fully lit surface is as bright as in lilToon.
-            var minBrightness = GetMinBrightness();
-            return minBrightness > 0.0f ? ScaleRGB(mainColor.linear, 1.0f / (1.0f + minBrightness)).gamma : mainColor;
-        }
-
-        /// <inheritdoc/>
         internal override (Vector2 Scale, Vector2 Offset) GetNormalMapST()
         {
             return ((INormalMapSource)lilMaterial).NormalMapUV.ToMeshUV0Tiling(MainTextureST);
