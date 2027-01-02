@@ -109,10 +109,29 @@ namespace KRT.VRCQuestTools.Models
                 // shapes its emission: the blend mask, which limits where the layer glows, or else the main texture when the
                 // layer mostly multiplies the main color. A partial main color strength is approximated by whichever of the
                 // main color and the plain emission color is closer. When the main texture is not the emission map, the
-                // main color still tints the emission by the main color strength.
+                // main color still tints the emission by the main color strength. When the layer has both an emission map and a
+                // blend mask, one of them is used so that the emission does not glow outside of the mask.
                 var layerMap = use1st ? lilMaterial.EmissionMap : lilMaterial.Emission2ndMap;
                 var blendMask = use1st ? lilMaterial.EmissionBlendMask : lilMaterial.Emission2ndBlendMask;
                 var mainStrength = use1st ? lilMaterial.EmissionMainStrength : lilMaterial.Emission2ndMainStrength;
+                var layerUVMode = use1st ? lilMaterial.EmissionMapUVMode : lilMaterial.Emission2ndMapUVMode;
+
+                // The mask does not follow the main texture tiling, like lilToon in the Editor.
+                var maskST = use1st
+                    ? (Scale: lilMaterial.EmissionBlendMaskTextureScale, Offset: lilMaterial.EmissionBlendMaskTextureOffset)
+                    : (Scale: lilMaterial.Emission2ndBlendMaskTextureScale, Offset: lilMaterial.Emission2ndBlendMaskTextureOffset);
+                var useBlendMask = layerMap == null && blendMask != null;
+                var textureTint = Color.white;
+                if (layerMap != null && blendMask != null)
+                {
+                    (Vector2, Vector2)? mapST = null;
+                    if (layerUVMode == 0)
+                    {
+                        mapST = (newMaterial.EmissionMapTextureScale, newMaterial.EmissionMapTextureOffset);
+                    }
+                    (useBlendMask, textureTint) = MaskedEmissionApproximation.Approximate(layerMap, mapST, blendMask, maskST);
+                }
+
                 Color mainTint;
                 if (layerMap == null && blendMask == null && mainStrength >= 0.5f)
                 {
@@ -121,12 +140,11 @@ namespace KRT.VRCQuestTools.Models
                 }
                 else
                 {
-                    if (layerMap == null && blendMask != null)
+                    if (useBlendMask)
                     {
-                        // The mask does not follow the main texture tiling, like lilToon in the Editor.
                         newMaterial.EmissionMap = blendMask;
-                        newMaterial.EmissionMapTextureScale = use1st ? lilMaterial.EmissionBlendMaskTextureScale : lilMaterial.Emission2ndBlendMaskTextureScale;
-                        newMaterial.EmissionMapTextureOffset = use1st ? lilMaterial.EmissionBlendMaskTextureOffset : lilMaterial.Emission2ndBlendMaskTextureOffset;
+                        newMaterial.EmissionMapTextureScale = maskST.Scale;
+                        newMaterial.EmissionMapTextureOffset = maskST.Offset;
                     }
                     mainTint = GetMainColorTint(lilMaterial.Material, mainStrength);
                 }
@@ -134,12 +152,11 @@ namespace KRT.VRCQuestTools.Models
                 // lilToon applies the layer by its blend times the alpha of its color.
                 var layerColor = use1st ? lilMaterial.EmissionColor : lilMaterial.Emission2ndColor;
                 var layerBlend = use1st ? lilMaterial.EmissionBlend : lilMaterial.Emission2ndBlend;
-                newMaterial.SetEmission(layerColor * mainTint, layerBlend * layerColor.a);
+                newMaterial.SetEmission(layerColor * mainTint * textureTint, layerBlend * layerColor.a);
 
                 // The emission map keeps its own UV set, while the blend mask and the main texture use UV0 like the main
                 // texture. Toon Standard has UV0 and UV1 only, so UV2, UV3 and rim UV stay at UV0.
-                var layerUVMode = use1st ? lilMaterial.EmissionMapUVMode : lilMaterial.Emission2ndMapUVMode;
-                newMaterial.EmissionUVMap = layerMap != null && layerUVMode == 1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0;
+                newMaterial.EmissionUVMap = layerMap != null && !useBlendMask && layerUVMode == 1 ? ToonStandardMaterialWrapper.UVMapMode.UV1 : ToonStandardMaterialWrapper.UVMapMode.UV0;
             }
             else
             {
