@@ -98,6 +98,14 @@ namespace KRT.VRCQuestTools.Models
         internal abstract float GetMinBrightness();
 
         /// <summary>
+        /// Adjusts the main color to <see cref="GetMinBrightness"/>, because Toon Standard adds the min brightness to the
+        /// light. The default implementation does not change the color.
+        /// </summary>
+        /// <param name="mainColor">Main color in sRGB.</param>
+        /// <returns>Main color in sRGB.</returns>
+        internal virtual Color CompensateMinBrightness(Color mainColor) => mainColor;
+
+        /// <summary>
         /// Gets the occulusion map texture scale and offset of the material.
         /// </summary>
         /// <returns>Scale and offset.</returns>

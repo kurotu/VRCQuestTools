@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         - Normal map: The directions of bumps differed from the original when the build target was Windows and Compression of the normal map was None.
         - Masks: Metallic, smoothness, occlusion and matcap mask values were lower than intended in manual conversion and when the texture cache was reused.
     - lilToon
+        - Brightness: In bright places, materials were brighter than the original by the "Lower brightness limit" of lilToon, and light colors were overexposed.
         - Emission: Emission whose Blending Mode was Multiply was not reflected. The whole material glowed when it had no emission texture or mask.
         - Emission: The blend and the alpha of the emission color were ignored when the emission was not baked into a texture.
         - Emission: Without texture generation, there was no emission when only the 2nd emission was enabled.
