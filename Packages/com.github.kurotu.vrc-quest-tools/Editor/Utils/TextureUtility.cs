@@ -1143,13 +1143,13 @@ namespace KRT.VRCQuestTools.Utils
         }
 
         /// <summary>
-        /// Gets the sRGB pixels of a texture downscaled to 64px or less.
+        /// Gets the sRGB pixels of a texture downscaled to the max size or less.
         /// </summary>
         /// <param name="texture">Texture. It does not have to be readable.</param>
+        /// <param name="maxSize">Max width and height.</param>
         /// <returns>Pixels and their size.</returns>
-        internal static (Color[] Pixels, int Width, int Height) GetDownscaledPixels(Texture texture)
+        internal static (Color[] Pixels, int Width, int Height) GetDownscaledPixels(Texture texture, int maxSize = 64)
         {
-            const int maxSize = 64;
             var (width, height) = AspectFitReduction(texture.width, texture.height, maxSize);
             var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var readable = new Texture2D(width, height, TextureFormat.RGBA32, false);
