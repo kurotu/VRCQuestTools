@@ -451,7 +451,7 @@ namespace KRT.VRCQuestTools.Models
                         }).WaitForCompletion();
                         break;
                     case MaskType.OcculusionMap:
-                        ((IOcclusionSource)lilMaterial).GenerateOcclusionMap(Settings.maxTextureSize, (tex) =>
+                        ((IOcclusionSource)lilMaterial).GenerateOcclusionMap(true, Settings.maxTextureSize, (tex) =>
                         {
                             if (tex)
                             {
