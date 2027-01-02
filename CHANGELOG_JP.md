@@ -58,6 +58,7 @@
         - マットキャップ: マスクの Invert が反映されない。
         - リムライト: Poiyomi 10 の Poiyomi スタイルのリムライトで、境界が最大までぼける。
         - 反射: Packed Maps のチャンネルが White の場合や、Invert Metallic または Invert Smoothness が有効な場合に、メタリックとスムースネスが正しく変換されない。
+        - 反射: Packed Maps の反射マスクと Reflection Visibility が無視され、マスクした金属部分が暗くなりすぎる。
         - 影: Lighting Type が Multilayer Math の場合に、生成するシャドウランプで2影色と3影色のアルファと、境界の色が無視される。
         - Occlusion: AO マップの強度がすべて0でも、Occlusion が適用される。
 - Toon Lit と MatCap Lit への変換に関する問題を修正。
