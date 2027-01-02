@@ -280,14 +280,7 @@ namespace KRT.VRCQuestTools.Ndmf
         [Test]
         public void InvisibleMaterial_ExplicitSetting_IsDisplayed()
         {
-            if (Shader.Find("lilToon") == null)
-            {
-                Assert.Ignore("lilToon shader not found.");
-            }
-            if (AssetUtility.LilToonVersion < new SemVer(1, 10, 0) || AssetUtility.LilToonVersion >= new SemVer(3, 0, 0))
-            {
-                Assert.Ignore($"lilToon version {AssetUtility.LilToonVersion} is not supported.");
-            }
+            IgnoreWithoutSupportedLilToon();
             source.shader = Shader.Find("lilToon");
             source.SetFloat("_Invisible", 1.0f);
             var root = AddConverterSettings();
@@ -314,6 +307,50 @@ namespace KRT.VRCQuestTools.Ndmf
             finally
             {
                 newNode.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// An explicit setting must also display an invisible lilToon material which another preview filter replaced.
+        /// </summary>
+        /// <param name="hasRoot">Whether the avatar has a primary component.</param>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void InvisibleMaterial_ReplacedByUpstream_ExplicitSetting_IsDisplayed(bool hasRoot)
+        {
+            IgnoreWithoutSupportedLilToon();
+            source.shader = Shader.Find("lilToon");
+            source.SetFloat("_Invisible", 1.0f);
+            upstream.shader = source.shader;
+            upstream.SetFloat("_Invisible", 1.0f);
+            if (hasRoot)
+            {
+                AddConverterSettings();
+            }
+            AddChildSettings(new AdditionalMaterialConvertSettings
+            {
+                targetMaterial = source,
+                materialConvertSettings = new ToonLitConvertSettings { generateQuestTextures = false },
+            });
+            proxy.sharedMaterials = new[] { upstream };
+            var registry = new ObjectRegistry(builder.Root.transform);
+            RegisterUpstream(registry);
+
+            node = Instantiate(new ComputeContext("upstream invisible preview test"), registry);
+            node.OnFrame(original, proxy);
+
+            Assert.AreEqual("VRChat/Mobile/Toon Lit", proxy.sharedMaterial.shader.name);
+        }
+
+        private static void IgnoreWithoutSupportedLilToon()
+        {
+            if (Shader.Find("lilToon") == null)
+            {
+                Assert.Ignore("lilToon shader not found.");
+            }
+            if (AssetUtility.LilToonVersion < new SemVer(1, 10, 0) || AssetUtility.LilToonVersion >= new SemVer(3, 0, 0))
+            {
+                Assert.Ignore($"lilToon version {AssetUtility.LilToonVersion} is not supported.");
             }
         }
 

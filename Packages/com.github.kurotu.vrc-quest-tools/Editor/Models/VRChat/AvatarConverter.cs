@@ -529,11 +529,11 @@ namespace KRT.VRCQuestTools.Models.VRChat
             }
 
             var primaryConversion = ComponentUtility.GetPrimaryMaterialConversionComponent(avatarRoot);
-            if (convertSettingsMap != null && primaryConversion != null)
+            if (convertSettingsMap != null)
             {
                 // Everything other than the default settings comes from a per-material setting.
                 materials.UnionWith(convertSettingsMap
-                    .Where(pair => !ReferenceEquals(pair.Value, primaryConversion.DefaultMaterialConvertSettings))
+                    .Where(pair => primaryConversion == null || !ReferenceEquals(pair.Value, primaryConversion.DefaultMaterialConvertSettings))
                     .Select(pair => pair.Key));
             }
 
@@ -751,7 +751,13 @@ namespace KRT.VRCQuestTools.Models.VRChat
                 return;
             }
 
+            // Special layers (e.g. Sitting) are not in the controllers to convert, but they can also change materials.
+            var specialControllers = avatar.AvatarDescriptor.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>().specialAnimationLayers?
+                .Where(layer => !layer.isDefault && layer.animatorController != null)
+                .Select(layer => layer.animatorController)
+                ?? Enumerable.Empty<RuntimeAnimatorController>();
             var animatedSlots = avatar.GetRuntimeAnimatorControllers()
+                .Concat(specialControllers)
                 .SelectMany(controller => controller.animationClips)
                 .Where(clip => clip != null)
                 .Distinct()

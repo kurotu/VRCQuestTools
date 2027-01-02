@@ -182,6 +182,23 @@ namespace KRT.VRCQuestTools.Models.VRChat
             Assert.AreEqual("VI", Describe(renderer));
         }
 
+        /// <summary>
+        /// Test that slots are kept when a special layer such as Sitting changes them.
+        /// </summary>
+        [Test]
+        public void Convert_SlotAnimatedBySpecialLayer_IsKept()
+        {
+            avatar.GetComponent<VRCAvatarDescriptor>().specialAnimationLayers = new[]
+            {
+                new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.Sitting, animatorController = CreateController(CreateClip("Body", 1)) },
+            };
+            var renderer = AddRenderer<SkinnedMeshRenderer>("Body", "VI");
+
+            Convert();
+
+            Assert.AreEqual("VI", Describe(renderer));
+        }
+
         private static string Describe(Renderer renderer)
         {
             return string.Concat(renderer.sharedMaterials.Select(m =>
